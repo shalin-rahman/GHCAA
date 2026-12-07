@@ -12,6 +12,18 @@ remove or rename). This file is the *record* of each time that rule was
 applied — one entry per change, so a client left behind is visible at a
 glance.
 
+### 2026-12-07 — GET /api/events/{id}/participants
+- Change: no route or DTO change. Rejected registrations are now left out of the list, as cancelled ones already were. The list now matches `participantCount`, which already skipped both.
+- Reason: found during TODO 84.80 (plan session S12); the list had shown a member whom an admin turned down.
+- Web: no change needed; the events page shows whatever rows come back.
+- Mobile: does not call this route.
+
+### 2026-12-05 — POST /api/events/registrations/{id:int}/cancel, event registration status
+- Change: new route for any signed-in member, no body. It answers 204 when the member's own registration is cancelled, 403 for someone else's registration or a user with no member account, 404 for an unknown registration, and 409 (Problem, reason in `detail`) when it is already cancelled or rejected. `EventRegistrationStatus` gains `Cancelled` as its last value, so registration rows and `my-registrations` can now carry the string "Cancelled". A cancelled registration no longer counts in `participantCount` on the event routes and is left out of `GET /api/events/{id}/participants`. When the cancelled registration held a place and the event has room, the oldest waitlisted one of that event (archived members skipped) moves up: to Pending on a paid event, to Approved on a free one. POST /api/events/admin/approve-registration now answers 409 for a cancelled registration, for approve and reject alike. POST /api/events/register still answers 409 "already registered" for a member who cancelled, because one row per member and event is a unique index.
+- Reason: TODO 84.80, plan session S12.
+- Web: not yet; the cancel action, the confirm with the refund caution and the "Cancelled" label are plan session S13.
+- Mobile: not yet; plan session S13.
+
 ### 2026-11-28 — GET /api/financials/pending
 - Change: additive. `PendingPaymentDto` gains `memberArchived` (bool). `memberName` is now filled for a member who was archived after paying; before, it was null.
 - Reason: TODO 84.105, plan session S134. Owner chose to keep these payments in the list and name the member.

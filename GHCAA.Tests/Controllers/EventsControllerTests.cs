@@ -237,5 +237,60 @@ namespace GHCAA.Tests.Controllers
             var result = await _controller.UploadEventLogo(1, logo.Object, CancellationToken.None);
             Assert.That(result, Is.InstanceOf<OkObjectResult>());
         }
+
+        [Category("FR-15")]
+        [Test]
+        public async Task Cancel_Own_Returns204()
+        {
+            _eventServiceMock.Setup(x => x.CancelRegistrationAsync(5, 10, It.IsAny<CancellationToken>()))
+                             .ReturnsAsync(CancelRegistrationResult.Cancelled);
+
+            var result = await _controller.CancelRegistration(5, CancellationToken.None);
+            Assert.That(result, Is.InstanceOf<NoContentResult>());
+        }
+
+        [Category("FR-15")]
+        [Test]
+        public async Task Cancel_NotOwner_Returns403()
+        {
+            _eventServiceMock.Setup(x => x.CancelRegistrationAsync(5, 10, It.IsAny<CancellationToken>()))
+                             .ReturnsAsync(CancelRegistrationResult.Forbidden);
+
+            var result = await _controller.CancelRegistration(5, CancellationToken.None);
+            Assert.That(result, Is.InstanceOf<ForbidResult>());
+        }
+
+        [Category("FR-15")]
+        [Test]
+        public async Task Cancel_Twice_Returns409()
+        {
+            _eventServiceMock.Setup(x => x.CancelRegistrationAsync(5, 10, It.IsAny<CancellationToken>()))
+                             .ReturnsAsync(CancelRegistrationResult.Conflict);
+
+            var result = await _controller.CancelRegistration(5, CancellationToken.None);
+            Assert.That((result as ObjectResult)?.StatusCode, Is.EqualTo(StatusCodes.Status409Conflict));
+        }
+
+        [Category("FR-15")]
+        [Test]
+        public async Task Cancel_Unknown_Returns404()
+        {
+            _eventServiceMock.Setup(x => x.CancelRegistrationAsync(5, 10, It.IsAny<CancellationToken>()))
+                             .ReturnsAsync(CancelRegistrationResult.NotFound);
+
+            var result = await _controller.CancelRegistration(5, CancellationToken.None);
+            Assert.That(result, Is.InstanceOf<NotFoundResult>());
+        }
+
+        [Category("FR-15")]
+        [Test]
+        public async Task Cancel_NoMemberClaim_Returns403()
+        {
+            SetUserContext(_controller, null, "Admin", 1);
+
+            var result = await _controller.CancelRegistration(5, CancellationToken.None);
+            Assert.That(result, Is.InstanceOf<ForbidResult>());
+            _eventServiceMock.Verify(x => x.CancelRegistrationAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<CancellationToken>()), Times.Never);
+        }
     }
 }

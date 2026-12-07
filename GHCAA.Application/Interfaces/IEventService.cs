@@ -20,6 +20,8 @@ namespace GHCAA.Application.Interfaces
         Task<IEnumerable<EventRegistration>> GetRegistrationsByMemberAsync(int memberId, CancellationToken cancellationToken = default);
         Task<object> GetAllRegistrationsForAdminAsync(int page = 1, int pageSize = 10, int? eventId = null, string? status = null, string? search = null, CancellationToken cancellationToken = default);
         Task<bool> ApproveRegistrationAsync(int registrationId, int adminId, bool approve, CancellationToken cancellationToken = default);
+        // 84.80. Only the member who owns the registration may cancel it.
+        Task<CancelRegistrationResult> CancelRegistrationAsync(int registrationId, int memberId, CancellationToken cancellationToken = default);
         Task<EventRegistration?> GetRegistrationByIdAsync(int id, CancellationToken cancellationToken = default);
         Task<bool> SendInvitationEmailAsync(int registrationId, CancellationToken cancellationToken = default);
         Task<IEnumerable<PublicParticipantDto>> GetPublicParticipantsAsync(int eventId, CancellationToken cancellationToken = default);

@@ -374,6 +374,16 @@ namespace GHCAA.Domain
             public const int MaxReasonLength = 500;
         }
 
+        // 84.80. A member cancels their own event registration.
+        public static class EventCancellation
+        {
+            public const string RefundDueAuditType = "Event Refund Due";
+            public const string RefundDueTitle = "Refund to be handled";
+            public const string CautionTitle = "Registration cancelled";
+            public const string RefundCaution = "Any refund depends on approval by the authority. If the refund is not approved, the amount will not be returned.";
+            public const string PromotedTitle = "You have a place";
+        }
+
         // 37.1r. Values the user agent parser writes into the vote row's Metadata.
         public static class UserAgentDevices
         {

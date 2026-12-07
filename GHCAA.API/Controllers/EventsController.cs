@@ -168,6 +168,25 @@ namespace GHCAA.API.Controllers
             return Ok(registration);
         }
 
+        // 84.80. A member cancels their own registration; the next waitlisted one moves up.
+        [HttpPost("registrations/{id:int}/cancel")]
+        [Authorize]
+        public async Task<IActionResult> CancelRegistration(int id, CancellationToken cancellationToken)
+        {
+            var memberIdClaim = this.CurrentMemberIdRaw();
+            if (string.IsNullOrEmpty(memberIdClaim) || !int.TryParse(memberIdClaim, out var memberId))
+                return Forbid();
+
+            var result = await _eventService.CancelRegistrationAsync(id, memberId, cancellationToken);
+            return result switch
+            {
+                CancelRegistrationResult.Cancelled => NoContent(),
+                CancelRegistrationResult.NotFound => NotFound(),
+                CancelRegistrationResult.Forbidden => Forbid(),
+                _ => Problem(detail: "This registration is already cancelled or rejected.", statusCode: StatusCodes.Status409Conflict)
+            };
+        }
+
         // --- ADMIN ENDPOINTS ---
 
         [HttpGet("admin/all")]

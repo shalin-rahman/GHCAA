@@ -207,6 +207,7 @@ namespace GHCAA.Tests.Controllers
             [("ElectionsController", "Withdraw")] = new(null, false, false),
             [("EventsController", "AddExpense")] = new(Constants.Policies.AdminOnly, false, false),
             [("EventsController", "ApproveRegistration")] = new(Constants.Policies.AdminOnly, false, false),
+            [("EventsController", "CancelRegistration")] = new(null, false, false),
             [("EventsController", "CreateEvent")] = new(Constants.Policies.AdminOnly, false, false),
             [("EventsController", "CreateTask")] = new(Constants.Policies.AdminOnly, false, false),
             [("EventsController", "DeleteEvent")] = new(Constants.Policies.AdminOnly, false, false),

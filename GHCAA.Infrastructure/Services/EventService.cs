@@ -59,7 +59,7 @@ namespace GHCAA.Infrastructure.Services
                     RegistrationStartDate = e.RegistrationStartDate,
                     RegistrationEndDate = e.RegistrationEndDate,
                     AdminNote = null, // Secure: Do not leak AdminNote in public listing
-                    ParticipantCount = _context.EventRegistrations.Count(r => r.EventId == e.Id && r.Status != EventRegistrationStatus.Rejected),
+                    ParticipantCount = _context.EventRegistrations.Count(r => r.EventId == e.Id && r.Status != EventRegistrationStatus.Rejected && r.Status != EventRegistrationStatus.Cancelled),
                     RequiresRegistration = e.RequiresRegistration,
                     ParticipantLimit = e.ParticipantLimit,
                     HasWaitlist = e.HasWaitlist
@@ -90,7 +90,7 @@ namespace GHCAA.Infrastructure.Services
                     RegistrationStartDate = e.RegistrationStartDate,
                     RegistrationEndDate = e.RegistrationEndDate,
                     AdminNote = e.AdminNote,
-                    ParticipantCount = _context.EventRegistrations.Count(r => r.EventId == e.Id && r.Status != EventRegistrationStatus.Rejected),
+                    ParticipantCount = _context.EventRegistrations.Count(r => r.EventId == e.Id && r.Status != EventRegistrationStatus.Rejected && r.Status != EventRegistrationStatus.Cancelled),
                     RequiresRegistration = e.RequiresRegistration,
                     ParticipantLimit = e.ParticipantLimit,
                     HasWaitlist = e.HasWaitlist
@@ -118,7 +118,7 @@ namespace GHCAA.Infrastructure.Services
                 RegistrationStartDate = e.RegistrationStartDate,
                 RegistrationEndDate = e.RegistrationEndDate,
                 AdminNote = null, // Secure: Do not leak AdminNote in public detail view
-                ParticipantCount = _context.EventRegistrations.Count(r => r.EventId == e.Id && r.Status != EventRegistrationStatus.Rejected),
+                ParticipantCount = _context.EventRegistrations.Count(r => r.EventId == e.Id && r.Status != EventRegistrationStatus.Rejected && r.Status != EventRegistrationStatus.Cancelled),
                 RequiresRegistration = e.RequiresRegistration,
                 ParticipantLimit = e.ParticipantLimit,
                 HasWaitlist = e.HasWaitlist
@@ -504,6 +504,9 @@ namespace GHCAA.Infrastructure.Services
                 .FirstOrDefaultAsync(r => r.Id == registrationId, cancellationToken);
 
             if (registration == null) return false;
+            // The member gave the place up, and it may already have gone to the waitlist.
+            if (registration.Status == EventRegistrationStatus.Cancelled)
+                throw new RequestConflictException("This registration was cancelled by the member.");
 
             registration.Status = approve ? EventRegistrationStatus.Approved : EventRegistrationStatus.Rejected;
             registration.ApprovedAt = DateTime.UtcNow;
@@ -527,6 +530,155 @@ namespace GHCAA.Infrastructure.Services
                 }
             }
             return true;
+        }
+
+        public async Task<CancelRegistrationResult> CancelRegistrationAsync(int registrationId, int memberId, CancellationToken cancellationToken = default)
+        {
+            // The event may be inactive by now; the member can still drop out.
+            var registration = await _context.EventRegistrations
+                .IgnoreQueryFilters()
+                .Include(r => r.Event)
+                .FirstOrDefaultAsync(r => r.Id == registrationId, cancellationToken);
+
+            if (registration?.Event == null) return CancelRegistrationResult.NotFound;
+            if (registration.MemberId != memberId) return CancelRegistrationResult.Forbidden;
+            if (registration.Status is EventRegistrationStatus.Cancelled or EventRegistrationStatus.Rejected)
+                return CancelRegistrationResult.Conflict;
+
+            var alumniEvent = registration.Event;
+            var priorStatus = registration.Status;
+            // Pending and Approved both hold a place, the same rule RegisterForEventAsync counts.
+            var heldPlace = priorStatus is EventRegistrationStatus.Pending or EventRegistrationStatus.Approved;
+            var refundDue = alumniEvent.RequiresPayment && priorStatus == EventRegistrationStatus.Approved;
+
+            EventRegistration? promoted = null;
+            await using (var transaction = await _context.Database.BeginTransactionAsync(cancellationToken))
+            {
+                // Guarded on the status read above, so a double submit cancels and notifies once.
+                var changed = await _context.EventRegistrations
+                    .IgnoreQueryFilters()
+                    .Where(r => r.Id == registration.Id && r.Status == priorStatus)
+                    .ExecuteUpdateAsync(s => s.SetProperty(r => r.Status, EventRegistrationStatus.Cancelled), cancellationToken);
+                if (changed == 0) return CancelRegistrationResult.Conflict;
+                registration.Status = EventRegistrationStatus.Cancelled;
+
+                // An admin may have approved past the limit or lowered it, so recount before promoting.
+                var hasRoom = !alumniEvent.ParticipantLimit.HasValue
+                    || await _context.EventRegistrations
+                        .IgnoreQueryFilters()
+                        .CountAsync(r => r.EventId == alumniEvent.Id && r.Id != registration.Id
+                            && (r.Status == EventRegistrationStatus.Pending || r.Status == EventRegistrationStatus.Approved),
+                            cancellationToken) < alumniEvent.ParticipantLimit.Value;
+
+                if (heldPlace && hasRoom)
+                {
+                    // Cancels of two different registrations at the same moment can pick the same
+                    // row. That leaves a place free; it never overfills the event.
+                    promoted = await _context.EventRegistrations
+                        .IgnoreQueryFilters()
+                        .Include(r => r.Member)
+                        .Where(r => r.EventId == alumniEvent.Id && r.Status == EventRegistrationStatus.Waitlisted
+                            && (r.Member == null || !r.Member.IsArchived))
+                        .OrderBy(r => r.RegisteredAt).ThenBy(r => r.Id)
+                        .FirstOrDefaultAsync(cancellationToken);
+
+                    if (promoted != null)
+                    {
+                        if (alumniEvent.RequiresPayment)
+                        {
+                            promoted.Status = EventRegistrationStatus.Pending;
+                        }
+                        else
+                        {
+                            promoted.Status = EventRegistrationStatus.Approved;
+                            promoted.ApprovedAt = DateTime.UtcNow;
+                        }
+                    }
+                }
+
+                if (refundDue)
+                {
+                    _context.ActivityLogs.Add(new ActivityLog
+                    {
+                        MemberId = memberId,
+                        ActorId = memberId,
+                        ActivityType = Constants.EventCancellation.RefundDueAuditType,
+                        Description = $"Paid registration {registration.Id} for '{alumniEvent.Title}' was cancelled. A refund needs review.",
+                        Source = Constants.ActivitySources.System,
+                        Metadata = System.Text.Json.JsonSerializer.Serialize(new
+                        {
+                            registrationId = registration.Id,
+                            eventId = alumniEvent.Id,
+                            amount = alumniEvent.RegistrationFee,
+                            paymentReference = registration.PaymentReference
+                        })
+                    });
+                }
+
+                await _context.SaveChangesAsync(cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+            }
+
+            var eventUrl = $"/portal/events/{alumniEvent.Id}";
+
+            if (alumniEvent.RequiresPayment)
+            {
+                await TryNotifyAsync(memberId, Constants.EventCancellation.CautionTitle,
+                    Constants.EventCancellation.RefundCaution, NotificationType.RegistrationUpdate, eventUrl, cancellationToken);
+            }
+
+            if (promoted?.MemberId != null)
+            {
+                var message = promoted.Status == EventRegistrationStatus.Approved
+                    ? $"A place opened up at '{alumniEvent.Title}' and your registration is now approved."
+                    : $"A place opened up at '{alumniEvent.Title}'. Complete your payment to keep it.";
+                await TryNotifyAsync(promoted.MemberId.Value, Constants.EventCancellation.PromotedTitle,
+                    message, NotificationType.RegistrationUpdate, eventUrl, cancellationToken);
+            }
+
+            if (promoted?.Status == EventRegistrationStatus.Approved)
+            {
+                try
+                {
+                    await SendEventEmailAsync(promoted, "EVENT_PARTICIPATION_APPROVED", cancellationToken);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Approval email failed for promoted registration {RegistrationId}", promoted.Id);
+                }
+            }
+
+            if (refundDue)
+            {
+                var staffMemberIds = await _context.Users
+                    .Where(u => u.MemberId != null && u.Roles.Any(r =>
+                        r.Name == Constants.Roles.Admin || r.Name == Constants.Roles.SuperAdmin))
+                    .Select(u => u.MemberId!.Value)
+                    .Distinct()
+                    .ToListAsync(cancellationToken);
+
+                foreach (var staffId in staffMemberIds)
+                {
+                    await TryNotifyAsync(staffId, Constants.EventCancellation.RefundDueTitle,
+                        $"A paid registration for '{alumniEvent.Title}' was cancelled ({alumniEvent.RegistrationFee:0.##}, reference {registration.PaymentReference}). Review the refund.",
+                        NotificationType.GeneralSystem, eventUrl, cancellationToken);
+                }
+            }
+
+            return CancelRegistrationResult.Cancelled;
+        }
+
+        // The cancel is already committed, so a failed notice is logged rather than thrown.
+        private async Task TryNotifyAsync(int memberId, string title, string message, NotificationType type, string url, CancellationToken cancellationToken)
+        {
+            try
+            {
+                await _notificationService.CreateNotificationAsync(memberId, title, message, type, url, cancellationToken);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Notification '{Title}' failed for member {MemberId}", title, memberId);
+            }
         }
 
         public async Task<EventRegistration?> GetRegistrationByIdAsync(int id, CancellationToken cancellationToken = default)
@@ -556,7 +708,7 @@ namespace GHCAA.Infrastructure.Services
         {
             return await _context.EventRegistrations
                 .Include(r => r.Member)
-                .Where(r => r.EventId == eventId)
+                .Where(r => r.EventId == eventId && r.Status != EventRegistrationStatus.Cancelled && r.Status != EventRegistrationStatus.Rejected)
                 .OrderBy(r => r.RegisteredAt)
                 .Select(r => new PublicParticipantDto
                 {
@@ -796,7 +948,7 @@ namespace GHCAA.Infrastructure.Services
         public async Task AutoApproveRegistrationAfterPaymentAsync(int registrationId, int adminId, CancellationToken cancellationToken = default)
         {
             var registration = await _context.EventRegistrations.FindAsync(new object[] { registrationId }, cancellationToken);
-            if (registration == null) return;
+            if (registration == null || registration.Status == EventRegistrationStatus.Cancelled) return;
 
             registration.Status = EventRegistrationStatus.Approved;
             registration.ApprovedAt = DateTime.UtcNow;

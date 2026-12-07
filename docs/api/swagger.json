@@ -5920,6 +5920,29 @@
         }
       }
     },
+    "/api/events/registrations/{id}/cancel": {
+      "post": {
+        "tags": [
+          "Events"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/events/admin/all": {
       "get": {
         "tags": [
@@ -16941,6 +16964,11 @@
             "$ref": "#/components/schemas/PaymentMethod"
           },
           "receiptPath": {
+            "maxLength": 500,
+            "type": "string",
+            "nullable": true
+          },
+          "rejectionReason": {
             "maxLength": 500,
             "type": "string",
             "nullable": true

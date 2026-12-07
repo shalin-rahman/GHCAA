@@ -28,7 +28,7 @@ namespace GHCAA.Domain
         public enum JobCategory { IT, Finance, Engineering, Marketing, Education, Health, PublicSector, Mentorship, Other }
 
         // Event Registration Enums
-        public enum EventRegistrationStatus { Pending, Approved, Rejected, Waitlisted }
+        public enum EventRegistrationStatus { Pending, Approved, Rejected, Waitlisted, Cancelled }
 
         // Payment Method Enums
         public enum PaymentMethod { ManualReceipt, BKash, Nagad, Rocket, CreditCard, BankTransfer, CashOnHand }

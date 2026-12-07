@@ -1713,7 +1713,7 @@ save shows the server's `detail`.
 
 | Method | Signature | API | Notes |
 |---|---|---|---|
-| `getLedger()` | `() => Future<List>` | `GET /financials/my-history` | Maps `paidAt` → `date`, `financialCategory` → `description` |
+| `getLedger()` | `() => Future<List>` | `GET /financials/my-history` | Maps `paidAt` → `date`, `financialCategory` → `description`; adds `isFailed`, `hasReceipt` (Completed or Refunded) and `rejectionReason` from `LedgerEntry` |
 | `getOutstandingDues()` | `() => Future<double>` | `GET /financials/my-dues` | |
 | `getSavedMethods()` | `() => Future<List>` | `GET /financials/saved-methods` | |
 | `deleteSavedMethod()` | `(id) => Future<bool>` | `DELETE /financials/saved-methods/:id` | |

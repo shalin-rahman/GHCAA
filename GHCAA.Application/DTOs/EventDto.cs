@@ -143,5 +143,7 @@ namespace GHCAA.Application.DTOs
         public string Status { get; set; } = null!;
         public DateTime RegisteredAt { get; set; }
     }
+
+    public enum CancelRegistrationResult { Cancelled, NotFound, Forbidden, Conflict }
 }
 

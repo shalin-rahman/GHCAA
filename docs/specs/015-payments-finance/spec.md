@@ -157,7 +157,8 @@ review as a reviewing member, create an award, and disburse it once.
   admin alert. [code]
 - **FR-007**: The system shall let the owning member or an Admin download a payment's tax
   receipt PDF via `GET /api/financials/receipt/{paymentId}`, and shall return 403 to a
-  non-owner non-admin. [code+test]
+  non-owner non-admin. The route does not check status; the mobile portal offers the link only
+  on Completed and Refunded payments (84.106, receipt link on paid rows). [code+test]
 - **FR-008**: The system shall let a signed-in member retrieve their own dues via
   `GET /api/financials/my-dues`. [code+test]
 - **FR-009**: The system shall let an Admin generate annual dues via

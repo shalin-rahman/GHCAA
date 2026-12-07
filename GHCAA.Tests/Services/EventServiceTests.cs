@@ -3,6 +3,7 @@ using GHCAA.Application.DTOs;
 using GHCAA.Application.Interfaces;
 using GHCAA.Domain.Models;
 using GHCAA.Infrastructure.Services;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using GHCAA.Domain;
 using Moq;
@@ -737,6 +738,325 @@ public class EventServiceTests : TestBase
         _notificationMock.Verify(x => x.CreateNotificationAsync(
             It.IsAny<int>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<NotificationType>(), It.IsAny<string>(), It.IsAny<System.Threading.CancellationToken>()),
             Times.Never);
+    }
+
+    private async Task<Member> MemberAsync(int n) =>
+        await CreateAndSaveTestMemberAsync($"Member {n}", $"cancel{n}@example.com", $"0171000000{n}", $"99000000{n}");
+
+    private async Task<EventRegistration> RegistrationAsync(AlumniEvent ev, Member member, EventRegistrationStatus status, DateTime registeredAt)
+    {
+        var reg = new EventRegistration { EventId = ev.Id, MemberId = member.Id, Status = status, RegisteredAt = registeredAt };
+        _context.EventRegistrations.Add(reg);
+        await _context.SaveChangesAsync();
+        return reg;
+    }
+
+    private async Task<AlumniEvent> FullEventAsync(bool paid)
+    {
+        var ev = await CreateAndSaveTestEventAsync("Full event", paid ? 500 : 0);
+        ev.RequiresPayment = paid;
+        ev.ParticipantLimit = 1;
+        ev.HasWaitlist = true;
+        await _context.SaveChangesAsync();
+        return ev;
+    }
+
+    [Category("FR-15")]
+    [Test]
+    public async Task Cancel_FullEvent_PromotesOldestWaitlisted()
+    {
+        var ev = await FullEventAsync(paid: false);
+        var holder = await MemberAsync(1);
+        var older = await MemberAsync(2);
+        var newer = await MemberAsync(3);
+        var now = DateTime.UtcNow;
+        var held = await RegistrationAsync(ev, holder, EventRegistrationStatus.Approved, now.AddHours(-3));
+        var newerReg = await RegistrationAsync(ev, newer, EventRegistrationStatus.Waitlisted, now.AddHours(-1));
+        var olderReg = await RegistrationAsync(ev, older, EventRegistrationStatus.Waitlisted, now.AddHours(-2));
+
+        var result = await _service.CancelRegistrationAsync(held.Id, holder.Id);
+
+        result.Should().Be(CancelRegistrationResult.Cancelled);
+        _context.ChangeTracker.Clear();
+        (await _context.EventRegistrations.FindAsync(held.Id))!.Status.Should().Be(EventRegistrationStatus.Cancelled);
+        var promoted = await _context.EventRegistrations.FindAsync(olderReg.Id);
+        promoted!.Status.Should().Be(EventRegistrationStatus.Approved);
+        promoted.ApprovedAt.Should().NotBeNull();
+        (await _context.EventRegistrations.FindAsync(newerReg.Id))!.Status.Should().Be(EventRegistrationStatus.Waitlisted);
+        _notificationMock.Verify(x => x.CreateNotificationAsync(
+            older.Id, It.IsAny<string>(), It.IsAny<string>(), NotificationType.RegistrationUpdate, $"/portal/events/{ev.Id}", It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
+
+    [Category("FR-15")]
+    [Test]
+    public async Task Cancel_EmptyWaitlist_OnlyCancels()
+    {
+        var ev = await FullEventAsync(paid: false);
+        var holder = await MemberAsync(1);
+        var held = await RegistrationAsync(ev, holder, EventRegistrationStatus.Approved, DateTime.UtcNow);
+
+        var result = await _service.CancelRegistrationAsync(held.Id, holder.Id);
+
+        result.Should().Be(CancelRegistrationResult.Cancelled);
+        _context.ChangeTracker.Clear();
+        _context.EventRegistrations.Where(r => r.EventId == ev.Id).Select(r => r.Status).ToList()
+            .Should().Equal(EventRegistrationStatus.Cancelled);
+        _notificationMock.Verify(x => x.CreateNotificationAsync(
+            It.IsAny<int>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<NotificationType>(), It.IsAny<string>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Category("FR-15")]
+    [Test]
+    public async Task Cancel_PaidEvent_PromotesToPending()
+    {
+        var ev = await FullEventAsync(paid: true);
+        var holder = await MemberAsync(1);
+        var waiting = await MemberAsync(2);
+        var held = await RegistrationAsync(ev, holder, EventRegistrationStatus.Pending, DateTime.UtcNow.AddHours(-2));
+        var waitReg = await RegistrationAsync(ev, waiting, EventRegistrationStatus.Waitlisted, DateTime.UtcNow.AddHours(-1));
+
+        await _service.CancelRegistrationAsync(held.Id, holder.Id);
+
+        _context.ChangeTracker.Clear();
+        var promoted = await _context.EventRegistrations.FindAsync(waitReg.Id);
+        promoted!.Status.Should().Be(EventRegistrationStatus.Pending);
+        promoted.ApprovedAt.Should().BeNull();
+    }
+
+    [Category("FR-15")]
+    [Test]
+    public async Task Cancel_PaidRegistration_NotifiesTreasurer()
+    {
+        var ev = await FullEventAsync(paid: true);
+        var holder = await MemberAsync(1);
+        var adminMember = await MemberAsync(2);
+        var superMember = await MemberAsync(3);
+        var plainMember = await MemberAsync(4);
+        await UserWithRoleAsync(adminMember.Id, "cancel-admin", Constants.Roles.Admin);
+        await UserWithRoleAsync(superMember.Id, "cancel-super", Constants.Roles.SuperAdmin);
+        await UserWithRoleAsync(plainMember.Id, "cancel-member", Constants.Roles.Member);
+        var held = await RegistrationAsync(ev, holder, EventRegistrationStatus.Approved, DateTime.UtcNow);
+
+        await _service.CancelRegistrationAsync(held.Id, holder.Id);
+
+        foreach (var staffId in new[] { adminMember.Id, superMember.Id })
+        {
+            _notificationMock.Verify(x => x.CreateNotificationAsync(
+                staffId, It.IsAny<string>(), It.IsAny<string>(), NotificationType.GeneralSystem, It.IsAny<string>(), It.IsAny<CancellationToken>()),
+                Times.Once);
+        }
+        _notificationMock.Verify(x => x.CreateNotificationAsync(
+            plainMember.Id, It.IsAny<string>(), It.IsAny<string>(), It.IsAny<NotificationType>(), It.IsAny<string>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+        _notificationMock.Verify(x => x.CreateNotificationAsync(
+            holder.Id, It.IsAny<string>(), Constants.EventCancellation.RefundCaution, NotificationType.RegistrationUpdate, It.IsAny<string>(), It.IsAny<CancellationToken>()),
+            Times.Once);
+        _context.ActivityLogs.Count(a => a.ActivityType == Constants.EventCancellation.RefundDueAuditType && a.MemberId == holder.Id)
+            .Should().Be(1);
+    }
+
+    [Category("FR-15")]
+    [Test]
+    public async Task Cancel_FreeEvent_SendsNoRefundCaution()
+    {
+        var ev = await FullEventAsync(paid: false);
+        var holder = await MemberAsync(1);
+        var held = await RegistrationAsync(ev, holder, EventRegistrationStatus.Approved, DateTime.UtcNow);
+
+        await _service.CancelRegistrationAsync(held.Id, holder.Id);
+
+        _notificationMock.Verify(x => x.CreateNotificationAsync(
+            holder.Id, It.IsAny<string>(), It.IsAny<string>(), It.IsAny<NotificationType>(), It.IsAny<string>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+        _context.ActivityLogs.Count(a => a.ActivityType == Constants.EventCancellation.RefundDueAuditType).Should().Be(0);
+    }
+
+    [Category("FR-15")]
+    [Test]
+    public async Task Cancel_ByAnotherMember_IsForbidden()
+    {
+        var ev = await FullEventAsync(paid: false);
+        var holder = await MemberAsync(1);
+        var other = await MemberAsync(2);
+        var held = await RegistrationAsync(ev, holder, EventRegistrationStatus.Approved, DateTime.UtcNow);
+
+        var result = await _service.CancelRegistrationAsync(held.Id, other.Id);
+
+        result.Should().Be(CancelRegistrationResult.Forbidden);
+        _context.ChangeTracker.Clear();
+        (await _context.EventRegistrations.FindAsync(held.Id))!.Status.Should().Be(EventRegistrationStatus.Approved);
+    }
+
+    [Category("FR-15")]
+    [Test]
+    public async Task Cancel_UnknownRegistration_IsNotFound()
+    {
+        var result = await _service.CancelRegistrationAsync(987654, 1);
+
+        result.Should().Be(CancelRegistrationResult.NotFound);
+    }
+
+    [Category("FR-15")]
+    [Test]
+    public async Task Cancel_Twice_IsConflict()
+    {
+        var ev = await FullEventAsync(paid: false);
+        var holder = await MemberAsync(1);
+        var held = await RegistrationAsync(ev, holder, EventRegistrationStatus.Approved, DateTime.UtcNow);
+
+        (await _service.CancelRegistrationAsync(held.Id, holder.Id)).Should().Be(CancelRegistrationResult.Cancelled);
+        var second = await _service.CancelRegistrationAsync(held.Id, holder.Id);
+
+        second.Should().Be(CancelRegistrationResult.Conflict);
+    }
+
+    [Category("FR-15")]
+    [Test]
+    public async Task Cancel_FreesThePlace()
+    {
+        var ev = await FullEventAsync(paid: false);
+        ev.HasWaitlist = false;
+        await _context.SaveChangesAsync();
+        var holder = await MemberAsync(1);
+        var next = await MemberAsync(2);
+        var held = await RegistrationAsync(ev, holder, EventRegistrationStatus.Approved, DateTime.UtcNow);
+
+        await _service.CancelRegistrationAsync(held.Id, holder.Id);
+
+        (await _service.GetEventByIdAsync(ev.Id))!.ParticipantCount.Should().Be(0);
+        var reg = await _service.RegisterForEventAsync(new RegisterForEventDto { EventId = ev.Id }, next.Id);
+        reg.Status.Should().Be(EventRegistrationStatus.Pending);
+    }
+
+    [Category("FR-15")]
+    [Test]
+    public async Task Cancel_ThenRegisterAgain_IsConflictNotServerError()
+    {
+        // One row per member and event is a unique index, so a cancelled member cannot sign up again yet.
+        var ev = await FullEventAsync(paid: false);
+        var holder = await MemberAsync(1);
+        var held = await RegistrationAsync(ev, holder, EventRegistrationStatus.Approved, DateTime.UtcNow);
+
+        await _service.CancelRegistrationAsync(held.Id, holder.Id);
+        var again = () => _service.RegisterForEventAsync(new RegisterForEventDto { EventId = ev.Id }, holder.Id);
+
+        await again.Should().ThrowAsync<RequestConflictException>();
+    }
+
+    [Category("FR-15")]
+    [Test]
+    public async Task Cancel_DropsFromPublicParticipants()
+    {
+        var ev = await FullEventAsync(paid: false);
+        var holder = await MemberAsync(1);
+        var held = await RegistrationAsync(ev, holder, EventRegistrationStatus.Approved, DateTime.UtcNow);
+
+        await _service.CancelRegistrationAsync(held.Id, holder.Id);
+
+        (await _service.GetPublicParticipantsAsync(ev.Id)).Should().BeEmpty();
+    }
+
+    [Category("FR-15")]
+    [Test]
+    public async Task PublicParticipants_LeavesOutRejected()
+    {
+        var ev = await FullEventAsync(paid: false);
+        var kept = await MemberAsync(1);
+        var turnedDown = await MemberAsync(2);
+        await RegistrationAsync(ev, kept, EventRegistrationStatus.Approved, DateTime.UtcNow);
+        await RegistrationAsync(ev, turnedDown, EventRegistrationStatus.Rejected, DateTime.UtcNow);
+
+        var participants = await _service.GetPublicParticipantsAsync(ev.Id);
+
+        participants.Should().ContainSingle().Which.Status.Should().Be(nameof(EventRegistrationStatus.Approved));
+    }
+
+    [Category("FR-15")]
+    [Test]
+    public async Task Cancel_EventStillFull_DoesNotPromote()
+    {
+        // An admin approved past the limit of one, so one cancel still leaves the event full.
+        var ev = await FullEventAsync(paid: false);
+        var first = await MemberAsync(1);
+        var second = await MemberAsync(2);
+        var waiting = await MemberAsync(3);
+        var now = DateTime.UtcNow;
+        var held = await RegistrationAsync(ev, first, EventRegistrationStatus.Approved, now.AddHours(-3));
+        await RegistrationAsync(ev, second, EventRegistrationStatus.Approved, now.AddHours(-2));
+        var waitReg = await RegistrationAsync(ev, waiting, EventRegistrationStatus.Waitlisted, now.AddHours(-1));
+
+        await _service.CancelRegistrationAsync(held.Id, first.Id);
+
+        _context.ChangeTracker.Clear();
+        (await _context.EventRegistrations.FindAsync(waitReg.Id))!.Status.Should().Be(EventRegistrationStatus.Waitlisted);
+    }
+
+    [Category("FR-15")]
+    [Test]
+    public async Task Cancel_SkipsArchivedWaitlistedMember()
+    {
+        var ev = await FullEventAsync(paid: false);
+        var holder = await MemberAsync(1);
+        var archived = await MemberAsync(2);
+        var active = await MemberAsync(3);
+        var now = DateTime.UtcNow;
+        var held = await RegistrationAsync(ev, holder, EventRegistrationStatus.Approved, now.AddHours(-3));
+        var archivedReg = await RegistrationAsync(ev, archived, EventRegistrationStatus.Waitlisted, now.AddHours(-2));
+        var activeReg = await RegistrationAsync(ev, active, EventRegistrationStatus.Waitlisted, now.AddHours(-1));
+        await _context.Members.Where(m => m.Id == archived.Id).ExecuteUpdateAsync(s => s.SetProperty(m => m.IsArchived, true));
+
+        await _service.CancelRegistrationAsync(held.Id, holder.Id);
+
+        _context.ChangeTracker.Clear();
+        var regs = await _context.EventRegistrations.IgnoreQueryFilters().ToDictionaryAsync(r => r.Id);
+        regs[archivedReg.Id].Status.Should().Be(EventRegistrationStatus.Waitlisted);
+        regs[activeReg.Id].Status.Should().Be(EventRegistrationStatus.Approved);
+    }
+
+    [Category("FR-15")]
+    [Test]
+    public async Task Cancel_WaitlistedRegistration_PromotesNobody()
+    {
+        var ev = await FullEventAsync(paid: false);
+        var holder = await MemberAsync(1);
+        var first = await MemberAsync(2);
+        var second = await MemberAsync(3);
+        var now = DateTime.UtcNow;
+        await RegistrationAsync(ev, holder, EventRegistrationStatus.Approved, now.AddHours(-3));
+        var firstReg = await RegistrationAsync(ev, first, EventRegistrationStatus.Waitlisted, now.AddHours(-2));
+        var secondReg = await RegistrationAsync(ev, second, EventRegistrationStatus.Waitlisted, now.AddHours(-1));
+
+        var result = await _service.CancelRegistrationAsync(firstReg.Id, first.Id);
+
+        result.Should().Be(CancelRegistrationResult.Cancelled);
+        _context.ChangeTracker.Clear();
+        (await _context.EventRegistrations.FindAsync(secondReg.Id))!.Status.Should().Be(EventRegistrationStatus.Waitlisted);
+    }
+
+    [Category("FR-15")]
+    [Test]
+    public async Task ApproveRegistration_Cancelled_IsConflict()
+    {
+        var ev = await FullEventAsync(paid: false);
+        var member = await MemberAsync(1);
+        var reg = await RegistrationAsync(ev, member, EventRegistrationStatus.Approved, DateTime.UtcNow);
+        await _service.CancelRegistrationAsync(reg.Id, member.Id);
+
+        var act = () => _service.ApproveRegistrationAsync(reg.Id, adminId: 1, approve: true);
+
+        await act.Should().ThrowAsync<RequestConflictException>();
+        _context.ChangeTracker.Clear();
+        (await _context.EventRegistrations.FindAsync(reg.Id))!.Status.Should().Be(EventRegistrationStatus.Cancelled);
+    }
+
+    private async Task UserWithRoleAsync(int memberId, string username, string roleName)
+    {
+        var user = await CreateAndSaveTestUserAsync(memberId, username);
+        var role = _context.Roles.FirstOrDefault(r => r.Name == roleName) ?? _context.Roles.Add(new Role { Name = roleName }).Entity;
+        user.Roles.Add(role);
+        await _context.SaveChangesAsync();
     }
 }
 

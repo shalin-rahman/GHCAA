@@ -24,7 +24,8 @@ IDs out of the active text (rule 9 in section 2).
   (`--state ONHOLD`).
 <!-- backlog-check: off -->
 - **Closed 2026-11-27 and committed:** S132 (84.103), S10 (84.92 backend; the item stays PARTIAL
-  for S11) and S133 (84.104). S11 (84.92 clients), S134 (84.105) and S135 (84.106) closed 2026-11-28. See the progress log.
+  for S11) and S133 (84.104). S11 (84.92 clients), S134 (84.105) and S135 (84.106) closed 2026-11-28. S12 (84.80 backend; the item stays IN PROGRESS
+  for S13) closed 2026-12-05, not committed yet. See the progress log.
 <!-- backlog-check: on -->
 - **Added 2026-11-17:** Work Package 100 (public site, admin and member experience gaps), 20 items,
   19 of them open. Owner, 2026-11-17: place its sessions by their dependencies, not last. The rows
@@ -37,7 +38,7 @@ IDs out of the active text (rule 9 in section 2).
   against the code; track H landed 2026-11-21. A new card uses the same form.
   `python scripts/backlog_inventory.py --card <session or item id>` prints a card skeleton and
   the tracker entry.
-- **Next session:** S12 (84.80 backend). S11 closed 2026-11-28. Run the sequence in section 3 top to bottom. Do not skip ahead
+- **Next session:** S13 (84.80 clients). S12 closed 2026-12-05. Run the sequence in section 3 top to bottom. Do not skip ahead
   unless a card's "After" column is met and the owner asks.
 - **Owner answers 2026-11-13:** plan as session cards in this file; ER-17 stays gated at Scrutiny
   (closed the same day, see the log); the book is one batch at the end (track H), never inside a feature session; owner-gated
@@ -136,8 +137,8 @@ summary text and link in sync with that card. Run top to bottom.
 | S10 | done 2026-11-27, see log | [Completed; see progress log](#12-progress-log) | | | | |
 | S133 | done 2026-11-27, see log | [Completed; see progress log](#12-progress-log) | | | | |
 | S11 | done 2026-11-28, see log | [Completed; see progress log](#12-progress-log) | | | | |
-| S12 | 84.80 (backend) | [Cancel event registrations and promote the waitlist](#s12) | M | API | | |
-| S13 | 84.80 (clients) | [Add registration cancellation to both clients](#s13) | M | web, mobile | | S12 |
+| S12 | done 2026-12-05, see log | [Completed; see progress log](#12-progress-log) | | | | |
+| S13 | 84.80 (clients) | [Add registration cancellation, with the refund caution on paid events, to both clients](#s13) | M | web, mobile | | S12 |
 | S110 | 100.1, 100.2 | [Fix public links, add Join, clean index.html](#s110) | S | web | | |
 | S111 | 100.3 (API) | [Save all mail flags, add the mail check and unsubscribe](#s111) | M | API | | |
 | S112 | 100.3 (clients) | [Email preferences on web and mobile, unsubscribe page](#s112) | M | web, mobile | | S111 |
@@ -304,55 +305,6 @@ by name. When a name on a card is not in the code, stop and ask; do not guess a 
 
 ### Phase B. P1 items with no owner gate
 
-<a id="s12"></a>
-**S12 · 84.80 (backend) · M**
-- Goal: a member cancels their own event registration, and the oldest waitlisted registration of
-  that event moves up in the same transaction.
-- Before you start: no card needed.
-  `grep -n "Waitlisted" GHCAA.Domain/Enums.cs` shows `EventRegistrationStatus { Pending, Approved,
-  Rejected, Waitlisted }` with no `Cancelled`.
-- Read (only these): `RegisterForEventAsync` (line 229) and `ApproveRegistrationAsync` (line 499)
-  in `GHCAA.Infrastructure/Services/EventService.cs`; `GHCAA.Domain/Models/EventRegistration.cs`;
-  `GHCAA.Infrastructure/Data/Configurations/EventRegistrationConfiguration.cs`;
-  `GHCAA.API/Controllers/EventsController.cs`.
-- Change (only these files): `GHCAA.Domain/Enums.cs`, `GHCAA.Application/Interfaces/IEventService.cs`,
-  `EventService.cs`, `EventsController.cs`, `GHCAA.Application/DTOs/EventDto.cs` (only if a result
-  type is needed), `GHCAA.Tests/Services/EventServiceTests.cs`,
-  `GHCAA.Tests/Controllers/EventsControllerTests.cs`, `docs/API_CONTRACT_REGISTRY.md`, the authz
-  catalog output, `docs/TODO.md`.
-- Do not touch: no migration and no new column (`EventRegistration` has no `Notes`; none is added);
-  refunds; the capacity rule in `RegisterForEventAsync`.
-- Steps:
-  1. Add `Cancelled` as the last value of `EventRegistrationStatus`. The status is stored as an
-     int, so the order of the old values must not change. -> check: build; existing tests pass.
-  2. Every count of taken places must leave out `Cancelled`. Grep `EventRegistrationStatus` in
-     `EventService.cs` and fix each count that would include it. -> check: test
-     `Cancel_FreesThePlace`.
-  3. `CancelRegistrationAsync(int registrationId, int memberId)` inside the execution strategy and
-     one transaction: load the registration; not the owner returns Forbidden; already `Cancelled` or
-     `Rejected` returns Conflict; set `Cancelled`; if it held a place (`Approved`, or `Pending` on a
-     paid event), take the oldest `Waitlisted` registration of that event and set it to `Pending`
-     when the event has a fee, else `Approved`. -> check: tests.
-  4. After commit: notify the promoted member. For a registration that had a completed payment,
-     notify users in the treasurer role "refund to be handled" and write an activity row; the
-     refund itself is out of scope. Record that decision in the 84.80 entry. -> check: tests.
-  5. Controller action per the contract. -> check: controller tests.
-- Contract: `POST api/events/registrations/{id:int}/cancel`, any signed-in member, no body.
-  204; 403 not the owner; 404 unknown; 409 already cancelled or rejected.
-- Tests: `EventServiceTests.cs` :: `Cancel_FullEvent_PromotesOldestWaitlisted`,
-  `Cancel_EmptyWaitlist_OnlyCancels`, `Cancel_PaidEvent_PromotesToPending`,
-  `Cancel_PaidRegistration_NotifiesTreasurer`, `Cancel_ByAnotherMember_IsForbidden`,
-  `Cancel_Twice_IsConflict`, `Cancel_FreesThePlace`; `EventsControllerTests.cs` ::
-  `Cancel_NotOwner_Returns403`, `Cancel_Twice_Returns409`.
-- Run: `dotnet test GHCAA.Tests/GHCAA.Tests.csproj --filter "FullyQualifiedName~EventServiceTests|FullyQualifiedName~EventsControllerTests"`;
-  `python docs/api/authz_catalog.py --write </dev/null`; `python scripts/ci-local.py --only backend`;
-  `python scripts/ci-local.py --only contract`.
-- Done when: the nine tests pass; registry updated; 84.80 notes "backend done, clients in S13".
-- Stop and ask if: a client `switch` or map over the status breaks on the new value (grep
-  `Waitlisted` in `GHCAA.Web/src` and `GHCAA.Mobile/lib`). Default: add the `Cancelled` label there
-  in S13 and list the files in the tracker. Also stop if no treasurer role constant exists in
-  `Constants.Roles`; default is to notify `Admin`.
-
 <a id="s13"></a>
 **S13 · 84.80 (clients) · M**
 - Goal: a member cancels a registration from the web and from mobile, after a confirm, and the list
@@ -374,18 +326,24 @@ by name. When a name on a card is not in the code, stop and ask; do not guess a 
      service spec and analyzer.
   2. Web: a Cancel action on the member's own registrations with status Pending, Approved or
      Waitlisted. It opens the confirm dialog; on yes it calls the service, shows a toast and reloads
-     the registrations and the event counts. Show a "Cancelled" label for the new status.
+     the registrations and the event counts. Show a "Cancelled" label for the new status. On a paid
+     event the confirm text adds the refund caution, word for word as the API sends it
+     (`Constants.EventCancellation.RefundCaution`): "Any refund depends on approval by the
+     authority. If the refund is not approved, the amount will not be returned." A member who
+     cancelled and registers again gets the API's 409 message; no client check is added.
      -> check: component spec.
-  3. Mobile: the same action on the event the member is registered for, with a confirm dialog;
-     errors go through the shared `serverMessage` helper. -> check: widget test.
+  3. Mobile: the same action on the event the member is registered for, with a confirm dialog that
+     shows the same refund caution on a paid event; errors go through the shared `serverMessage`
+     helper. -> check: widget test.
   4. Event walkthrough: fill an event, add one waitlisted member, cancel from the first member's
      registrations, check the waitlisted one moved up; remove the waitlist gap line and update "What
      the run covers". -> check: `scripts\run-event-walkthrough.bat` is green.
   5. Browser check in light and dark. -> check: action, dialog and label show.
 - Contract: none new (uses S12's route).
 - Tests: `events.spec.ts` :: "cancel asks for a confirm", "cancel reloads registrations", "no cancel
-  action on a rejected or cancelled registration"; `events_cancel_registration_test.dart` :: "confirm
-  then cancel calls the service", "dismiss does not call the service".
+  action on a rejected or cancelled registration", "paid registration confirm shows the refund
+  caution"; `events_cancel_registration_test.dart` :: "confirm then cancel calls the service",
+  "dismiss does not call the service", "paid event confirm shows the refund caution".
 - Run: in `GHCAA.Web`: `npm run type-check; npm run test:unit -- src/app/common/events`; in
   `GHCAA.Mobile`: `flutter analyze; flutter test test/events_cancel_registration_test.dart --exclude-tags golden`;
   then `python scripts/ci-local.py --only web` and `--only mobile`.
@@ -5581,6 +5539,7 @@ brief asks for it.
 | 2026-11-28 | 84.92 clients (S11); 84.105 and 84.106 (added), S134 and S135 (added) | Admin web page `admin/payments-pending` verifies and rejects declared payments; the member sees the reason on web and mobile. Owner, 2026-11-27: the reason gets its own `PaymentHistory.RejectionReason` column, so the session also changed the API, DTO and tests and added a migration that copies older reasons from their audit rows; the card listed only client files. Membership walkthrough passed with the reason check; CI backend, web, mobile and contract all pass. Register form loading flag fixed. Archived members' pending payments (84.105) and the mobile receipt link on unpaid rows (84.106) logged | `docs/TODO.md`, this file, `docs/API_CONTRACT_REGISTRY.md`, `docs/PROJECT_MAP.md` |
 | 2026-11-28 | 84.105 (S134) | Owner chose keep and name: archiving leaves pending payments in place, and `GetPendingPaymentsAsync` reads names with `IgnoreQueryFilters()`, so an archived member's row shows the name and an Archived tag. `PendingPaymentDto` gains `memberArchived`. Verify still settles no due for such a member, since the due query filter hides archived members | `FinancialDtos.cs`, `FinancialService.cs`, `FinancialServiceTests.cs`, `financial.service.ts`, `payments-pending.html` and spec, `docs/API_CONTRACT_REGISTRY.md`, `docs/TODO.md`, this file |
 | 2026-11-28 | 84.106 (S135) | GET RECEIPT shows only on Completed and Refunded rows (review follow-up: a refund was paid first). `LedgerEntry.hasReceipt` reads the status by name in any case or by number, and the ledger map carries it, so `financial_models.dart` and `financial_service.dart` changed too, outside the card's file list | `financial_models.dart`, `financial_service.dart`, `financial_portal_screen.dart`, `financial_portal_rejection_test.dart`, `docs/TODO.md`, this file |
+| 2026-12-05 | 84.80 backend (S12) | `POST api/events/registrations/{id}/cancel` and the `Cancelled` status. A cancelled Pending or Approved registration moves the oldest waitlisted one up (Pending on a paid event, Approved on a free one). Owner answer: the refund notice goes to Admin and SuperAdmin, and the member of a paid event gets a caution that a refund needs approval; S13 shows the same caution. Outside the card's file list: `Constants.cs` (notice texts), `AuthorizationPolicyReflectionTests.cs`, and the public participants query, which now leaves out Cancelled. A cancelled member cannot register again (unique index on EventId and MemberId); noted on 84.80. Review follow-ups: promotion recounts the places and skips archived members, the cancel is guarded on the status, and admin approve or reject of a cancelled registration answers 409; `docs/api/swagger.json` regenerated | `Enums.cs`, `Constants.cs`, `EventDto.cs`, `IEventService.cs`, `EventService.cs`, `EventsController.cs`, `EventServiceTests.cs`, `EventsControllerTests.cs`, `AuthorizationPolicyReflectionTests.cs`, authz catalog, `docs/API_CONTRACT_REGISTRY.md`, `docs/TODO.md`, this file |
 <!-- backlog-check: on -->
 
 ## 13. History

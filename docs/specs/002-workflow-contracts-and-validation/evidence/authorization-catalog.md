@@ -38,13 +38,13 @@ then puts Admin and SuperAdmin callers into the admin group with `IsInRole("Admi
 ## 2. Combinations in use
 
 One row per route template, so an action with a legacy alias route counts once per alias. The
-script found 419 routes. That matches the 419 `[Http*]` attributes in the folder.
+script found 420 routes. That matches the 420 `[Http*]` attributes in the folder.
 
 | Combination | Routes | Controllers |
 |---|---|---|
 | Anonymous | 73 | Archive, Auth, Campaigns, Contact, CredentialVerification, ElectionContent, Elections, Events, Financials, Gallery, Gateways, Governance, Health, JobHub, Lookups, Networking, News, OrgConfig, PaymentConfig, Registration, Scholarships, SiteContent, Theme |
 | Anonymous + in-body Admin or SuperAdmin | 1 | News |
-| Authenticated | 78 | Activity, Assistant, Auth, Campaigns, ElectionAppointments, ElectionPersonasRead, Elections, FamilyLink, Financials, Forum, Governance, MemberCommunications, Mentorship, Messaging, Networking, News, Notification, PendingApprovals, Poll, Profile |
+| Authenticated | 79 | Activity, Assistant, Auth, Campaigns, ElectionAppointments, ElectionPersonasRead, Elections, Events, FamilyLink, Financials, Forum, Governance, MemberCommunications, Mentorship, Messaging, Networking, News, Notification, PendingApprovals, Poll, Profile |
 | Authenticated + in-body Admin | 1 | Events |
 | Authenticated + in-body Admin or SuperAdmin | 10 | Archive, FamilyLink, Financials, JobHub, News, SecureFiles |
 | Authenticated + in-body SuperAdmin | 5 | Events, Financials, Forum |
@@ -69,7 +69,7 @@ Where the policy was set:
 | Policy | On the action | On the controller | Fallback only |
 |---|---|---|---|
 | Anonymous | 74 | 0 | 0 |
-| Authenticated | 23 | 76 | 0 |
+| Authenticated | 24 | 76 | 0 |
 | MemberOnly | 7 | 0 | 0 |
 | ElectionStaff | 20 | 15 | 0 |
 | AdminOnly | 100 | 61 | 0 |
@@ -206,6 +206,7 @@ Base policy: any signed-in user (`[Authorize]` or the fallback policy).
 | GET | `/api/elections/{id:int}/ballot` | `ElectionsController.Ballot` (line 76) |  |
 | POST | `/api/elections/{id:int}/nominations` | `ElectionsController.Nominate` (line 258) |  |
 | GET | `/api/elections/{id:int}/seats` | `ElectionsController.Seats` (line 244) |  |
+| POST | `/api/events/registrations/{id:int}/cancel` | `EventsController.CancelRegistration` (line 174) |  |
 | GET | `/api/family-links/my-family` | `FamilyLinkController.GetFamily` (line 96) |  |
 | GET | `/api/family-links/received` | `FamilyLinkController.GetReceived` (line 85) |  |
 | DELETE | `/api/family-links/remove/{requestId}` | `FamilyLinkController.Remove` (line 56) |  |
@@ -215,9 +216,9 @@ Base policy: any signed-in user (`[Authorize]` or the fallback policy).
 | GET | `/api/family-links/sent` | `FamilyLinkController.GetSent` (line 76) |  |
 | POST | `/api/family-links/{requestId}/cancel` | `FamilyLinkController.Cancel` (line 66) |  |
 | POST | `/api/financials/record-payment` | `FinancialsController.RecordPayment` (line 50) |  |
-| GET | `/api/financials/saved-methods` | `FinancialsController.GetSavedPaymentMethods` (line 268) |  |
-| POST | `/api/financials/saved-methods` | `FinancialsController.AddSavedPaymentMethod` (line 278) |  |
-| DELETE | `/api/financials/saved-methods/{id}` | `FinancialsController.DeleteSavedPaymentMethod` (line 288) |  |
+| GET | `/api/financials/saved-methods` | `FinancialsController.GetSavedPaymentMethods` (line 275) |  |
+| POST | `/api/financials/saved-methods` | `FinancialsController.AddSavedPaymentMethod` (line 285) |  |
+| DELETE | `/api/financials/saved-methods/{id}` | `FinancialsController.DeleteSavedPaymentMethod` (line 295) |  |
 | POST | `/api/governance/constitution/{id:int}/vote` | `GovernanceController.VoteOnAmendment` (line 69) |  |
 | GET | `/api/me/election-appointments` | `ElectionAppointmentsController.Mine` (line 52) |  |
 | POST | `/api/me/election-appointments/{id:int}/decline` | `ElectionAppointmentsController.Decline` (line 73) |  |
@@ -275,8 +276,8 @@ Base policy: any signed-in user (`[Authorize]` or the fallback policy).
 |---|---|---|---|
 | POST | `/api/archive/items` | `ArchiveController.CreateItem` (line 63) |  |
 | GET | `/api/family-links/{memberId}/family` | `FamilyLinkController.GetPublicFamily` (line 105) |  |
-| GET | `/api/financials/membership-history/{memberId}` | `FinancialsController.GetMembershipHistory` (line 233) |  |
-| GET | `/api/financials/receipt/{paymentId}` | `FinancialsController.DownloadReceipt` (line 126) |  |
+| GET | `/api/financials/membership-history/{memberId}` | `FinancialsController.GetMembershipHistory` (line 240) |  |
+| GET | `/api/financials/receipt/{paymentId}` | `FinancialsController.DownloadReceipt` (line 133) |  |
 | POST | `/api/jobs` | `JobHubController.PostJob` (line 37) |  |
 | PATCH | `/api/jobs/deactivate/{id}` | `JobHubController.DeactivateJob` (line 78) |  |
 | DELETE | `/api/jobs/{id}` | `JobHubController.DeactivateJob` (line 78) |  |
@@ -293,7 +294,7 @@ Base policy: any signed-in user (`[Authorize]` or the fallback policy).
 | DELETE | `/api/Forum/posts/{postId}` | `ForumController.DeletePost` (line 106) |  |
 | DELETE | `/api/Forum/topics/{topicId}` | `ForumController.DeleteTopic` (line 94) |  |
 | GET | `/api/events/my-registrations` | `EventsController.GetMyRegistrations` (line 130) |  |
-| GET | `/api/financials/my-dues` | `FinancialsController.GetMyDues` (line 149) |  |
+| GET | `/api/financials/my-dues` | `FinancialsController.GetMyDues` (line 156) |  |
 | GET | `/api/financials/my-history` | `FinancialsController.GetMyPaymentHistory` (line 33) |  |
 
 ### 3.7 Authenticated + step-up
@@ -463,26 +464,26 @@ Base policy: `AdminOnly`: SuperAdmin or Admin.
 | GET | `/api/election-content/admin/{id:int}` | `ElectionContentController.GetById` (line 51) |  |
 | PUT | `/api/election-content/{id:int}` | `ElectionContentController.Update` (line 70) |  |
 | GET | `/api/elections/forms/{code}/blank` | `ElectionsController.BlankForm` (line 521) |  |
-| POST | `/api/events/admin` | `EventsController.CreateEvent` (line 183) |  |
-| GET | `/api/events/admin/all` | `EventsController.GetAllEventsForAdmin` (line 175) |  |
-| POST | `/api/events/admin/approve-registration` | `EventsController.ApproveRegistration` (line 239) |  |
-| POST | `/api/events/admin/budget` | `EventsController.UpdateBudget` (line 312) |  |
-| POST | `/api/events/admin/checkin/qr` | `EventsController.QRCodeCheckIn` (line 261) |  |
-| POST | `/api/events/admin/expenses` | `EventsController.AddExpense` (line 320) |  |
-| DELETE | `/api/events/admin/expenses/{id}` | `EventsController.DeleteExpense` (line 328) |  |
-| GET | `/api/events/admin/registrations` | `EventsController.GetAllRegistrations` (line 231) |  |
-| POST | `/api/events/admin/registrations/{id}/send-invitation` | `EventsController.SendInvitation` (line 253) |  |
-| POST | `/api/events/admin/tasks` | `EventsController.CreateTask` (line 280) |  |
-| DELETE | `/api/events/admin/tasks/{id}` | `EventsController.DeleteTask` (line 296) |  |
-| POST | `/api/events/admin/tasks/{id}/toggle` | `EventsController.ToggleTask` (line 288) |  |
-| GET | `/api/events/admin/{eventId}/budget` | `EventsController.GetEventBudget` (line 304) |  |
-| GET | `/api/events/admin/{eventId}/tasks` | `EventsController.GetEventTasks` (line 272) |  |
-| DELETE | `/api/events/admin/{id}` | `EventsController.DeleteEvent` (line 200) |  |
-| PUT | `/api/events/admin/{id}` | `EventsController.UpdateEvent` (line 191) |  |
-| POST | `/api/events/admin/{id}/logo` | `EventsController.UploadEventLogo` (line 208) |  |
-| POST | `/api/financials/dues/generate` | `FinancialsController.GenerateAnnualDues` (line 176) |  |
-| GET | `/api/financials/member/{memberId}/history` | `FinancialsController.GetMemberPaymentHistory` (line 261) |  |
-| DELETE | `/api/financials/payment/{id}` | `FinancialsController.DeletePayment` (line 248) |  |
+| POST | `/api/events/admin` | `EventsController.CreateEvent` (line 202) |  |
+| GET | `/api/events/admin/all` | `EventsController.GetAllEventsForAdmin` (line 194) |  |
+| POST | `/api/events/admin/approve-registration` | `EventsController.ApproveRegistration` (line 258) |  |
+| POST | `/api/events/admin/budget` | `EventsController.UpdateBudget` (line 331) |  |
+| POST | `/api/events/admin/checkin/qr` | `EventsController.QRCodeCheckIn` (line 280) |  |
+| POST | `/api/events/admin/expenses` | `EventsController.AddExpense` (line 339) |  |
+| DELETE | `/api/events/admin/expenses/{id}` | `EventsController.DeleteExpense` (line 347) |  |
+| GET | `/api/events/admin/registrations` | `EventsController.GetAllRegistrations` (line 250) |  |
+| POST | `/api/events/admin/registrations/{id}/send-invitation` | `EventsController.SendInvitation` (line 272) |  |
+| POST | `/api/events/admin/tasks` | `EventsController.CreateTask` (line 299) |  |
+| DELETE | `/api/events/admin/tasks/{id}` | `EventsController.DeleteTask` (line 315) |  |
+| POST | `/api/events/admin/tasks/{id}/toggle` | `EventsController.ToggleTask` (line 307) |  |
+| GET | `/api/events/admin/{eventId}/budget` | `EventsController.GetEventBudget` (line 323) |  |
+| GET | `/api/events/admin/{eventId}/tasks` | `EventsController.GetEventTasks` (line 291) |  |
+| DELETE | `/api/events/admin/{id}` | `EventsController.DeleteEvent` (line 219) |  |
+| PUT | `/api/events/admin/{id}` | `EventsController.UpdateEvent` (line 210) |  |
+| POST | `/api/events/admin/{id}/logo` | `EventsController.UploadEventLogo` (line 227) |  |
+| POST | `/api/financials/dues/generate` | `FinancialsController.GenerateAnnualDues` (line 183) |  |
+| GET | `/api/financials/member/{memberId}/history` | `FinancialsController.GetMemberPaymentHistory` (line 268) |  |
+| DELETE | `/api/financials/payment/{id}` | `FinancialsController.DeletePayment` (line 255) |  |
 | GET | `/api/financials/pending` | `FinancialsController.GetPendingPayments` (line 87) |  |
 | PATCH | `/api/financials/update-status/{id}` | `FinancialsController.UpdateStatus` (line 79) |  |
 | POST | `/api/financials/{id:int}/reject` | `FinancialsController.RejectPayment` (line 111) |  |
@@ -579,9 +580,9 @@ Base policy: `SuperAdminOnly`: SuperAdmin only.
 | GET | `/api/admin/error-logs` | `AdminErrorLogsController.GetErrorLogs` (line 22) |  |
 | POST | `/api/admin/members/{id}/restore` | `AdminController.RestoreMember` (line 174) |  |
 | PUT | `/api/config` | `OrgConfigController.UpdateConfig` (line 24) |  |
-| GET | `/api/financials/fees/config` | `FinancialsController.GetFeeConfigs` (line 184) |  |
-| POST | `/api/financials/fees/config` | `FinancialsController.AddFeeConfig` (line 192) |  |
-| PUT | `/api/financials/fees/config` | `FinancialsController.UpdateFeeConfig` (line 213) |  |
+| GET | `/api/financials/fees/config` | `FinancialsController.GetFeeConfigs` (line 191) |  |
+| POST | `/api/financials/fees/config` | `FinancialsController.AddFeeConfig` (line 199) |  |
+| PUT | `/api/financials/fees/config` | `FinancialsController.UpdateFeeConfig` (line 220) |  |
 | GET | `/api/ledger` | `FinancialLedgerController.GetRecords` (line 23) |  |
 | GET | `/api/ledger/export/csv` | `FinancialLedgerController.ExportCsv` (line 79) |  |
 | GET | `/api/ledger/summary` | `FinancialLedgerController.GetSummary` (line 30) |  |
