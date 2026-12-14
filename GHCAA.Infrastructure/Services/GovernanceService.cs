@@ -217,62 +217,15 @@ namespace GHCAA.Infrastructure.Services
         public async Task<bool> AssignMemberToRoleAsync(int periodId, int memberId, int position, string? reason, bool notifyMember = false,
             VacancyReason? endCurrentHolderReason = null, string? endCurrentHolderNote = null, CancellationToken cancellationToken = default)
         {
-            var member = await _db.Members.FindAsync(new object[] { memberId }, cancellationToken);
-            if (member == null || member.Status != MembershipStatus.Active)
-            {
-                throw new InvalidOperationException("Only active members can be assigned to the Executive Committee.");
-            }
-
             // 95.3: one current holder per seat. Replacing someone has to say why their term ended.
             // Serializable so two admins filling the same seat at once cannot both get in, and a
             // position retired at the same moment is not filled.
             await using var transaction = await _db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken);
-            var ecPosition = await _db.EcPositions.FirstOrDefaultAsync(p => p.Id == position && p.IsActive, cancellationToken);
-            if (ecPosition == null)
-            {
-                throw new InvalidOperationException("Pick a committee position.");
-            }
-
-            var currentHolders = await _db.ECMembers
-                .Include(em => em.Member)
-                .Where(em => em.ECPeriodId == periodId && em.Position == position && em.EndDate == null)
-                .ToListAsync(cancellationToken);
-            if (currentHolders.Any(h => h.MemberId == memberId))
-            {
-                throw new InvalidOperationException("This member already holds that seat.");
-            }
-            // A position with spare seats takes another holder. When a multi-seat position is full
-            // there is no safe guess at whom to replace, so the admin ends one term first.
-            if (currentHolders.Count >= ecPosition.SeatCount && ecPosition.SeatCount > 1)
-            {
-                throw new InvalidOperationException($"All {ecPosition.SeatCount} {ecPosition.Name} seats are held. End one term first.");
-            }
-            if (currentHolders.Count > 0 && ecPosition.SeatCount == 1)
-            {
-                if (endCurrentHolderReason == null)
-                {
-                    var name = currentHolders[0].Member?.FullName ?? "another member";
-                    throw new InvalidOperationException($"{ecPosition.Name} is held by {name}. End their term first, or replace them and give a reason.");
-                }
-                foreach (var holder in currentHolders)
-                {
-                    EndTerm(holder, endCurrentHolderReason.Value, endCurrentHolderNote);
-                }
-            }
-
-            var newAssignment = new ECMember
-            {
-                ECPeriodId = periodId,
-                MemberId = memberId,
-                Position = position,
-                StartDate = DateTime.UtcNow,
-                ChangeReason = reason
-            };
-
-            _db.ECMembers.Add(newAssignment);
+            EcPosition ecPosition;
             try
             {
-                await _db.SaveChangesAsync(cancellationToken);
+                ecPosition = await EcMemberAssigner.AssignAsync(_db, periodId, memberId, position, DateTime.UtcNow, reason,
+                    cancellationToken, endCurrentHolderReason, endCurrentHolderNote);
                 await transaction.CommitAsync(cancellationToken);
             }
             catch (Exception ex) when (ex is DbUpdateException or DbException)
@@ -304,7 +257,7 @@ namespace GHCAA.Infrastructure.Services
                 throw new InvalidOperationException("This term has already ended.");
             }
 
-            EndTerm(ecMember, reason, note);
+            EcMemberAssigner.EndTerm(ecMember, reason, note);
             await _db.SaveChangesAsync(cancellationToken);
 
             // 82.52: admin-chosen, off by default (nothing notified here before this item).
@@ -406,13 +359,10 @@ namespace GHCAA.Infrastructure.Services
             var constitution = await _db.Constitutions.FindAsync(new object[] { constitutionId }, cancellationToken);
             if (constitution == null || !constitution.IsActive) return false;
 
-            // Article III Section K: only Founding, Executive and General members are Voting Members.
-            // Associate, Honorary and Advisory members may read and comment but not ratify amendments.
-            var isVotingMember = await _db.Members.AnyAsync(m => m.Id == memberId &&
-                (m.MembershipType == MembershipType.Founding ||
-                 m.MembershipType == MembershipType.Executive ||
-                 m.MembershipType == MembershipType.General), cancellationToken);
-            if (!isVotingMember) return false;
+            // Article III Section K: non-voting members may read and comment but not ratify amendments.
+            var memberType = await _db.Members.Where(m => m.Id == memberId)
+                .Select(m => (MembershipType?)m.MembershipType).FirstOrDefaultAsync(cancellationToken);
+            if (memberType == null || !MembershipRules.IsVotingMember(memberType.Value)) return false;
 
             var alreadyVoted = await _db.AmendmentVotes.AnyAsync(v => v.ConstitutionId == constitutionId && v.MemberId == memberId, cancellationToken);
             if (alreadyVoted) return false;
@@ -727,28 +677,6 @@ namespace GHCAA.Infrastructure.Services
             SignsAsHead = p.SignsAsHead,
             SignsAsSecretary = p.SignsAsSecretary
         };
-
-        private static void EndTerm(ECMember ecMember, VacancyReason reason, string? note)
-        {
-            // System.Text.Json lets an unknown number such as 99 through to here.
-            if (!Enum.IsDefined(reason))
-            {
-                throw new InvalidOperationException("Pick a reason the term ended.");
-            }
-            note = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
-            if (reason == VacancyReason.Other && note == null)
-            {
-                throw new InvalidOperationException("Say what happened when the reason is Other.");
-            }
-            if (note != null && note.Length > Constants.Governance.VacancyNoteMaxLength)
-            {
-                throw new InvalidOperationException($"The note can be at most {Constants.Governance.VacancyNoteMaxLength} characters.");
-            }
-
-            ecMember.EndDate = DateTime.UtcNow;
-            ecMember.EndReason = reason;
-            ecMember.EndNote = note;
-        }
 
         private static ECMemberDto MapToMemberDto(ECMember m) => new()
         {

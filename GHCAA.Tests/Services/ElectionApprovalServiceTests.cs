@@ -199,6 +199,35 @@ public sealed class ElectionApprovalServiceTests : TestBase
         (await ReloadAsync()).Phase.Should().Be(ElectionPhase.Counting);
     }
 
+    // 37.16g: the declare runs inside the approval's transaction, so a refused winner must undo the claim too.
+    [Test]
+    public async Task ApprovedDeclare_RefusedWinner_KeepsTheRequestOpen_AndCanBeApprovedAfterTheFix()
+    {
+        var winner = await CreateAndSaveTestMemberAsync();
+        var seat = new ElectionSeat { ElectionId = _election.Id, Position = EcPositionIds.President };
+        var nomination = new Nomination { ElectionId = _election.Id, ElectionSeat = seat, CandidateMemberId = winner.Id, ProposerMemberId = winner.Id, SeconderMemberId = winner.Id, Statement = "Run", Status = NominationStatus.Accepted, SubmittedAt = DateTime.UtcNow, BallotOrder = 1 };
+        _context.Nominations.Add(nomination);
+        await _context.SaveChangesAsync();
+        _context.ElectionResults.Add(new ElectionResult { ElectionId = _election.Id, ElectionSeatId = seat.Id, NominationId = nomination.Id, VoteCount = 3, IsElected = true });
+        _election.Phase = ElectionPhase.Counting;
+        winner.Status = MembershipStatus.InactivePayment;
+        await _context.SaveChangesAsync();
+        var pending = (await _service.RunOrRequestAsync(_election.Id, ElectionApprovalAction.Declare, _alice, Admin)).Pending!;
+
+        var refused = () => _service.ApproveAsync(pending.Id, _bob, Admin);
+
+        (await refused.Should().ThrowAsync<RequestConflictException>()).Which.Message.Should().StartWith("Nothing was declared.");
+        _context.ChangeTracker.Clear();
+        (await ReloadAsync()).Phase.Should().Be(ElectionPhase.Counting);
+        (await _context.ElectionApprovals.AsNoTracking().SingleAsync(x => x.Id == pending.Id)).ExecutedAt.Should().BeNull();
+        (await _service.ListOpenAsync(_election.Id)).Should().ContainSingle(x => x.Id == pending.Id);
+
+        await _context.Members.Where(x => x.Id == winner.Id).ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, MembershipStatus.Active));
+        (await _service.ApproveAsync(pending.Id, _bob, Admin)).Success.Should().BeTrue();
+        (await ReloadAsync()).Phase.Should().Be(ElectionPhase.Declared);
+        (await _context.ECMembers.AsNoTracking().SingleAsync()).MemberId.Should().Be(winner.Id);
+    }
+
     [TestCase(true, true)]
     [TestCase(false, false)]
     public async Task SuperAdmin_ActsAlone_OnlyWhenTheSwitchIsOn(bool actsAlone, bool expectRan)

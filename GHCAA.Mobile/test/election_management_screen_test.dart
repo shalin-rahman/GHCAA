@@ -29,6 +29,18 @@ class _FakeElectionService extends ElectionService {
     return waiting;
   }
 
+  String? declareRefusal;
+
+  @override
+  Future<bool> declare(int id) async {
+    calls.add('declare $id');
+    final refusal = declareRefusal;
+    if (refusal != null) {
+      throw DioException(requestOptions: RequestOptions(), message: refusal);
+    }
+    return waiting;
+  }
+
   @override
   Future<void> removeCandidate(int electionId, int candidateId) async {
     calls.add('remove $electionId $candidateId');
@@ -187,6 +199,19 @@ void main() {
     expect(key('action-declare'), findsOneWidget);
     expect(key('action-advance'), findsNothing);
     expect(key('action-freeze'), findsNothing);
+  });
+
+  testWidgets('FR-39 (37.16g): a refused declare shows only the server reason', (tester) async {
+    final service = await pump(tester, _election('Counting'));
+    service.declareRefusal = 'Member 1 is held by Rina. End their term first.';
+
+    await tester.tap(key('action-declare'));
+    await settle(tester);
+    await tester.tap(find.text('CONFIRM'));
+    await settle(tester);
+
+    expect(service.calls, ['declare 12']);
+    expect(find.text('Member 1 is held by Rina. End their term first.'), findsOneWidget);
   });
 
   testWidgets('FR-39 (spec 023, 84.44): with no key yet the button offers to make one',

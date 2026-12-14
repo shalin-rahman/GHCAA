@@ -552,6 +552,17 @@ namespace GHCAA.Domain
             public const string ReissuedAuditType = "CredentialReissued";
         }
 
+        public static class Membership
+        {
+            // Constitution Article III Section K: Voting Members. Read it through MembershipRules.IsVotingMember.
+            public static readonly IReadOnlyList<Enums.MembershipType> VotingTypes = new[]
+            {
+                Enums.MembershipType.Founding,
+                Enums.MembershipType.Executive,
+                Enums.MembershipType.General,
+            };
+        }
+
         public static class Governance
         {
             // 95.3: longest note an admin can give when a committee term ends.
@@ -645,6 +656,8 @@ namespace GHCAA.Domain
             public const string ElectionBusy = "ELECTION_BUSY";
             // 37.12w: polling was asked for while a readiness item is unmet.
             public const string PollingNotReady = "POLLING_NOT_READY";
+            // 37.16g: declare stopped because a winner could not be put on the committee.
+            public const string CommitteeRefused = "COMMITTEE_REFUSED";
             public const string AlreadyVoted = "ALREADY_VOTED";
             public const string OtpInvalid = "OTP_INVALID";
             public const string PaymentMethodDisabled = "PAYMENT_METHOD_DISABLED";

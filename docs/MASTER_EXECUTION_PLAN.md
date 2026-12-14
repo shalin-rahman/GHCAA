@@ -39,7 +39,7 @@ IDs out of the active text (rule 9 in section 2).
   against the code; track H landed 2026-11-21. A new card uses the same form.
   `python scripts/backlog_inventory.py --card <session or item id>` prints a card skeleton and
   the tracker entry.
-- **Next session:** S112 (100.3 clients). S110 and S111 closed 2026-12-14, not committed yet; S13 closed 2026-12-08. Run the sequence in section 3 top to bottom. Do not skip ahead
+- **Next session:** S112 (100.3 clients). S20 and S21 closed 2026-12-15 and S110 and S111 closed 2026-12-14, not committed yet; S13 closed 2026-12-08. Run the sequence in section 3 top to bottom. Do not skip ahead
   unless a card's "After" column is met and the owner asks.
 - **Owner answers 2026-11-13:** plan as session cards in this file; ER-17 stays gated at Scrutiny
   (closed the same day, see the log); the book is one batch at the end (track H), never inside a feature session; owner-gated
@@ -151,8 +151,8 @@ summary text and link in sync with that card. Run top to bottom.
 | S18 | 88.5 (grid) | [Build the shared editable import data grid](#s18) | M | web | | S17 |
 | S19 | 88.4 | [Verify member import counts on PostgreSQL](#s19) | S | local PostgreSQL | | S16 |
 | **C** | **Election sessions 3 to 6** | | | | | |
-| S20 | 37.16f | [Share the voting-member eligibility rule](#s20) | S | backend | | |
-| S21 | 37.16g | [Assign election winners through governance](#s21) | M | backend | | S20 |
+| S20 | done 2026-12-15, see log | [Completed; see progress log](#12-progress-log) | | | | |
+| S21 | done 2026-12-15, see log | [Completed; see progress log](#12-progress-log) | | | | |
 | S22 | 37.16h (backend) | [Add nomination photo upload and approval APIs](#s22) | L | API | 5 | S21 |
 | S23 | 37.16h (clients) | [Add approved nomination photos to both clients](#s23) | M | web, mobile | | S22 |
 | S24 | 37.14d and the F2 schema | [Add election safeguards and audit schema](#s24) | L | migration | 6 | S23 |
@@ -546,81 +546,6 @@ name or marks the new one.
 
 Every backend card in this phase ends its run with `python scripts/verify-election.py --only backend`.
 Tests carry the FR or NFR category of the tracker item (for example `[Category("FR-39")]`).
-
-<a id="s20"></a>
-**S20 · 37.16f · S**
-- Goal: one rule says which membership types may vote. The voter roll freeze and the constitution
-  vote both call it, so they cannot drift apart.
-- Before you start: no card needed. `dotnet test GHCAA.Tests/GHCAA.Tests.csproj --filter "FullyQualifiedName~FreezeVoterRoll"`
-  passes.
-- Read (only these): `MembershipType` in `GHCAA.Domain/Enums.cs`; `ElectionService.FreezeVoterRollAsync`
-  (the type check a few lines into the method); `GovernanceService.VoteOnConstitutionAsync` (the type
-  check after the member is loaded); the `Constants.Governance` group in `GHCAA.Domain/Constants.cs`.
-- Change (only these files): `GHCAA.Domain/Constants.cs`, `GHCAA.Domain/MembershipRules.cs` (new),
-  `ElectionService.cs`, `GovernanceService.cs`, `GHCAA.Tests/Services/MembershipRulesTests.cs` (new),
-  `ElectionServiceTests.cs`, `GovernanceServiceTests.cs`, `docs/TODO.md`.
-- Do not touch: who may stand as a candidate, the roll snapshot rows, any client.
-- Steps:
-  1. Write down the set of types each of the two checks accepts today. -> check: the two sets are
-     the same (Founding, Executive, General). If not, stop (see the last part).
-  2. Add `Constants.Membership.VotingTypes` (a new group, read-only list) and the static method
-     `MembershipRules.IsVotingMember(MembershipType type)` that reads it. -> check: the new unit tests.
-  3. Replace both inline checks with the method. Keep each refusal message as it is. -> check: the
-     existing tests of both services pass unchanged.
-- Contract: none.
-- Tests: `MembershipRulesTests.cs` :: `IsVotingMember_EachType` (one `[TestCase]` per enum value);
-  `ElectionServiceTests.cs` :: `FreezeVoterRoll_TakesOnlyVotingTypes` (one member of each type, the
-  roll holds the voting ones); `GovernanceServiceTests.cs` :: `VoteOnConstitution_RefusesNonVotingType`
-  (one `[TestCase]` per non-voting type).
-- Run: `dotnet test GHCAA.Tests/GHCAA.Tests.csproj --filter "FullyQualifiedName~MembershipRulesTests|FullyQualifiedName~ElectionServiceTests|FullyQualifiedName~GovernanceServiceTests"`;
-  then `python scripts/ci-local.py --only backend`.
-- Done when: no other place in `GHCAA.Infrastructure` compares `MembershipType` values to decide a
-  vote (`grep -rn "MembershipType\." GHCAA.Infrastructure/Services` shows none for voting); 37.16f DONE.
-- Stop and ask if: the two checks accept different types today. Default: Founding, Executive and
-  General for both, and the tracker names the service whose answer changed.
-
-<a id="s21"></a>
-**S21 · 37.16g · M**
-- Goal: a declared winner becomes an Executive Committee member through the same code a manual
-  assignment uses, with the same checks, fields and audit row.
-- Before you start: S20 closed. `dotnet test GHCAA.Tests/GHCAA.Tests.csproj --filter "FullyQualifiedName~Declare"`
-  passes.
-- Read (only these): `ElectionService.DeclareAsync` (the loop that adds `ECMember` rows with
-  `StartDate = periodStart`, inside the declare transaction); `GovernanceService.AssignMemberToRoleAsync`
-  (it opens its own Serializable transaction and uses the current time); `IGovernanceService.cs`;
-  the declare tests in `ElectionServiceTests.cs`.
-- Change (only these files): `GHCAA.Infrastructure/Services/EcMemberAssigner.cs` (new),
-  `GovernanceService.cs`, `ElectionService.cs`, `ElectionServiceTests.cs`, `GovernanceServiceTests.cs`,
-  `docs/TODO.md`.
-- Do not touch: `IGovernanceService.cs` and `IElectionService.cs` (no signature changes), the
-  constructor of `ElectionService` (tests build it with the context only), `AdminGovernanceController`,
-  the notification a manual assignment sends.
-- Steps:
-  1. Move the checks and writes of `AssignMemberToRoleAsync` (seat count, duplicate seat, the
-     `ECMember` row, the audit row) into `EcMemberAssigner.AssignAsync(db, periodId, memberId,
-     position, startDate, reason, actorUserId, ct)`. It opens no transaction and sends no
-     notification. `AssignMemberToRoleAsync` keeps its transaction and its notification and calls
-     it with the current time. -> check: `GovernanceServiceTests` pass unchanged.
-  2. In `DeclareAsync`, call `EcMemberAssigner.AssignAsync` for each winner with the period start,
-     inside the declare transaction. Remove the direct `ECMember` insert. -> check: the new declare
-     test.
-  3. A refusal from the assigner (seat full, member already seated) rolls back the whole declare and
-     returns the assigner's message. -> check: the refusal test.
-  4. A test election still writes no `ECMember` row. -> check: the existing test for it passes.
-- Contract: none. Declare keeps its route and replies; one new refusal text, added under
-  `Constants.Elections.Replies`.
-- Tests: `ElectionServiceTests.cs` :: `Declare_WinnerGetsSameRowAsManualAssignment` (compare every
-  `ECMember` field and the audit row with one made through `AssignMemberToRoleAsync`),
-  `Declare_SeatAlreadyFull_RollsBackAndSaysWhy`, `Declare_TestElection_WritesNoEcMember` (existing or
-  new); `GovernanceServiceTests.cs` unchanged and green.
-- Run: `dotnet test GHCAA.Tests/GHCAA.Tests.csproj --filter "FullyQualifiedName~ElectionServiceTests|FullyQualifiedName~GovernanceServiceTests"`;
-  then `python scripts/ci-local.py --only backend`.
-- Done when: `DeclareAsync` holds no `new ECMember`; the tests above pass; 37.16g DONE.
-- Stop and ask if: (a) the manual path does something a declared winner must not get (for example it
-  ends the member's current seat in the same period). Default: the assigner takes a flag for that step
-  and declare leaves it off. (b) `DeclareAsync` runs on PostgreSQL with a transaction level below
-  Serializable and the seat count check can race. Default: keep the declare transaction as it is and
-  record the gap in the tracker.
 
 <a id="s22"></a>
 **S22 · 37.16h (backend) · L · migration 5**
@@ -5394,6 +5319,8 @@ brief asks for it.
 | 2026-12-08 | 84.80 clients (S13), 84.80 DONE | Web and mobile Cancel on Pending, Approved and Waitlisted registrations, behind a confirm that adds the refund caution on a paid event (and when the payment flag is missing). Web reloads the list and counts after a toast; mobile reloads the registration and shows the server message on an error. Both show a Cancelled label; register-again is left to the API's 409. Event walkthrough section 6 (Cancelling) is green, 46 entries, and checks the waitlisted member moves up. Outside the card's file list: `business.models.ts` and `app.constants.ts` (status, paid flag, caution text), `app_constants.dart`, and `styles.scss`, where the `.ripple-effect::after` overlay took the clicks of a registration card's buttons and now has `pointer-events: none`. Mobile `event_details_screen.dart` carries the action (default of the card's stop rule); `events_screen.dart` did not change. Review follow-ups: the paid flag is no longer forced to false when missing, and the mobile registration provider is autoDispose. Light and dark browser check done. `ci-local --only mobile` passes; `--only web` passes type-check, tests and build but fails `npm audit` on advisories in tar, ws and other existing dependencies, which S13 did not touch | `events.service.ts`, `events.service.spec.ts`, `events.ts`, `events.html`, `events.spec.ts`, `business.models.ts`, `app.constants.ts`, `styles.scss`, `events_service.dart`, `event_details_screen.dart`, `app_constants.dart`, `events_cancel_registration_test.dart`, `test/helpers/fake_services.dart`, `event.walkthrough.ts`, event walkthrough `README.md`, `docs/API_CONTRACT_REGISTRY.md`, `docs/TODO.md`, this file |
 | 2026-12-14 | 100.1, 100.2 (S110), both DONE | Public news and jobs previews link to `/news` and `/jobs` (jobs only when the job hub is on); the public header has a Join link for visitors; `index.html` has no fixed host, and `PageMetaService` writes the canonical link and JSON-LD at run time from the address and OrgConfig. Guard spec on public templates and `index.html`. S110 web run 135 of 135, type-check clean. Browser check at desktop and phone width, signed out and in, with a mocked API. Outside the card's file list: `jobs-preview.ts` (the job hub flag) | `news-preview.html`, `jobs-preview.html`, `jobs-preview.ts`, `public-layout.html`, `public-layout.ts`, `public-layout.spec.ts`, `public-links.guard.spec.ts`, `index.html`, `page-meta.service.ts`, `page-meta.service.spec.ts`, `docs/TODO.md`, spec 029 `tasks.md`, this file |
 | 2026-12-14 | 100.3 API part (S111), stays PARTIAL | All five Notify flags save. `Constants.MailKinds` maps each template code to a kind; `IMailPreferenceService` is the one check (`MayReceiveAsync` by id, `MayReceive` on a loaded member so a batch makes no query per recipient), used by every batch, type, custom and templated send, which return a skipped count. `GET api/unsubscribe?token=` and `POST api/unsubscribe/undo` are anonymous on the new `unsubscribe` rate-limit policy; a changed or missing token answers 400 `UNSUBSCRIBE_TOKEN_INVALID`. Mail of a flag kind gets a footer link; always-sent mail does not. Chosen without asking: an unmapped code counts as a relevant update (election batch mail included), family link mail always sends as account security, tokens never expire, the direct admin message to one member is not gated, a manual-list address with no member is always sent. Step 8 needed no change: spec 029 plan.md already names `api/admin/comm`. Swagger snapshot regenerated; contract check 4 of 4 | `Constants.cs`, `IMailPreferenceService.cs`, `MailPreferenceService.cs`, `CommunicationService.cs`, `ICommunicationService.cs`, `CommunicationController.cs`, `UnsubscribeController.cs`, `RateLimitingExtensions.cs`, `MemberService_Profile.cs`, `FamilyLinkService.cs`, tests,`swagger.json`, authorization catalog |
+| 2026-12-15 | 37.16f (S20), DONE | `Constants.Membership.VotingTypes` (Founding, Executive, General) is the one rule; the roll freeze filters on it in SQL and the amendment vote calls `MembershipRules.IsVotingMember`. Focused backend run: 335 of 335 | `Constants.cs`, `MembershipRules.cs`, `ElectionService.cs`, `GovernanceService.cs`, `MembershipRulesTests.cs`, `ElectionServiceTests.cs`, `GovernanceServiceTests.cs` |
+| 2026-12-15 | 37.16g (S21), DONE | Declare seats winners through `EcMemberAssigner`, the manual assignment checks. A refusal undoes the declare (and a two-person approval's claim) and returns 409 `COMMITTEE_REFUSED` with the reason. Owner: a lapsed winner is refused; no SuperAdmin override, fix the cause and declare again. Focused backend 335 of 335, mobile screen test 19 of 19, `ci-local --only contract` 4 of 4. ReadCommitted race with manual assignment left in the 37.16g entry | `EcMemberAssigner.cs`, `ElectionService.cs`, `GovernanceService.cs`, `ElectionsController.cs`, `Constants.cs`, `ElectionServiceTests.cs`, `ElectionApprovalServiceTests.cs`, `ElectionsControllerTests.cs`, `election_management_screen.dart`, `election_management_screen_test.dart`, `API_CONTRACT_REGISTRY.md` |
 <!-- backlog-check: on -->
 
 ## 13. History

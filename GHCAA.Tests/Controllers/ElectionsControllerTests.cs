@@ -785,6 +785,38 @@ namespace GHCAA.Tests.Controllers
 
             AssertNamesUnmet(await _controller.Approve(55, access.Object, CancellationToken.None));
         }
+
+        // 37.16g. The committee refused a winner, so the declare rolled back.
+        [Test]
+        [Category("FR-39")]
+        public async Task Declare_CommitteeRefused_Returns409WithCode()
+        {
+            SetUserContext(_controller, userId: 7);
+            _approvalServiceMock.Setup(x => x.RunOrRequestAsync(3, Enums.ElectionApprovalAction.Declare, 7, It.IsAny<IReadOnlyCollection<string>>(), null, It.IsAny<CancellationToken>()))
+                                .ThrowsAsync(new GHCAA.Domain.RequestConflictException("Member 1 is held by A. End their term first."));
+
+            AssertCommitteeRefused(await _controller.Declare(3, CancellationToken.None));
+        }
+
+        [Test]
+        [Category("FR-39")]
+        public async Task Approve_CommitteeRefused_Returns409WithCode()
+        {
+            SetUserContext(_controller, userId: 7);
+            _approvalServiceMock.Setup(x => x.ApproveAsync(55, 7, It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<CancellationToken>()))
+                                .ThrowsAsync(new GHCAA.Domain.RequestConflictException("Member 1 is held by A. End their term first."));
+
+            AssertCommitteeRefused(await _controller.Approve(55, new Mock<IElectionAccessService>().Object, CancellationToken.None));
+        }
+
+        private static void AssertCommitteeRefused(IActionResult result)
+        {
+            var obj = (ObjectResult)result;
+            Assert.That(obj.StatusCode, Is.EqualTo(409));
+            var problem = (ProblemDetails)obj.Value!;
+            Assert.That(problem.Extensions["code"], Is.EqualTo(Constants.ErrorCodes.CommitteeRefused));
+            Assert.That(problem.Detail, Is.EqualTo("Member 1 is held by A. End their term first."));
+        }
     }
 
     // 37.16k. Runs the real pipeline in Production so the real limits apply. The print limit is

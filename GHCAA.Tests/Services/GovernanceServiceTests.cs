@@ -540,6 +540,28 @@ namespace GHCAA.Tests.Services
 
         [Category("FR-36")]
         [Category("DC-03")]
+        [TestCase(Enums.MembershipType.Associate)]
+        [TestCase(Enums.MembershipType.Honorary)]
+        [TestCase(Enums.MembershipType.Advisory)]
+        [TestCase(Enums.MembershipType.Guest)]
+        public async Task VoteOnConstitution_RefusesNonVotingType(Enums.MembershipType type)
+        {
+            var member = CreateMinimalMember($"{type} Voter");
+            member.MembershipType = type;
+            _context.Members.Add(member);
+            var constitution = new Constitution { Version = "v5.0", Content = "current", ChangeSummary = "test", EffectiveDate = DateTime.UtcNow, IsActive = true };
+            _context.Constitutions.Add(constitution);
+            await _context.SaveChangesAsync();
+
+            var result = await _service.VoteOnConstitutionAsync(constitution.Id, member.Id, isFor: true, comments: null);
+
+            result.Should().BeFalse();
+            MembershipRules.IsVotingMember(type).Should().BeFalse();
+            (await _context.AmendmentVotes.AnyAsync(v => v.MemberId == member.Id)).Should().BeFalse();
+        }
+
+        [Category("FR-36")]
+        [Category("DC-03")]
         [Test]
         public async Task VoteOnConstitutionAsync_AcceptsVotingTierMember()
         {

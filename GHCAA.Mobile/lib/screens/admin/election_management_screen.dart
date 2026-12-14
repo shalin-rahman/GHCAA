@@ -55,7 +55,7 @@ class _ElectionManagementScreenState
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Action failed: $e')));
+            .showSnackBar(SnackBar(content: Text(e is DioException ? _reason(e) : 'Action failed: $e')));
       }
     } finally {
       if (mounted) {

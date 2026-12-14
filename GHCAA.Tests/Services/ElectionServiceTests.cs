@@ -76,6 +76,33 @@ public sealed class ElectionServiceTests : TestBase
         _context.VoterRolls.Single().FrozenAt.Should().NotBe(default);
     }
 
+    [Category("FR-39")]
+    [Test]
+    public async Task FreezeVoterRoll_TakesOnlyVotingTypes()
+    {
+        var byType = new Dictionary<MembershipType, int>();
+        var n = 0;
+        foreach (var type in Enum.GetValues<MembershipType>())
+        {
+            n++;
+            var m = await CreateAndSaveTestMemberAsync($"Member {type}", $"m{n}@example.com", $"0171000000{n}", $"900000000{n}");
+            m.MembershipType = type;
+            byType[type] = m.Id;
+        }
+        await _context.SaveChangesAsync();
+        var period = new ECPeriod { Title = "2026", StartDate = DateTime.UtcNow.AddDays(-1) };
+        _context.ECPeriods.Add(period);
+        await _context.SaveChangesAsync();
+        var election = new Election { Title = "Election", ECPeriodId = period.Id, NominationOpensOn = DateTime.UtcNow, NominationClosesOn = DateTime.UtcNow.AddDays(1), PollingOpensOn = DateTime.UtcNow.AddDays(2), PollingClosesOn = DateTime.UtcNow.AddDays(3) };
+        _context.Elections.Add(election);
+        await _context.SaveChangesAsync();
+
+        await new ElectionService(_context).FreezeVoterRollAsync(election.Id);
+
+        _context.VoterRolls.Select(v => v.MemberId).ToList().Should().BeEquivalentTo(
+            new[] { byType[MembershipType.Founding], byType[MembershipType.Executive], byType[MembershipType.General] });
+    }
+
     private async Task<Election> CreateFrozenElectionAsync(DateTime nominationClosesOn)
     {
         await CreateAndSaveTestMemberAsync();
@@ -925,6 +952,80 @@ public sealed class ElectionServiceTests : TestBase
         _context.ECMembers.Should().HaveCount(3);
         _context.ECMembers.Should().ContainSingle(x => x.MemberId == poll.Nominations[0].CandidateMemberId && x.Position == EcPositionIds.President);
         _context.Elections.AsNoTracking().Single().Phase.Should().Be(ElectionPhase.Declared);
+    }
+
+    [Test]
+    [Category("FR-39")]
+    public async Task Declare_WinnerGetsSameRowAsManualAssignment()
+    {
+        var poll = await CountedPollAsync();
+        var service = new ElectionService(_context);
+        (await service.DeclareAsync(poll.Election.Id)).Should().BeTrue();
+        var president = poll.Nominations[0].CandidateMemberId;
+        var declared = _context.ECMembers.AsNoTracking().Single(x => x.MemberId == president);
+
+        var otherPeriod = new ECPeriod { Title = "2028", StartDate = DateTime.UtcNow.AddYears(2) };
+        _context.ECPeriods.Add(otherPeriod);
+        await _context.SaveChangesAsync();
+        var governance = new GovernanceService(_context, new Moq.Mock<GHCAA.Application.Interfaces.INotificationService>().Object);
+        await governance.AssignMemberToRoleAsync(otherPeriod.Id, president, EcPositionIds.President, "Elected: Election");
+        var manual = _context.ECMembers.AsNoTracking().Single(x => x.ECPeriodId == otherPeriod.Id);
+
+        declared.Should().BeEquivalentTo(manual, o => o
+            .Excluding(x => x.Id).Excluding(x => x.ECPeriodId).Excluding(x => x.StartDate)
+            .Excluding(x => x.Member).Excluding(x => x.ECPeriod).Excluding(x => x.EcPosition));
+        declared.StartDate.Should().Be(_context.ECPeriods.AsNoTracking().Single(x => x.Id == poll.Election.ECPeriodId).StartDate);
+        declared.ChangeReason.Should().Be("Elected: Election");
+    }
+
+    [Test]
+    [Category("FR-39")]
+    public async Task Declare_SeatAlreadyFull_RollsBackAndSaysWhy()
+    {
+        var poll = await CountedPollAsync();
+        // Two winners for a position that now has one committee seat.
+        (await _context.EcPositions.SingleAsync(x => x.Id == EcPositionIds.Member1)).SeatCount = 1;
+        await _context.SaveChangesAsync();
+        _context.ChangeTracker.Clear();
+
+        var act = () => new ElectionService(_context).DeclareAsync(poll.Election.Id);
+
+        var message = (await act.Should().ThrowAsync<RequestConflictException>()).Which.Message;
+        message.Should().StartWith("Nothing was declared.").And.Contain("Member 1 is held by")
+            .And.EndWith("End their term first. Fix that, then declare again.");
+        _context.ECMembers.Should().BeEmpty();
+        var election = _context.Elections.AsNoTracking().Single();
+        election.Phase.Should().Be(ElectionPhase.Counting);
+        election.DeclaredOn.Should().BeNull();
+        _context.ElectionAuditEntries.Select(x => x.Action).Should().NotContain(Constants.Elections.AuditActions.Declared);
+    }
+
+    [Test]
+    [Category("FR-39")]
+    public async Task Declare_WinnerNoLongerActive_RollsBackAndSaysWhy()
+    {
+        var poll = await CountedPollAsync();
+        (await _context.Members.SingleAsync(x => x.Id == poll.Nominations[0].CandidateMemberId)).Status = MembershipStatus.InactivePayment;
+        await _context.SaveChangesAsync();
+        _context.ChangeTracker.Clear();
+
+        var act = () => new ElectionService(_context).DeclareAsync(poll.Election.Id);
+
+        var winner = await _context.Members.AsNoTracking().SingleAsync(x => x.Id == poll.Nominations[0].CandidateMemberId);
+        await act.Should().ThrowAsync<RequestConflictException>()
+            .WithMessage($"Nothing was declared. {winner.FullName} could not join the committee: Only active members*");
+        _context.ECMembers.Should().BeEmpty();
+        _context.Elections.AsNoTracking().Single().Phase.Should().Be(ElectionPhase.Counting);
+    }
+
+    private async Task<PollingElection> CountedPollAsync()
+    {
+        var poll = await CreatePollingElectionAsync(voters: Constants.Elections.MinimumBallotsToCount);
+        var service = new ElectionService(_context);
+        await CastAllAsync(service, poll);
+        await CloseAndStartCountingAsync(service, poll.Election);
+        await service.CountAsync(poll.Election.Id, OfficerPrivateKey);
+        return poll;
     }
 
     [Test]
@@ -2151,6 +2252,8 @@ public sealed class ElectionServiceTests : TestBase
         };
         _context.Elections.Add(election);
         _context.ElectionSeats.AddRange(seats);
+        // The committee position needs both seats too, or the declare cannot seat the second winner.
+        (await _context.EcPositions.SingleAsync(x => x.Id == EcPositionIds.Member1)).SeatCount = 2;
         foreach (var m in members)
             _context.VoterRolls.Add(new VoterRoll { Election = election, MemberId = m.Id, IsEligible = true, FrozenAt = DateTime.UtcNow });
 

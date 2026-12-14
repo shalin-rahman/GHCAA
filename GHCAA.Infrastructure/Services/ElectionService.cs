@@ -1,5 +1,6 @@
 using GHCAA.Application.DTOs;
 using GHCAA.Application.Interfaces;
+using GHCAA.Domain;
 using GHCAA.Domain.Models;
 using GHCAA.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
@@ -322,8 +323,9 @@ public sealed class ElectionService(ApplicationDbContext db, ILogger<ElectionSer
         if (e.Phase > ElectionPhase.Nomination) throw new InvalidOperationException("The voter roll cannot be frozen after the Nomination phase ends.");
         if (e.VoterRoll.Count != 0) return e.VoterRoll.Count;
         var now = DateTime.UtcNow;
-        var members = await _db.Members.Where(m => !m.IsArchived && m.Status == MembershipStatus.Active &&
-            (m.MembershipType == MembershipType.Founding || m.MembershipType == MembershipType.Executive || m.MembershipType == MembershipType.General)).ToListAsync(ct);
+        var members = await _db.Members
+            .Where(m => !m.IsArchived && m.Status == MembershipStatus.Active && Constants.Membership.VotingTypes.Contains(m.MembershipType))
+            .ToListAsync(ct);
         var ids = members.Select(m => m.Id).ToHashSet();
         var unpaid = await _db.MembershipDues.Where(d => ids.Contains(d.MemberId) && !d.IsPaid && d.DueDate <= now)
             .Select(d => d.MemberId).Distinct().ToListAsync(ct);
@@ -586,10 +588,25 @@ public sealed class ElectionService(ApplicationDbContext db, ILogger<ElectionSer
             var elected = results.Where(x => x.IsElected).ToList();
             var nominationIds = elected.Select(x => x.NominationId).ToList();
             var candidates = await _db.Nominations.Where(x => nominationIds.Contains(x.Id)).ToDictionaryAsync(x => x.Id, x => x.CandidateMemberId, ct);
-            foreach (var r in elected)
+            // 37.16g: winners go through the manual assignment checks. A refusal, such as a winner who
+            // is no longer active, undoes the whole declare and the official sees why.
+            int? seating = null;
+            try
             {
-                if (candidates.TryGetValue(r.NominationId, out var memberId))
-                    _db.ECMembers.Add(new ECMember { ECPeriodId = e.ECPeriodId, MemberId = memberId, Position = seatPositions[r.ElectionSeatId], StartDate = periodStart });
+                foreach (var r in elected)
+                {
+                    if (!candidates.TryGetValue(r.NominationId, out var memberId)) continue;
+                    seating = memberId;
+                    await EcMemberAssigner.AssignAsync(_db, e.ECPeriodId, memberId, seatPositions[r.ElectionSeatId], periodStart,
+                        $"Elected: {e.Title}", ct, canReplaceHolder: false);
+                }
+            }
+            catch (CommitteeRefusalException ex)
+            {
+                if (transaction != null) await RollbackQuietlyAsync(transaction);
+                _db.ChangeTracker.Clear();
+                var who = await _db.Members.AsNoTracking().Where(x => x.Id == seating).Select(x => x.FullName).FirstOrDefaultAsync(ct);
+                throw new RequestConflictException($"Nothing was declared. {who ?? "A winner"} could not join the committee: {ex.Message} Fix that, then declare again.");
             }
         }
         await SetAppointmentExpiryAsync(id, declaredOn, ct);

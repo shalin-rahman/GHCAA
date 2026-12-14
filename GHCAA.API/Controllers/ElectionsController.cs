@@ -1,6 +1,7 @@
 using GHCAA.API.Extensions;
 using GHCAA.Application.DTOs;
 using GHCAA.Application.Interfaces;
+using GHCAA.Domain;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -370,7 +371,15 @@ public sealed class ElectionsController(
     {
         if (!int.TryParse(this.CurrentUserIdRaw(), out var userId))
             return Unauthorized();
-        var run = await approvals.RunOrRequestAsync(id, ElectionApprovalAction.Declare, userId, CallerRoles(), ct: ct);
+        ElectionApprovalRunResult run;
+        try
+        {
+            run = await approvals.RunOrRequestAsync(id, ElectionApprovalAction.Declare, userId, CallerRoles(), ct: ct);
+        }
+        catch (RequestConflictException ex)
+        {
+            return CommitteeRefused(ex);
+        }
         // 37.16d: any reason other than not-ready goes through ApprovalError, so a period that
         // already has members says so instead of reading as "not ready".
         return this.ApprovalReply(run) ?? run.Error switch
@@ -424,7 +433,17 @@ public sealed class ElectionsController(
     {
         if (!int.TryParse(this.CurrentUserIdRaw(), out var userId))
             return Unauthorized();
-        var (success, error) = await approvals.ApproveAsync(approvalId, userId, CallerRoles(), ct);
+        bool success;
+        string? error;
+        try
+        {
+            (success, error) = await approvals.ApproveAsync(approvalId, userId, CallerRoles(), ct);
+        }
+        catch (RequestConflictException ex)
+        {
+            // The approval claim rolled back with the declare, so it stays open for another try.
+            return CommitteeRefused(ex);
+        }
         if (success) return Ok();
         if (error == Elections.Replies.PollingNotReady
             && await access.ElectionIdForAsync(ElectionIdLookup.Approval, approvalId, ct) is { } electionId)
@@ -563,6 +582,10 @@ public sealed class ElectionsController(
         ElectionPhase.Archived => ElectionApprovalAction.Archive,
         _ => null,
     };
+
+    // 37.16g: a winner could not be seated, so nothing was declared. The message says which and why.
+    private ObjectResult CommitteeRefused(RequestConflictException ex) =>
+        this.ProblemWithCode(ErrorCodes.CommitteeRefused, ex.Message, StatusCodes.Status409Conflict);
 
     private IActionResult ApprovalError(string? error) => error switch
     {
