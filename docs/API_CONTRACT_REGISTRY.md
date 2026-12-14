@@ -12,6 +12,12 @@ remove or rename). This file is the *record* of each time that rule was
 applied — one entry per change, so a client left behind is visible at a
 glance.
 
+### 2026-12-14 — GET /api/unsubscribe, POST /api/unsubscribe/undo, POST /api/admin/comm/send-batch, send-type, send-custom
+- Change: two new anonymous routes under the `unsubscribe` rate-limit policy (20 calls per IP in 15 minutes). `GET /api/unsubscribe?token=` turns one kind of mail off for the member named in the signed token and answers 200 `{ kind, subscribed: false }`. `POST /api/unsubscribe/undo` with body `{ token }` turns it back on and answers 200 `{ kind, subscribed: true }`. Using the same token again gives the same answer. A changed, unknown, empty or missing token (no query value, no body, or no `token` in the body), or one for a member who is gone, answers 400 Problem with `code` `UNSUBSCRIBE_TOKEN_INVALID`; `token` is optional in the schema so a missing one gets that code rather than a validation error. Tokens have no expiry. The three send routes are additive: their 200 body gains `skipped` (int), the number of members left out because they turned that kind of mail off. Account security mail (OTP, password reset, family link request and accepted), payment receipts, election notices and membership status mail are always sent. Other mail now carries a "Stop getting emails like this" footer link to `{PortalBaseUrl}/unsubscribe?token=`. `PUT` profile now saves `notifyRelevantUpdates`; before, it was dropped.
+- Reason: TODO 100.3, plan session S111. The Notify flags were saved but no email send read them.
+- Web: the `/unsubscribe` page and the skipped count on the admin compose page come in plan session S112. Until then the footer link opens a route the web app does not have.
+- Mobile: no change in S111; the profile already sends all five flags.
+
 ### 2026-12-07 — GET /api/events/{id}/participants
 - Change: no route or DTO change. Rejected registrations are now left out of the list, as cancelled ones already were. The list now matches `participantCount`, which already skipped both.
 - Reason: found during TODO 84.80 (plan session S12); the list had shown a member whom an admin turned down.
@@ -21,8 +27,8 @@ glance.
 ### 2026-12-05 — POST /api/events/registrations/{id:int}/cancel, event registration status
 - Change: new route for any signed-in member, no body. It answers 204 when the member's own registration is cancelled, 403 for someone else's registration or a user with no member account, 404 for an unknown registration, and 409 (Problem, reason in `detail`) when it is already cancelled or rejected. `EventRegistrationStatus` gains `Cancelled` as its last value, so registration rows and `my-registrations` can now carry the string "Cancelled". A cancelled registration no longer counts in `participantCount` on the event routes and is left out of `GET /api/events/{id}/participants`. When the cancelled registration held a place and the event has room, the oldest waitlisted one of that event (archived members skipped) moves up: to Pending on a paid event, to Approved on a free one. POST /api/events/admin/approve-registration now answers 409 for a cancelled registration, for approve and reject alike. POST /api/events/register still answers 409 "already registered" for a member who cancelled, because one row per member and event is a unique index.
 - Reason: TODO 84.80, plan session S12.
-- Web: not yet; the cancel action, the confirm with the refund caution and the "Cancelled" label are plan session S13.
-- Mobile: not yet; plan session S13.
+- Web: done 2026-12-08 (plan session S13). `EventsService.cancelRegistration` posts to the route. My Participations shows a Cancel action on Pending, Approved and Waitlisted rows, a confirm that adds the refund caution on a paid event, and the "Cancelled" label. A register again after a cancel shows the API's 409 reason.
+- Mobile: done 2026-12-08 (plan session S13). `EventsService.cancelRegistration` posts to the route and keeps the 409 reason. The event details screen shows the member's own registration with the same Cancel action and caution.
 
 ### 2026-11-28 — GET /api/financials/pending
 - Change: additive. `PendingPaymentDto` gains `memberArchived` (bool). `memberName` is now filled for a member who was archived after paying; before, it was null.

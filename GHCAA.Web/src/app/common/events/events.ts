@@ -13,9 +13,10 @@ import { NotificationService } from '../../core/services/notification.service';
 import { FinancialService } from '../../core/services/financial.service';
 import { ImgFallbackDirective } from '../directives/img-fallback.directive';
 import { LazyImgDirective } from '../directives/lazy-img.directive';
-import { ROUTES, LIST_PAGE_SIZE } from '../../core/constants/app.constants';
+import { ROUTES, LIST_PAGE_SIZE, EVENT_REFUND_CAUTION, CANCELLABLE_REGISTRATION_STATUSES } from '../../core/constants/app.constants';
 import { appendById } from '../../core/utils/paging.util';
-import { Subscription } from 'rxjs';
+import { Subscription, filter, switchMap } from 'rxjs';
+import { ConfirmDialogService } from '../../core/services/confirm-dialog.service';
 import { getEventStatusMeta } from '../../core/utils/date.util';
 import { OrgConfigService } from '../../core/services/org-config.service';
 import { ModalHeaderComponent } from '../modal-header/modal-header.component';
@@ -42,6 +43,8 @@ export class Events implements OnInit {
   orgConfig = inject(OrgConfigService);
   private notify = inject(NotificationService);
   private finService = inject(FinancialService);
+  private confirmDialog = inject(ConfirmDialogService);
+  cancellingId = signal<number | null>(null);
 
   events = signal<AlumniEvent[]>([]);
   hasMore = signal(false);
@@ -105,7 +108,8 @@ export class Events implements OnInit {
     this.loadEvents();
   }
 
-  loadEvents() {
+  // A refresh after a cancel passes false, so a deep link does not reopen the register form.
+  loadEvents(resolveLink = true) {
     this.page = 1;
     // A next page still in flight belongs to the old list.
     this.pageSub?.unsubscribe();
@@ -117,7 +121,9 @@ export class Events implements OnInit {
 
         // Handle deep-link to auto-open a specific event registration
         // Check both query param (legacy) and route param (new /events/:id context)
-        this.resolveDeepLink(this.route.snapshot.paramMap?.get('id') || this.route.snapshot.queryParamMap.get('eventId'));
+        if (resolveLink) {
+          this.resolveDeepLink(this.route.snapshot.paramMap?.get('id') || this.route.snapshot.queryParamMap.get('eventId'));
+        }
       },
       error: () => this.events.set([])
     });
@@ -171,6 +177,41 @@ export class Events implements OnInit {
     }
   }
 
+
+  canCancel(reg: EventRegistration): boolean {
+    return CANCELLABLE_REGISTRATION_STATUSES.includes(reg.status);
+  }
+
+  cancelRegistration(reg: EventRegistration) {
+    if (!this.canCancel(reg) || this.cancellingId() !== null) return;
+    const base = `Cancel your registration for "${reg.eventTitle}"?`;
+    this.confirmDialog.confirm({
+      title: 'Cancel registration',
+      // Unknown payment shows the caution too, so a paid event never loses it.
+      message: reg.eventRequiresPayment !== false ? `${base} ${EVENT_REFUND_CAUTION}` : base,
+      confirmLabel: 'Cancel registration',
+      cancelLabel: 'Keep it',
+      danger: true
+    }).pipe(
+      filter(Boolean),
+      switchMap(() => {
+        this.cancellingId.set(reg.id);
+        return this.eventsService.cancelRegistration(reg.id);
+      })
+    ).subscribe({
+      next: () => {
+        this.cancellingId.set(null);
+        this.notify.success('Registration cancelled.');
+        this.loadMyRegistrations();
+        // The joined counts on the event cards change too.
+        this.loadEvents(false);
+      },
+      error: (err: unknown) => {
+        this.cancellingId.set(null);
+        this.notify.error(serverErrorMessage(err, 'Could not cancel the registration.'));
+      }
+    });
+  }
 
   openRegisterModal(ev: AlumniEvent) {
     if (ev.requiresRegistration === false) {

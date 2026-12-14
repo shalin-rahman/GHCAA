@@ -9,7 +9,8 @@ import { Actor, WINDOW_VIEWPORT, shows } from '../election-walkthrough/web';
 
 // Event participation walkthrough. The admin creates a paid event with a seat limit and a
 // waitlist; members and a guest register; the admin approves one, rejects one, sends the pass and
-// checks the approved member in by ticket code. Each person works in their own browser session
+// checks the approved member in by ticket code. That member then cancels and the first waitlisted
+// member moves up. Each person works in their own browser session
 // and every step lands in an HTML report with a screenshot. See README.md in this folder.
 
 interface Scenario {
@@ -23,7 +24,9 @@ interface Scenario {
 const S: Scenario = JSON.parse(fs.readFileSync(process.env['WALKTHROUGH_SCENARIO'] || path.join(__dirname, 'scenario.json'), 'utf-8'));
 const KEEP = !!process.env['WALKTHROUGH_KEEP'];
 const SUFFIX = ' (local walkthrough)';
-const STAGES = ['Event created', 'Registrations', 'Approved and rejected', 'Pass sent', 'Checked in'];
+const STAGES = ['Event created', 'Registrations', 'Approved and rejected', 'Pass sent', 'Checked in', 'Cancelled and moved up'];
+// Same text as Constants.EventCancellation.RefundCaution on the API.
+const REFUND_CAUTION = 'Any refund depends on approval by the authority. If the refund is not approved, the amount will not be returned.';
 const RUN = Date.now().toString();
 const two = (n: number) => String(n).padStart(2, '0');
 
@@ -262,8 +265,6 @@ test('event walkthrough', async ({ browser, baseURL }) => {
     note('check', admin.name, 'Registrations after the decisions', undefined, {
       table: { head: ['Who', 'Status'], rows: list.map(r => [String(field(r, 'MemberName') ?? field(r, 'GuestName')), String(field(r, 'Status'))]) },
     });
-    const stillWaiting = list.filter(r => field(r, 'Status') === 'Waitlisted').length;
-    if (stillWaiting > 0) report.gap(`A seat was freed by the rejection, but ${stillWaiting} waitlisted registration(s) stayed waitlisted. Nothing promotes the waitlist (tracker 84.80).`);
     const approvedPerson = people.get(S.members.find(m => m.outcome === 'approve')!.user)!;
     const approvedBearer = await login(approvedPerson);
     const notes = await send('GET', '/notifications', approvedBearer);
@@ -306,6 +307,42 @@ test('event walkthrough', async ({ browser, baseURL }) => {
       await probe(approvedPerson.name, approvedBearer, 'A member cannot check people in', 'POST', '/events/admin/checkin/qr', { TicketCode: ticket }, [403]);
     }
     report.reachedPhase('Checked in');
+
+    // 6. Cancel and waitlist
+    report.section('Cancelling', 'The approved member cancels from My Participations. The first waitlisted member moves up to Pending, since the event is paid.');
+    const waitMember = S.members.find(m => m.outcome === 'waitlist');
+    await memberWeb.goto('/portal/events');
+    await memberWeb.page.getByRole('button', { name: /My Participations/ }).click();
+    const myCard = memberWeb.page.locator('.reg-card', { hasText: title }).first();
+    await myCard.getByTestId('cancel-registration').click();
+    const box = memberWeb.page.locator('.modal-overlay[role="dialog"] .confirm-dialog-box');
+    await expect(box).toBeVisible({ timeout: 10_000 });
+    note('check', approvedPerson.name, 'The confirm on a paid event shows the refund caution', undefined,
+      { ok: (await box.innerText()).includes(REFUND_CAUTION) });
+    const [cancelReply] = await Promise.all([
+      memberWeb.page.waitForResponse(r => /\/api\/events\/registrations\/\d+\/cancel/.test(r.url()), { timeout: 30_000 }),
+      memberWeb.confirm('Cancel asks for a confirm, with the refund caution'),
+    ]);
+    note('check', approvedPerson.name, 'The cancel is accepted', `Answered ${cancelReply.status()}.`, { ok: cancelReply.status() === 204 });
+    await expect(myCard.locator('.status-badge')).toHaveText(/Cancelled/i, { timeout: 15_000 });
+    await memberWeb.shot('Registration shows as Cancelled');
+
+    const afterCancel = (await call('GET', `/events/admin/registrations?eventId=${eventId}&pageSize=50`, ad)).body;
+    const cancelList: any[] = field<any[]>(afterCancel, 'Items') ?? (Array.isArray(afterCancel) ? afterCancel : []);
+    note('check', admin.name, 'Registrations after the cancel', undefined, {
+      table: { head: ['Who', 'Status'], rows: cancelList.map(r => [String(field(r, 'MemberName') ?? field(r, 'GuestName')), String(field(r, 'Status'))]) },
+    });
+    if (waitMember) {
+      const waitId = field<number>(regs[waitMember.user], 'Id');
+      const moved = cancelList.find(r => field(r, 'Id') === waitId);
+      note('check', 'Run', `${people.get(waitMember.user)!.name} moved up from the waitlist`, `Status ${field(moved, 'Status')}.`,
+        { ok: field(moved, 'Status') === 'Pending' });
+      const wp = people.get(waitMember.user)!;
+      await probe(wp.name, await login(wp), "A member cannot cancel someone else's registration", 'POST', `/events/registrations/${approvedId}/cancel`, undefined, [403]);
+    }
+    await probe(approvedPerson.name, approvedBearer, 'A second cancel is refused with the reason', 'POST', `/events/registrations/${approvedId}/cancel`, undefined, [409]);
+    await probe(approvedPerson.name, approvedBearer, 'Registering again after a cancel gets 409 with the reason', 'POST', '/events/register', { EventId: eventId, PaymentReference: 'again' }, [409]);
+    report.reachedPhase('Cancelled and moved up');
     const show = await visitor();
     await show('/events', 'Public events page');
     const participants = await send('GET', `/events/${eventId}/participants`);

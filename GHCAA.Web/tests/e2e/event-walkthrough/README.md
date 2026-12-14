@@ -51,11 +51,11 @@ piece of work.
 | Clean slate | Earlier walkthrough events deleted; the cash method found, switched on or created. |
 | Creating the event | An event that ends before it starts is refused. The admin fills the event form (dates, fee, seat limit, waitlist, payment, guests) and saves; the stored rules are checked. |
 | Registrations | One member registers on the web with the payment declared and sees it under My Participations; the others register through the API; a guest registers without an account. Registrations past the seat limit are waitlisted. A second registration by the same member gets 409 with the reason; a registration with no account and no guest details is refused; an unknown event is not found. |
-| Approval | On the Participation Approvals tab one registration is approved and one rejected. The list after the decisions is recorded, a waitlist that did not move is reported, and the approved member's notification is checked. |
+| Approval | On the Participation Approvals tab one registration is approved and one rejected. The list after the decisions is recorded and the approved member's notification is checked. |
 | Event pass | The invitation is emailed for the approved registration and refused for the rejected one; the rejected member cannot open the pass, and nobody can open someone else's. The approved member's pass is shown. |
 | Check-in | The ticket code checks in once; a second check-in, an unknown code and a check-in by a member are refused. The public events page and participant list are shown. |
+| Cancelling | The approved member cancels from My Participations; the confirm shows the refund caution on the paid event and the card then shows Cancelled. The first waitlisted member moves up to Pending. Cancelling someone else's registration, a second cancel and registering again after a cancel are refused (84.80). |
 
-Not covered yet, each waiting on its build: a member cancelling a registration and the waitlist
-moving up (84.80; the run reports the waitlist that does not move), reminders before the event
-(84.81), and feedback after it (84.82). Not covered by choice: event tasks and budget, online
+Not covered yet, each waiting on its build: reminders before the event (84.81) and feedback after
+it (84.82). Not covered by choice: event tasks and budget, online
 payment gateways, and the mobile event screens (their own tests).

@@ -214,6 +214,12 @@ class FakeEventsService implements EventsService {
   @override
   String? lastRegisterError;
   @override
+  Future<List<Map<String, dynamic>>> getMyRegistrations() async => const [];
+  @override
+  Future<bool> cancelRegistration(int registrationId) async => true;
+  @override
+  String? lastCancelError;
+  @override
   Future<bool> createEvent(Map<String, dynamic> data) async => true;
   @override
   Future<bool> deleteEvent(int id) async => true;

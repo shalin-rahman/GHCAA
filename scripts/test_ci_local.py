@@ -30,6 +30,23 @@ class VitestFailedFilesTests(unittest.TestCase):
         self.assertEqual(ci_local.vitest_failed_files(out), 3)
 
 
+class CSharpLineEndingTests(unittest.TestCase):
+    """Without these two settings, the format check on Windows wants CRLF and on Linux wants LF."""
+
+    def read(self, name):
+        with open(os.path.join(ci_local.ROOT, name), encoding="utf-8") as f:
+            return f.read().splitlines()
+
+    def test_editorconfig_pins_csharp_to_lf(self):
+        lines = [l.strip() for l in self.read(".editorconfig")]
+        section = lines[lines.index("[*.cs]") + 1:]
+        section = section[:next((i for i, l in enumerate(section) if l.startswith("[")), len(section))]
+        self.assertIn("end_of_line = lf", section)
+
+    def test_gitattributes_stores_csharp_as_lf(self):
+        self.assertIn("*.cs text eol=lf", [l.strip() for l in self.read(".gitattributes")])
+
+
 class RunUnitTestsStepTests(unittest.TestCase):
     def setUp(self):
         # Keep the real ci-local log of the last run intact.

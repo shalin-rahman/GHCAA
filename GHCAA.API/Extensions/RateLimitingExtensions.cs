@@ -115,6 +115,19 @@ namespace GHCAA.API.Extensions
                     });
                 });
 
+                // 100.3. The unsubscribe link and its undo are anonymous, so a guessing loop is capped per IP.
+                options.AddPolicy<string>(RateLimitPolicies.Unsubscribe, httpContext =>
+                {
+                    var ip = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+                    var key = isTestEnv ? "__test__" : ip;
+                    return RateLimitPartition.GetFixedWindowLimiter(key, _ => new FixedWindowRateLimiterOptions
+                    {
+                        Window = TimeSpan.FromMinutes(15),
+                        PermitLimit = isTestEnv ? 1000 : 20,
+                        QueueLimit = 0
+                    });
+                });
+
                 // 37.16k. Numbers from OrgConfig; they are in the key so a changed setting starts a fresh window.
                 options.AddPolicy<string>(RateLimitPolicies.PrintVerification, httpContext =>
                 {

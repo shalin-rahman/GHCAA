@@ -9,7 +9,7 @@ export type BloodGroup = 'APositive' | 'ANegative' | 'BPositive' | 'BNegative' |
 export type RecordType = 'Income' | 'Expense';
 export type FinancialCategory = 'MembershipFee' | 'RegistrationFee' | 'Donation' | 'Event' | 'Maintenance' | 'Salary' | 'Utilities' | 'Other';
 export type PaymentStatus = 'Pending' | 'Completed' | 'Failed' | 'Refunded';
-export type EventRegistrationStatus = 'Pending' | 'Approved' | 'Rejected';
+export type EventRegistrationStatus = 'Pending' | 'Approved' | 'Rejected' | 'Waitlisted' | 'Cancelled';
 export type PaymentMethod = 'ManualReceipt' | 'BKash' | 'Nagad' | 'Rocket' | 'CreditCard' | 'BankTransfer' | 'CashOnHand';
 export type JobCategory = 'IT' | 'Finance' | 'Engineering' | 'Marketing' | 'Education' | 'Health' | 'PublicSector' | 'Mentorship' | 'Other';
 export type SubmissionStatus = 'Draft' | 'Pending' | 'Approved' | 'Rejected';
@@ -523,6 +523,8 @@ export interface EventRegistration {
     status: EventRegistrationStatus;
     registeredAt: string | Date;
     approvedAt?: string | Date;
+    // Copied from the included event on my-registrations; decides the refund caution.
+    eventRequiresPayment?: boolean;
 }
 
 

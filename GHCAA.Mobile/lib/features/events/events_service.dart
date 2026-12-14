@@ -61,6 +61,34 @@ class EventsService {
     }
   }
 
+  /// The member's own registrations, newest first as the API sends them. Empty when the call fails.
+  Future<List<Map<String, dynamic>>> getMyRegistrations() async {
+    try {
+      final response = await _dio.get('/events/my-registrations');
+      return (response.data as List<dynamic>).whereType<Map<String, dynamic>>().toList();
+    } catch (e) {
+      debugPrint('EventsService.getMyRegistrations failed: $e');
+      return const [];
+    }
+  }
+
+  /// Why the last cancelRegistration call failed, from the server's reply, or null.
+  String? lastCancelError;
+
+  /// 84.80. The API answers 204, or 409 with the reason when the row is already cancelled or rejected.
+  Future<bool> cancelRegistration(int registrationId) async {
+    lastCancelError = null;
+    try {
+      await _dio.post('/events/registrations/$registrationId/cancel');
+      _upcoming.clear();
+      return true;
+    } catch (e) {
+      debugPrint('EventsService.cancelRegistration failed: $e');
+      if (e is DioException) lastCancelError = ApiException.serverMessage(e.response?.data);
+      return false;
+    }
+  }
+
   Future<bool> createEvent(Map<String, dynamic> data) async {
     try {
       final response = await _dio.post('/events/admin', data: data);

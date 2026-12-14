@@ -70,8 +70,8 @@ namespace GHCAA.API.Controllers
             var years = dto.PassingYears ?? (dto.PassingYear.HasValue ? new List<int> { dto.PassingYear.Value } : null);
             if (years == null || !years.Any()) return Problem(detail: "At least one PassingYear is required", statusCode: StatusCodes.Status400BadRequest);
 
-            await _commService.SendBatchEmailAsync(years, dto.TemplateCode, dto.CustomVars, cancellationToken);
-            return Ok(new { Message = $"Emails queued for batches: {string.Join(", ", years)}" });
+            var skipped = await _commService.SendBatchEmailAsync(years, dto.TemplateCode, dto.CustomVars, cancellationToken);
+            return Ok(new { Message = $"Emails queued for batches: {string.Join(", ", years)}", Skipped = skipped });
         }
 
         [HttpPost("send-type")]
@@ -80,8 +80,8 @@ namespace GHCAA.API.Controllers
             var types = dto.MembershipTypes ?? (!string.IsNullOrEmpty(dto.MembershipType) ? new List<string> { dto.MembershipType } : null);
             if (types == null || !types.Any()) return Problem(detail: "At least one MembershipType is required", statusCode: StatusCodes.Status400BadRequest);
 
-            await _commService.SendTypeEmailAsync(types, dto.TemplateCode, dto.CustomVars, cancellationToken);
-            return Ok(new { Message = $"Emails queued for types: {string.Join(", ", types)}" });
+            var skipped = await _commService.SendTypeEmailAsync(types, dto.TemplateCode, dto.CustomVars, cancellationToken);
+            return Ok(new { Message = $"Emails queued for types: {string.Join(", ", types)}", Skipped = skipped });
         }
 
         [HttpPost("send-custom")]
@@ -89,13 +89,14 @@ namespace GHCAA.API.Controllers
         {
             bool sendEmail = dto.Channel == "email" || dto.Channel == "both";
             bool sendPush = dto.Channel == "push" || dto.Channel == "both";
+            var skipped = 0;
 
             if (dto.TargetMethod == "batch")
             {
                 var years = dto.TargetValues?.Select(int.Parse).ToList() ?? (string.IsNullOrEmpty(dto.TargetValue) ? null : new List<int> { int.Parse(dto.TargetValue) });
                 if (years == null) return Problem(detail: "Target batch values required", statusCode: StatusCodes.Status400BadRequest);
 
-                if (sendEmail) await _commService.SendBatchCustomEmailAsync(years, dto.Subject ?? "Broadcast Update", dto.Body ?? "", cancellationToken);
+                if (sendEmail) skipped = await _commService.SendBatchCustomEmailAsync(years, dto.Subject ?? "Broadcast Update", dto.Body ?? "", cancellationToken);
                 if (sendPush) await _notificationService.BroadcastNotificationAsync(dto.Subject ?? "Broadcast Update", dto.Body ?? "", Enums.NotificationType.GeneralSystem, "/portal/notifications", cancellationToken);
             }
             else if (dto.TargetMethod == "type")
@@ -103,15 +104,15 @@ namespace GHCAA.API.Controllers
                 var types = dto.TargetValues ?? (string.IsNullOrEmpty(dto.TargetValue) ? null : new List<string> { dto.TargetValue });
                 if (types == null) return Problem(detail: "Target membership type values required", statusCode: StatusCodes.Status400BadRequest);
 
-                if (sendEmail) await _commService.SendTypeCustomEmailAsync(types, dto.Subject ?? "Broadcast Update", dto.Body ?? "", cancellationToken);
+                if (sendEmail) skipped = await _commService.SendTypeCustomEmailAsync(types, dto.Subject ?? "Broadcast Update", dto.Body ?? "", cancellationToken);
                 if (sendPush) await _notificationService.BroadcastNotificationAsync(dto.Subject ?? "Broadcast Update", dto.Body ?? "", Enums.NotificationType.GeneralSystem, "/portal/notifications", cancellationToken);
             }
             else
             {
-                if (sendEmail) await _commService.SendCustomEmailAsync(dto.Emails, dto.TemplateCode, dto.Subject, dto.Body, null, cancellationToken);
+                if (sendEmail) skipped = await _commService.SendCustomEmailAsync(dto.Emails, dto.TemplateCode, dto.Subject, dto.Body, null, cancellationToken);
             }
 
-            return Ok(new { Message = "Communications queued for delivery via " + dto.Channel });
+            return Ok(new { Message = "Communications queued for delivery via " + dto.Channel, Skipped = skipped });
         }
     }
 }

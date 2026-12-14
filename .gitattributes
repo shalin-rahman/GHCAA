@@ -5,6 +5,9 @@
 ###############################################################################
 * -text
 
+# C# is LF on every machine; .editorconfig and the CI format check expect it.
+*.cs text eol=lf
+
 ###############################################################################
 # Set default behavior for command prompt diff.
 #

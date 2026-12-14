@@ -84,14 +84,14 @@ namespace GHCAA.Infrastructure.Services
             },
             new EmailTemplate
             {
-                Code = "FAMILY_LINK_REQUEST",
+                Code = Constants.TemplateCodes.FamilyLinkRequest,
                 Subject = "New Family Link Request from {{RequesterName}}",
                 Description = "Request from another member to link accounts",
                 Body = "<div style='font-family: sans-serif; padding: 20px; border: 1px solid #eee; border-radius: 10px;'><h2 style='color: #2c3e50;'>Family Link Request</h2><p>Hello <strong>{{FullName}}</strong>,</p><p><strong>{{RequesterName}}</strong> has requested to link their account with yours as a <strong>{{Relationship}}</strong>.</p><div style='text-align: center; margin: 30px 0;'><a href='{{ProfileUrl}}' style='background: #c5a059; color: #fff; padding: 12px 30px; text-decoration: none; border-radius: 8px; font-weight: bold;'>Review Request</a></div><p>Please log in to your profile to accept or decline this request.</p></div>"
             },
              new EmailTemplate
             {
-                Code = "FAMILY_LINK_ACCEPTED",
+                Code = Constants.TemplateCodes.FamilyLinkAccepted,
                 Subject = "Family Link Request Accepted",
                 Description = "Confirmation that a family link was approved",
                 Body = "<div style='font-family: sans-serif; padding: 20px; border: 1px solid #eee; border-radius: 10px;'><h2 style='color: #27ae60;'>Link Request Accepted</h2><p>Hello <strong>{{FullName}}</strong>,</p><p>Your family link request to <strong>{{TargetName}}</strong> has been accepted.</p><p>You are now connected in the {{OrgShortName}} network.</p></div>"
@@ -106,19 +106,22 @@ namespace GHCAA.Infrastructure.Services
         };
 
         private readonly IOrgConfigService _orgConfigService;
+        private readonly IMailPreferenceService _mailPreferences;
 
         public CommunicationService(
             ApplicationDbContext db,
             IEmailService emailService,
             ISmsService smsService,
             ILogger<CommunicationService> logger,
-            IOrgConfigService orgConfigService)
+            IOrgConfigService orgConfigService,
+            IMailPreferenceService mailPreferences)
         {
             _db = db;
             _emailService = emailService;
             _smsService = smsService;
             _logger = logger;
             _orgConfigService = orgConfigService;
+            _mailPreferences = mailPreferences;
         }
 
         public async Task<IEnumerable<EmailTemplate>> GetAllTemplatesAsync(CancellationToken cancellationToken = default)
@@ -249,6 +252,13 @@ namespace GHCAA.Infrastructure.Services
                 return false;
             }
 
+            var mailKind = Constants.MailKinds.ForTemplate(templateCode);
+            if (member != null && !_mailPreferences.MayReceive(member, mailKind))
+            {
+                _logger.LogInformation("Member {MemberId} turned off {MailKind} mail. Skipping {TemplateCode}.", member.Id, mailKind, templateCode);
+                return false;
+            }
+
             var vars = await BuildTemplateVariables(member, cancellationToken);
 
             if (customVars != null)
@@ -268,10 +278,11 @@ namespace GHCAA.Infrastructure.Services
                 "Templated",
                 member?.Id,
                 template.Channel,
-                cancellationToken);
+                cancellationToken,
+                mailKind);
         }
 
-        public async Task SendBatchEmailAsync(IEnumerable<int> passingYears, string templateCode, Dictionary<string, string>? customVars = null, CancellationToken cancellationToken = default)
+        public async Task<int> SendBatchEmailAsync(IEnumerable<int> passingYears, string templateCode, Dictionary<string, string>? customVars = null, CancellationToken cancellationToken = default)
         {
             var members = await _db.Members
                 .Include(m => m.AcademicHistory)
@@ -279,13 +290,15 @@ namespace GHCAA.Infrastructure.Services
                 .Where(m => m.AcademicHistory.Any(a => a.IsOrgProfile && passingYears.Contains(a.PassingYear)) && !m.IsArchived)
                 .ToListAsync(cancellationToken);
 
+            var skipped = 0;
             foreach (var member in members)
             {
-                await SendTemplatedEmailAsync(member, templateCode, customVars, cancellationToken);
+                if (!await SendTemplatedEmailAsync(member, templateCode, customVars, cancellationToken)) skipped++;
             }
+            return skipped;
         }
 
-        public async Task SendTypeEmailAsync(IEnumerable<string> membershipTypes, string templateCode, Dictionary<string, string>? customVars = null, CancellationToken cancellationToken = default)
+        public async Task<int> SendTypeEmailAsync(IEnumerable<string> membershipTypes, string templateCode, Dictionary<string, string>? customVars = null, CancellationToken cancellationToken = default)
         {
             var members = await _db.Members
                 .Include(m => m.AcademicHistory)
@@ -293,14 +306,18 @@ namespace GHCAA.Infrastructure.Services
                 .Where(m => membershipTypes.Contains(m.MembershipType.ToString()) && !m.IsArchived)
                 .ToListAsync(cancellationToken);
 
+            var skipped = 0;
             foreach (var member in members)
             {
-                await SendTemplatedEmailAsync(member, templateCode, customVars, cancellationToken);
+                if (!await SendTemplatedEmailAsync(member, templateCode, customVars, cancellationToken)) skipped++;
             }
+            return skipped;
         }
 
-        public async Task SendCustomEmailAsync(IEnumerable<string> emails, string? templateCode, string? subject, string? htmlBody, Dictionary<string, string>? customVars = null, CancellationToken cancellationToken = default)
+        // An address with no member behind it has no flags, so it is always sent.
+        public async Task<int> SendCustomEmailAsync(IEnumerable<string> emails, string? templateCode, string? subject, string? htmlBody, Dictionary<string, string>? customVars = null, CancellationToken cancellationToken = default)
         {
+            var skipped = 0;
             if (!string.IsNullOrEmpty(templateCode))
             {
                 foreach (var email in emails)
@@ -309,7 +326,7 @@ namespace GHCAA.Infrastructure.Services
                         .Include(m => m.AcademicHistory)
                         .Include(m => m.ProfessionalHistory)
                         .FirstOrDefaultAsync(m => m.Email == email, cancellationToken);
-                    await SendTemplatedEmailAsync(member, templateCode, customVars, cancellationToken, email);
+                    if (!await SendTemplatedEmailAsync(member, templateCode, customVars, cancellationToken, email)) skipped++;
                 }
             }
             else
@@ -317,39 +334,44 @@ namespace GHCAA.Infrastructure.Services
                 foreach (var email in emails)
                 {
                     var member = await _db.Members.FirstOrDefaultAsync(m => m.Email == email, cancellationToken);
-                    await SendAndLogAsync(email, subject ?? "", htmlBody ?? "", null, "Manual List", member?.Id, MessageChannel.Email, cancellationToken);
+                    if (member != null && !_mailPreferences.MayReceive(member, Constants.MailKinds.RelevantUpdates))
+                    {
+                        skipped++;
+                        continue;
+                    }
+                    await SendAndLogAsync(email, subject ?? "", htmlBody ?? "", null, "Manual List", member?.Id, MessageChannel.Email, cancellationToken, Constants.MailKinds.RelevantUpdates);
                 }
             }
+            return skipped;
         }
 
-        public async Task SendBatchCustomEmailAsync(IEnumerable<int> passingYears, string subject, string htmlBody, CancellationToken cancellationToken = default)
-        {
-            var members = await _db.Members
-                .Include(m => m.AcademicHistory)
-                .Include(m => m.ProfessionalHistory)
-                .Where(m => m.AcademicHistory.Any(a => a.IsOrgProfile && passingYears.Contains(a.PassingYear)) && !m.IsArchived)
-                .ToListAsync(cancellationToken);
+        public Task<int> SendBatchCustomEmailAsync(IEnumerable<int> passingYears, string subject, string htmlBody, CancellationToken cancellationToken = default) =>
+            SendCustomToMembersAsync(
+                _db.Members.Where(m => m.AcademicHistory.Any(a => a.IsOrgProfile && passingYears.Contains(a.PassingYear)) && !m.IsArchived),
+                subject, htmlBody, $"Batch: {string.Join(", ", passingYears)}", cancellationToken);
 
+        public Task<int> SendTypeCustomEmailAsync(IEnumerable<string> membershipTypes, string subject, string htmlBody, CancellationToken cancellationToken = default) =>
+            SendCustomToMembersAsync(
+                _db.Members.Where(m => membershipTypes.Contains(m.MembershipType.ToString()) && !m.IsArchived),
+                subject, htmlBody, $"Types: {string.Join(", ", membershipTypes)}", cancellationToken);
+
+        private async Task<int> SendCustomToMembersAsync(IQueryable<Member> query, string subject, string htmlBody, string audience, CancellationToken cancellationToken)
+        {
+            var members = await query.ToListAsync(cancellationToken);
+            var skipped = 0;
             foreach (var member in members)
             {
-                await SendAndLogAsync(member.Email, subject, htmlBody, null, $"Batch: {string.Join(", ", passingYears)}", member.Id, MessageChannel.Email, cancellationToken);
+                if (!_mailPreferences.MayReceive(member, Constants.MailKinds.RelevantUpdates))
+                {
+                    skipped++;
+                    continue;
+                }
+                await SendAndLogAsync(member.Email, subject, htmlBody, null, audience, member.Id, MessageChannel.Email, cancellationToken, Constants.MailKinds.RelevantUpdates);
             }
+            return skipped;
         }
 
-        public async Task SendTypeCustomEmailAsync(IEnumerable<string> membershipTypes, string subject, string htmlBody, CancellationToken cancellationToken = default)
-        {
-            var members = await _db.Members
-                .Include(m => m.AcademicHistory)
-                .Include(m => m.ProfessionalHistory)
-                .Where(m => membershipTypes.Contains(m.MembershipType.ToString()) && !m.IsArchived)
-                .ToListAsync(cancellationToken);
-
-            foreach (var member in members)
-            {
-                await SendAndLogAsync(member.Email, subject, htmlBody, null, $"Types: {string.Join(", ", membershipTypes)}", member.Id, MessageChannel.Email, cancellationToken);
-            }
-        }
-
+        // A message an admin writes to one member is sent whatever the Notify flags say, with no unsubscribe link.
         public async Task SendMemberCustomEmailAsync(int memberId, string subject, string htmlBody, CancellationToken cancellationToken = default)
         {
             var member = await _db.Members
@@ -361,7 +383,8 @@ namespace GHCAA.Infrastructure.Services
             await SendAndLogAsync(member.Email, subject, htmlBody, null, "Single Member", member.Id, MessageChannel.Email, cancellationToken);
         }
 
-        private async Task SendTemplatedEmailAsync(
+        // False only when the member turned this kind of mail off, so callers can count skips.
+        private async Task<bool> SendTemplatedEmailAsync(
             Member? member,
             string templateCode,
             Dictionary<string, string>? customVars,
@@ -372,8 +395,12 @@ namespace GHCAA.Infrastructure.Services
             if (template == null)
             {
                 _logger.LogWarning("Communication template {TemplateCode} not found. Skipping delivery.", templateCode);
-                return;
+                return true;
             }
+
+            var mailKind = Constants.MailKinds.ForTemplate(templateCode);
+            if (member != null && !_mailPreferences.MayReceive(member, mailKind))
+                return false;
 
             var vars = await BuildTemplateVariables(member, cancellationToken);
 
@@ -398,9 +425,12 @@ namespace GHCAA.Infrastructure.Services
                 "Templated Broadcast",
                 member?.Id,
                 template.Channel,
-                cancellationToken);
+                cancellationToken,
+                mailKind);
+            return true;
         }
 
+        // mailKind adds the unsubscribe link for a member's mail that is not always sent.
         private async Task<bool> SendAndLogAsync(
             string recipient,
             string subject,
@@ -409,7 +439,8 @@ namespace GHCAA.Infrastructure.Services
             string targetAudience,
             int? recipientMemberId,
             MessageChannel channel,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            string? mailKind = null)
         {
             var log = new EmailLog
             {
@@ -444,7 +475,10 @@ namespace GHCAA.Infrastructure.Services
                 }
                 else
                 {
-                    var fullBody = body + await GetEmailFooterAsync();
+                    var unsubscribeToken = recipientMemberId is int memberId && mailKind != null && Constants.MailKinds.FlagKinds.Contains(mailKind)
+                        ? _mailPreferences.CreateUnsubscribeToken(memberId, mailKind)
+                        : null;
+                    var fullBody = body + await GetEmailFooterAsync(unsubscribeToken);
                     await _emailService.SendEmailAsync(recipient, subject, fullBody, cancellationToken);
                 }
             }
@@ -544,11 +578,14 @@ namespace GHCAA.Infrastructure.Services
             return (subject, body);
         }
 
-        private async Task<string> GetEmailFooterAsync()
+        private async Task<string> GetEmailFooterAsync(string? unsubscribeToken = null)
         {
             var config = await _orgConfigService.GetConfigAsync();
             var locale = config.Localization.Locales.TryGetValue(config.Localization.DefaultLocale, out var lp) ? lp : null;
             var tagline = locale?.Tagline ?? "Together We Thrive";
+            var unsubscribe = unsubscribeToken == null
+                ? string.Empty
+                : $"<p><a href='{config.Contact.PortalBaseUrl.TrimEnd('/')}{Constants.Unsubscribe.WebPath}?token={Uri.EscapeDataString(unsubscribeToken)}' style='color: #999;'>Stop getting emails like this</a></p>";
 
             return $@"
                 <div style='margin-top: 40px; padding-top: 20px; border-top: 2px solid #e5c15e; font-family: sans-serif; color: #666;'>
@@ -566,6 +603,7 @@ namespace GHCAA.Infrastructure.Services
                     <div style='margin-top: 15px; font-size: 11px;'>
                         <p>Registered Office: {config.Contact.RegisteredOffice}</p>
                         <p>Enquiries: <a href='mailto:{config.Contact.SupportEmail}' style='color: #c5a059; text-decoration: none;'>{config.Contact.SupportEmail}</a></p>
+                        {unsubscribe}
                         <p style='color: #999; margin-top: 20px;'>&copy; {DateTime.UtcNow.Year} {config.Branding.MemberNickname.ToUpper()}. All rights reserved.</p>
                     </div>
                 </div>";

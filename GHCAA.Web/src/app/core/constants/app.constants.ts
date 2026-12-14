@@ -43,6 +43,11 @@ export const ELECTION_APPOINTMENT_REASON_MAX = 400;
 // Matches Constants.PaymentReview on the API.
 export const PAYMENT_REJECT_REASON = { MIN_VISIBLE: 3, MAX: 500 } as const;
 
+// Same text as Constants.EventCancellation.RefundCaution on the API (84.80).
+export const EVENT_REFUND_CAUTION = 'Any refund depends on approval by the authority. If the refund is not approved, the amount will not be returned.';
+// Registrations a member may still cancel. Rejected and Cancelled ones answer 409.
+export const CANCELLABLE_REGISTRATION_STATUSES: readonly string[] = ['Pending', 'Approved', 'Waitlisted'];
+
 // 82.42: the /lookups/{group} route takes any string and matches it against the Lookups
 // table's LookupGroup column — these are the exact group names GHCAA.Mobile's DropdownService
 // already calls with, so both clients ask the API for the same rows.

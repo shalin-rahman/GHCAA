@@ -1,4 +1,4 @@
-import { Component, inject, OnDestroy, ChangeDetectorRef, HostBinding, effect } from '@angular/core';
+import { Component, inject, OnDestroy, ChangeDetectorRef, HostBinding, effect, untracked } from '@angular/core';
 import { RouterOutlet, RouterLink, Router, NavigationEnd } from '@angular/router';
 import { AppFooter } from '../../common/footer/footer';
 import { ThemeService } from '../../core/services/theme.service';
@@ -9,6 +9,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { OrgConfigService } from '../../core/services/org-config.service';
 import { ImgFallbackDirective } from '../../common/directives/img-fallback.directive';
 import { ThemeToggle } from '../../common/theme-toggle/theme-toggle';
+import { AuthService } from '../../core/services/auth.service';
+import { PageMetaService } from '../../core/services/page-meta.service';
 
 @Component({
   selector: 'app-public-layout',
@@ -20,6 +22,8 @@ import { ThemeToggle } from '../../common/theme-toggle/theme-toggle';
 export class PublicLayout implements OnDestroy {
   themeService = inject(ThemeService);
   orgConfigService = inject(OrgConfigService);
+  authService = inject(AuthService);
+  private pageMeta = inject(PageMetaService);
   private titleService = inject(Title);
   private router = inject(Router);
   private cdr = inject(ChangeDetectorRef);
@@ -74,6 +78,13 @@ export class PublicLayout implements OnDestroy {
       else if (url.includes('news')) title = 'Latest News';
 
       this.titleService.setTitle(`${title} | ${this.orgConfigService.config()?.branding?.fullName}`);
+      this.pageMeta.update(url);
+    });
+
+    // OrgConfig often loads after the first navigation, so JSON-LD is written again once it arrives.
+    effect(() => {
+      this.orgConfigService.config();
+      untracked(() => this.pageMeta.update(this.router.url));
     });
   }
 

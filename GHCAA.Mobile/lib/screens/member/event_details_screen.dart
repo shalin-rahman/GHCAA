@@ -14,6 +14,7 @@ import '../../core/utils/upload_file_naming.dart';
 import '../../features/auth/auth_service.dart';
 import '../../features/events/events_service.dart';
 import '../../core/utils/app_utils.dart';
+import '../../core/constants/app_constants.dart';
 import '../../core/config/app_config.dart';
 import '../../core/services/org_config_service.dart';
 
@@ -30,6 +31,91 @@ final eventDetailsProvider =
     return null;
   }
 });
+
+/// The member's newest registration for the event, or null when there is none (84.80).
+/// Disposed with the screen, so a registration made elsewhere shows on the next open.
+final myEventRegistrationProvider =
+    FutureProvider.autoDispose.family<Map<String, dynamic>?, int>((ref, eventId) async {
+  final rows = await ref.read(eventsServiceProvider).getMyRegistrations();
+  for (final row in rows) {
+    if (row['eventId'] == eventId) return row;
+  }
+  return null;
+});
+
+/// Shows the member's registration status, with a Cancel action while the API still allows one.
+class MyRegistrationPanel extends ConsumerStatefulWidget {
+  final Map<String, dynamic> registration;
+  final String eventTitle;
+  final bool requiresPayment;
+  final VoidCallback onCancelled;
+
+  const MyRegistrationPanel({
+    super.key,
+    required this.registration,
+    required this.eventTitle,
+    required this.requiresPayment,
+    required this.onCancelled,
+  });
+
+  @override
+  ConsumerState<MyRegistrationPanel> createState() => _MyRegistrationPanelState();
+}
+
+class _MyRegistrationPanelState extends ConsumerState<MyRegistrationPanel> {
+  bool _busy = false;
+
+  String get _status => widget.registration['status']?.toString() ?? '';
+
+  Future<void> _cancel() async {
+    final base = 'Cancel your registration for "${widget.eventTitle}"?';
+    final confirmed = await showConfirmDialog(
+      context,
+      title: 'Cancel registration',
+      message: widget.requiresPayment ? '$base ${EventCancelConstants.refundCaution}' : base,
+      confirmLabel: 'Cancel registration',
+      destructive: true,
+    );
+    if (!confirmed || !mounted) return;
+
+    setState(() => _busy = true);
+    final events = ref.read(eventsServiceProvider);
+    final done = await events.cancelRegistration(widget.registration['id'] as int);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(done
+          ? 'Registration cancelled.'
+          : events.lastCancelError ?? 'Could not cancel the registration.'),
+      backgroundColor: done ? null : Colors.redAccent,
+    ));
+    if (done) widget.onCancelled();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final canCancel = EventCancelConstants.cancellableStatuses.contains(_status);
+    return Row(
+      children: [
+        Expanded(
+          child: Text('YOUR REGISTRATION: ${_status.toUpperCase()}',
+              style: TextStyle(
+                  color: canCancel ? AppTheme.royalGold : Colors.redAccent,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 1.5)),
+        ),
+        if (canCancel)
+          TextButton(
+            key: const ValueKey('cancel-registration'),
+            onPressed: _busy ? null : _cancel,
+            child: Text(_busy ? 'CANCELLING…' : 'CANCEL',
+                style: const TextStyle(color: Colors.redAccent, fontWeight: FontWeight.w900)),
+          ),
+      ],
+    );
+  }
+}
 
 class EventDetailsScreen extends ConsumerWidget {
   final int eventId;
@@ -173,6 +259,24 @@ class EventDetailsScreen extends ConsumerWidget {
                         event['allowNonMembers'] == true
                             ? 'ALLOWED'
                             : 'MEMBERS ONLY'),
+                    if (event['requiresRegistration'] != false)
+                      ref.watch(myEventRegistrationProvider(eventId)).maybeWhen(
+                            data: (reg) => reg == null
+                                ? const SizedBox.shrink()
+                                : Padding(
+                                    padding: const EdgeInsets.only(top: 16),
+                                    child: MyRegistrationPanel(
+                                      registration: reg,
+                                      eventTitle: event['title']?.toString() ?? 'this event',
+                                      requiresPayment: event['requiresPayment'] == true,
+                                      onCancelled: () {
+                                        ref.invalidate(myEventRegistrationProvider(eventId));
+                                        ref.invalidate(eventDetailsProvider(eventId));
+                                      },
+                                    ),
+                                  ),
+                            orElse: () => const SizedBox.shrink(),
+                          ),
                     if (event['requiresRegistration'] != false) ...[
                       const SizedBox(height: 24),
                       const Text('REGISTERED MEMBERS',

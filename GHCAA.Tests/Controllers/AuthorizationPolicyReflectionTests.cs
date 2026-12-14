@@ -147,6 +147,8 @@ namespace GHCAA.Tests.Controllers
             [("CredentialVerificationController", "Reissue")] = new(Constants.Policies.AdminOnly, false, true),
             [("CredentialVerificationController", "Revoke")] = new(Constants.Policies.AdminOnly, false, true),
             [("CredentialVerificationController", "Verify")] = new(null, true, false),
+            [("UnsubscribeController", "Unsubscribe")] = new(null, true, false),
+            [("UnsubscribeController", "Undo")] = new(null, true, false),
             [("ElectionContentController", "GetPublished")] = new(null, true, false),
             [("ElectionContentController", "GetPublishedByKey")] = new(null, true, false),
             [("ElectionContentController", "GetAll")] = new(Constants.Policies.AdminOnly, false, false),

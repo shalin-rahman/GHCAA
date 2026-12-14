@@ -609,6 +609,50 @@ public class MemberServiceTests : TestBase
         updatedMember.ProfessionalHistory.Should().ContainSingle(p => p.OrganizationName == "New Org" && p.Designation == "Engineer");
     }
 
+    // 100.3. NotifyRelevantUpdates used to be dropped on save.
+    [Test]
+    [Category("FR-13")]
+    public async Task UpdateProfile_SavesAllFiveNotifyFlags()
+    {
+        var member = await CreateAndSaveTestMemberAsync("Flag Member", "flags@example.com", "01712345670", "1234567809");
+
+        var updateDto = new UpdateProfileDto
+        {
+            FullName = "Flag Member",
+            FatherName = "Father",
+            MotherName = "Mother",
+            DateOfBirth = new DateTime(1985, 5, 5),
+            Gender = Enums.Gender.Male,
+            BloodGroup = Enums.BloodGroup.APositive,
+            PresentAddress = "Address",
+            PermanentAddress = "Address",
+            EmergencyContactName = "EC",
+            EmergencyContactRelation = "Brother",
+            EmergencyContactPhone = "01888888880",
+            TShirtSize = "M",
+            AcademicHistory = new List<AcademicRecordDto>
+            {
+                new AcademicRecordDto { InstitutionName = "Govt. Haraganga College", Degree = "Bachelor", Subject = "Science", PassingYear = 2007, IsOrgProfile = true }
+            },
+            ProfessionalHistory = new List<ProfessionalRecordDto>(),
+            NotifyEventCreation = false,
+            NotifyParticipationApproval = false,
+            NotifyRegistrationUpdate = false,
+            NotifyRelevantUpdates = false,
+            NotifyCommitteeChanges = false
+        };
+
+        (await _service.UpdateProfileAsync(member.Id, updateDto)).Should().BeTrue();
+
+        DetachAll();
+        var saved = await _context.Members.FindAsync(member.Id);
+        saved!.NotifyEventCreation.Should().BeFalse();
+        saved.NotifyParticipationApproval.Should().BeFalse();
+        saved.NotifyRegistrationUpdate.Should().BeFalse();
+        saved.NotifyRelevantUpdates.Should().BeFalse();
+        saved.NotifyCommitteeChanges.Should().BeFalse();
+    }
+
     [Category("FR-01")]
     [TestCase("123456789")]
     [TestCase("12345678901")]

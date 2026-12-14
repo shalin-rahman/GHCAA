@@ -97,6 +97,28 @@ describe('EventsService', () => {
         req.flush([{ ...mockRegistration, eventTitle: undefined, event: { title: 'Reunion' } }]);
     });
 
+    // FR-15
+    it('copies requiresPayment from the included event', () => {
+        service.getMyRegistrations().subscribe(res => {
+            expect(res[0].eventRequiresPayment).toBe(true);
+            expect(res[1].eventRequiresPayment).toBe(false);
+            expect(res[2].eventRequiresPayment).toBeUndefined();
+        });
+        httpMock.expectOne(`${API_ENDPOINTS.EVENTS}/my-registrations`).flush([
+            { ...mockRegistration, event: { title: 'Gala', requiresPayment: true } },
+            { ...mockRegistration, id: 2, event: { title: 'Picnic', requiresPayment: false } },
+            { ...mockRegistration, id: 3 }
+        ]);
+    });
+
+    // FR-15
+    it('cancels a registration by posting to its cancel route', () => {
+        service.cancelRegistration(7).subscribe();
+        const req = httpMock.expectOne(`${API_ENDPOINTS.EVENTS}/registrations/7/cancel`);
+        expect(req.request.method).toBe('POST');
+        req.flush(null, { status: 204, statusText: 'No Content' });
+    });
+
     it('should get all events for admin', () => {
         service.getAllEventsForAdmin().subscribe(res => {
             expect(res.length).toBe(1);

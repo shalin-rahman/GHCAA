@@ -9,22 +9,22 @@
 
 ## Phase 1: Public links and metadata (100.1, 100.2)
 
-- [ ] T001 Grep `app/public/` and `layouts/public-layout/` for `/portal` links and point each at
+- [x] T001 Grep `app/public/` and `layouts/public-layout/` for `/portal` links and point each at
   its public route.
-- [ ] T002 Join button in the public header, hidden when signed in. Spec for both states.
-- [ ] T003 Guard spec: fails on a `/portal` link in a public template other than sign-in.
-- [ ] T004 Set canonical and JSON-LD at run time. The `author` meta tag in `index.html` stays.
-- [ ] T005 Extend the white-label guard test to `index.html`. Browser check at phone and desktop width.
+- [x] T002 Join button in the public header, hidden when signed in. Spec for both states.
+- [x] T003 Guard spec: fails on a `/portal` link in a public template other than sign-in.
+- [x] T004 Set canonical and JSON-LD at run time. The `author` meta tag in `index.html` stays.
+- [x] T005 Extend the white-label guard test to `index.html`. Browser check at phone and desktop width.
 
 ## Phase 2: Email preferences and unsubscribe (100.3)
 
-- [ ] T006 Read the send path and record on 100.3 whether it checks the `Notify*` flags today.
-- [ ] T007 Save `NotifyRelevantUpdates` in the profile save. Test all five flags round trip.
-- [ ] T008 `IMailPreferenceService` and the mail kind constants. Tests: each kind skipped when off;
+- [x] T006 Read the send path and record on 100.3 whether it checks the `Notify*` flags today.
+- [x] T007 Save `NotifyRelevantUpdates` in the profile save. Test all five flags round trip.
+- [x] T008 `IMailPreferenceService` and the mail kind constants. Tests: each kind skipped when off;
   the four always-sent kinds of D8 sent with every flag off.
-- [ ] T009 Signed unsubscribe token, the anonymous route and its undo. Tests: valid, changed,
+- [x] T009 Signed unsubscribe token, the anonymous route and its undo. Tests: valid, changed,
   unknown and reused token; rate limit applies.
-- [ ] T010 Unsubscribe link in the batch and reminder templates.
+- [x] T010 Unsubscribe link in the batch and reminder templates.
 - [ ] T011 Web: `/unsubscribe` page and "Email preferences" on the member profile. Specs.
 - [ ] T012 Mobile: the five toggles on profile edit. Widget test.
 - [ ] T013 Record the routes in `docs/API_CONTRACT_REGISTRY.md`. Note on 84.81 that reminders use

@@ -37,9 +37,11 @@
             }
         </div>
 
+        @if (jobHubEnabled()) {
         <div class="section-footer">
-            <a routerLink="/portal/jobs" class="btn btn-accent">Explore Job Hub →</a>
+            <a routerLink="/jobs" class="btn btn-accent">Explore Job Hub →</a>
         </div>
+        }
     </div>
 </section>
 }

@@ -41,6 +41,8 @@ namespace GHCAA.Domain
             public const string CredentialVerification = "credentialVerification";
             // 37.16k. Numbers come from OrgConfig Elections.PrintVerifyLimit and PrintVerifyWindowMinutes.
             public const string PrintVerification = "PrintVerification";
+            // 100.3. Anonymous unsubscribe link and its undo.
+            public const string Unsubscribe = "unsubscribe";
         }
 
         public static class OutputCachePolicies
@@ -87,6 +89,64 @@ namespace GHCAA.Domain
             public const string PasswordReset = "PASSWORD_RESET";
             public const string PaymentReceived = "PAYMENT_RECEIVED";
             public const string PaymentStatusUpdated = "PAYMENT_STATUS_UPDATED";
+            public const string ApplicationRejected = "APPLICATION_REJECTED";
+            public const string EventParticipationReceived = "EVENT_PARTICIPATION_RECEIVED";
+            public const string EventParticipationApproved = "EVENT_PARTICIPATION_APPROVED";
+            public const string FamilyLinkRequest = "FAMILY_LINK_REQUEST";
+            public const string FamilyLinkAccepted = "FAMILY_LINK_ACCEPTED";
+        }
+
+        // 100.3. The kinds of email a member may get. The first five follow one Notify flag each on
+        // Member; the always-sent four (spec 029 D8) ignore the flags and carry no unsubscribe link.
+        public static class MailKinds
+        {
+            public const string EventCreation = "event-creation";
+            public const string ParticipationApproval = "participation-approval";
+            public const string RegistrationUpdate = "registration-update";
+            public const string RelevantUpdates = "relevant-updates";
+            public const string CommitteeChanges = "committee-changes";
+
+            public const string AccountSecurity = "account-security";
+            public const string PaymentReceipt = "payment-receipt";
+            public const string ElectionNotice = "election-notice";
+            public const string MembershipStatus = "membership-status";
+
+            public static readonly IReadOnlySet<string> FlagKinds = new HashSet<string>
+            {
+                EventCreation, ParticipationApproval, RegistrationUpdate, RelevantUpdates, CommitteeChanges
+            };
+
+            public static readonly IReadOnlySet<string> AlwaysSent = new HashSet<string>
+            {
+                AccountSecurity, PaymentReceipt, ElectionNotice, MembershipStatus
+            };
+
+            private static readonly IReadOnlyDictionary<string, string> TemplateKinds = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                [TemplateCodes.Otp] = AccountSecurity,
+                [TemplateCodes.PasswordReset] = AccountSecurity,
+                // A family link changes who can act on the account, so the member always hears of it.
+                [TemplateCodes.FamilyLinkRequest] = AccountSecurity,
+                [TemplateCodes.FamilyLinkAccepted] = AccountSecurity,
+                [TemplateCodes.PaymentReceived] = PaymentReceipt,
+                [TemplateCodes.PaymentStatusUpdated] = PaymentReceipt,
+                [TemplateCodes.Welcome] = MembershipStatus,
+                [TemplateCodes.ApplicationRejected] = MembershipStatus,
+                [TemplateCodes.FeeReminder] = MembershipStatus,
+                [TemplateCodes.EventParticipationReceived] = RegistrationUpdate,
+                [TemplateCodes.EventParticipationApproved] = ParticipationApproval,
+            };
+
+            // Templates an admin adds later, election notices sent by batch included, count as general updates.
+            public static string ForTemplate(string? templateCode) =>
+                templateCode != null && TemplateKinds.TryGetValue(templateCode, out var kind) ? kind : RelevantUpdates;
+        }
+
+        public static class Unsubscribe
+        {
+            public const string ProtectorPurpose = "GHCAA.Unsubscribe.v1";
+            // Path of the web page that reads the token (S112 builds it).
+            public const string WebPath = "/unsubscribe";
         }
 
         // 82.9: header carrying the per-request correlation id (CorrelationIdMiddleware in
@@ -593,6 +653,7 @@ namespace GHCAA.Domain
             public const string Unauthenticated = "UNAUTHENTICATED";
             public const string Forbidden = "FORBIDDEN";
             public const string AccountLocked = "ACCOUNT_LOCKED";
+            public const string UnsubscribeTokenInvalid = "UNSUBSCRIBE_TOKEN_INVALID";
         }
     }
 }

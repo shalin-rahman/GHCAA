@@ -25,7 +25,8 @@ IDs out of the active text (rule 9 in section 2).
 <!-- backlog-check: off -->
 - **Closed 2026-11-27 and committed:** S132 (84.103), S10 (84.92 backend; the item stays PARTIAL
   for S11) and S133 (84.104). S11 (84.92 clients), S134 (84.105) and S135 (84.106) closed 2026-11-28. S12 (84.80 backend; the item stays IN PROGRESS
-  for S13) closed 2026-12-05, not committed yet. See the progress log.
+  for S13) closed 2026-12-05 and is committed. S13 (84.80 clients; the item is DONE) closed 2026-12-08,
+  not committed yet. See the progress log.
 <!-- backlog-check: on -->
 - **Added 2026-11-17:** Work Package 100 (public site, admin and member experience gaps), 20 items,
   19 of them open. Owner, 2026-11-17: place its sessions by their dependencies, not last. The rows
@@ -38,7 +39,7 @@ IDs out of the active text (rule 9 in section 2).
   against the code; track H landed 2026-11-21. A new card uses the same form.
   `python scripts/backlog_inventory.py --card <session or item id>` prints a card skeleton and
   the tracker entry.
-- **Next session:** S13 (84.80 clients). S12 closed 2026-12-05. Run the sequence in section 3 top to bottom. Do not skip ahead
+- **Next session:** S112 (100.3 clients). S110 and S111 closed 2026-12-14, not committed yet; S13 closed 2026-12-08. Run the sequence in section 3 top to bottom. Do not skip ahead
   unless a card's "After" column is met and the owner asks.
 - **Owner answers 2026-11-13:** plan as session cards in this file; ER-17 stays gated at Scrutiny
   (closed the same day, see the log); the book is one batch at the end (track H), never inside a feature session; owner-gated
@@ -138,9 +139,9 @@ summary text and link in sync with that card. Run top to bottom.
 | S133 | done 2026-11-27, see log | [Completed; see progress log](#12-progress-log) | | | | |
 | S11 | done 2026-11-28, see log | [Completed; see progress log](#12-progress-log) | | | | |
 | S12 | done 2026-12-05, see log | [Completed; see progress log](#12-progress-log) | | | | |
-| S13 | 84.80 (clients) | [Add registration cancellation, with the refund caution on paid events, to both clients](#s13) | M | web, mobile | | S12 |
-| S110 | 100.1, 100.2 | [Fix public links, add Join, clean index.html](#s110) | S | web | | |
-| S111 | 100.3 (API) | [Save all mail flags, add the mail check and unsubscribe](#s111) | M | API | | |
+| S13 | done 2026-12-08, see log | [Completed; see progress log](#12-progress-log) | | | | |
+| S110 | done 2026-12-14, see log | [Completed; see progress log](#12-progress-log) | | | | |
+| S111 | done 2026-12-14, see log | [Completed; see progress log](#12-progress-log) | | | | |
 | S112 | 100.3 (clients) | [Email preferences on web and mobile, unsubscribe page](#s112) | M | web, mobile | | S111 |
 | S113 | 100.4 | [Preview, confirm and queue batch email](#s113) | L | API, web | 2a | S111 |
 | S14 | 84.81 | [Send due and event reminders on schedule](#s14) | L | API, OrgConfig | 3 | S111, S13 |
@@ -304,52 +305,6 @@ Names on a card were checked against the code on 2026-11-14. A line number is a 
 by name. When a name on a card is not in the code, stop and ask; do not guess a replacement.
 
 ### Phase B. P1 items with no owner gate
-
-<a id="s13"></a>
-**S13 · 84.80 (clients) · M**
-- Goal: a member cancels a registration from the web and from mobile, after a confirm, and the list
-  and counts refresh.
-- Before you start: S12 closed. The cancel route answers on the local API.
-- Read (only these): `GHCAA.Web/src/app/common/events/events.ts` (it calls `getMyRegistrations`);
-  `GHCAA.Web/src/app/core/services/events.service.ts`; `GHCAA.Web/src/app/common/confirm-dialog/`;
-  `GHCAA.Mobile/lib/features/events/events_service.dart`;
-  `GHCAA.Mobile/lib/screens/member/events_screen.dart`, `event_details_screen.dart`;
-  `GHCAA.Web/tests/e2e/event-walkthrough/README.md`.
-- Change (only these files): web `events.service.ts` and its spec, `common/events/events.ts` with
-  its template and spec; mobile `events_service.dart`, `events_screen.dart`,
-  `event_details_screen.dart`, `GHCAA.Mobile/test/events_cancel_registration_test.dart` (new);
-  `GHCAA.Web/tests/e2e/event-walkthrough/event.walkthrough.ts` and `README.md`; `docs/TODO.md`.
-- Do not touch: admin event pages; the register flow; golden images (run mobile tests with
-  `--exclude-tags golden`).
-- Steps:
-  1. Web service `cancelRegistration(id)`; mobile service `cancelRegistration(id)`. -> check:
-     service spec and analyzer.
-  2. Web: a Cancel action on the member's own registrations with status Pending, Approved or
-     Waitlisted. It opens the confirm dialog; on yes it calls the service, shows a toast and reloads
-     the registrations and the event counts. Show a "Cancelled" label for the new status. On a paid
-     event the confirm text adds the refund caution, word for word as the API sends it
-     (`Constants.EventCancellation.RefundCaution`): "Any refund depends on approval by the
-     authority. If the refund is not approved, the amount will not be returned." A member who
-     cancelled and registers again gets the API's 409 message; no client check is added.
-     -> check: component spec.
-  3. Mobile: the same action on the event the member is registered for, with a confirm dialog that
-     shows the same refund caution on a paid event; errors go through the shared `serverMessage`
-     helper. -> check: widget test.
-  4. Event walkthrough: fill an event, add one waitlisted member, cancel from the first member's
-     registrations, check the waitlisted one moved up; remove the waitlist gap line and update "What
-     the run covers". -> check: `scripts\run-event-walkthrough.bat` is green.
-  5. Browser check in light and dark. -> check: action, dialog and label show.
-- Contract: none new (uses S12's route).
-- Tests: `events.spec.ts` :: "cancel asks for a confirm", "cancel reloads registrations", "no cancel
-  action on a rejected or cancelled registration", "paid registration confirm shows the refund
-  caution"; `events_cancel_registration_test.dart` :: "confirm then cancel calls the service",
-  "dismiss does not call the service", "paid event confirm shows the refund caution".
-- Run: in `GHCAA.Web`: `npm run type-check; npm run test:unit -- src/app/common/events`; in
-  `GHCAA.Mobile`: `flutter analyze; flutter test test/events_cancel_registration_test.dart --exclude-tags golden`;
-  then `python scripts/ci-local.py --only web` and `--only mobile`.
-- Done when: the walkthrough is green with the cancel step; 84.80 DONE.
-- Stop and ask if: mobile has no place that shows the member's own registrations. Default: put the
-  action on `event_details_screen.dart` when the event's own status says the member is registered.
 
 <a id="s14"></a>
 **S14 · 84.81 · L · migration 3**
@@ -4017,110 +3972,6 @@ cards assumed that the code does not have, or already has:
 - The Android manifest has only the launcher intent filter. The mobile router has `/news/:id`,
   `/events/:id` and `/jobs/:id`.
 
-<a id="s110"></a>
-**S110 · 100.1, 100.2 · S**
-- Goal: no public page links into the sign-in wall, the public header has a Join button for
-  visitors, and `index.html` names no fixed host.
-- Before you start: no card dependency.
-- Read (only these): `GHCAA.Web/src/app/public/landing/sections/news-preview/news-preview.html`;
-  `GHCAA.Web/src/app/public/landing/sections/jobs-preview/jobs-preview.html`;
-  `GHCAA.Web/src/app/layouts/public-layout/public-layout.html` and `public-layout.ts`;
-  `GHCAA.Web/src/app/app.routes.ts` (the `/news`, `/jobs` and `/register` routes);
-  `GHCAA.Web/src/index.html`; `GHCAA.Web/src/app/core/strategies/branding-title.strategy.ts`;
-  `GHCAA.Web/tests/e2e/generic-profile-acceptance.spec.ts`.
-- Change (only these files): `news-preview.html`; `jobs-preview.html`; `public-layout.html`;
-  `public-layout.ts`; `GHCAA.Web/src/app/layouts/public-layout/public-layout.spec.ts` (new);
-  `GHCAA.Web/src/app/public/public-links.guard.spec.ts` (new);
-  `GHCAA.Web/src/index.html`; `GHCAA.Web/src/app/core/services/page-meta.service.ts` (new);
-  `GHCAA.Web/src/app/core/services/page-meta.service.spec.ts` (new); `docs/TODO.md`.
-- Do not touch: the `author` meta tag in `index.html` (owner, 2026-11-17); the portal routes;
-  `BrandingTitleStrategy`; the college name, which belongs to Work Package 62.
-- Steps:
-  1. Point the news preview at `/news` and the jobs preview at `/jobs`. Hide the jobs link when
-     `enableJobHub` is off, as the route guard does. -> check: neither template holds `/portal`.
-  2. Add a Join link to `/register` in the public header, shown only when no one is signed in,
-     using the shared button classes. -> check: spec for both states.
-  3. Remove the fixed canonical link and the JSON-LD block from `index.html`. Add
-     `PageMetaService`, called on navigation from the public layout, that writes the canonical link
-     from the current address and the JSON-LD from the OrgConfig name and logo. -> check:
-     `grep -n "onrender" GHCAA.Web/src/index.html` prints nothing; the author tag is still there.
-  4. Add a guard spec that reads every `.html` under `app/public/` and `layouts/public-layout/`
-     and fails on a `/portal` link other than `/login`. -> check: the spec fails if step 1 is
-     undone.
-  5. Browser check at phone and desktop width, signed out and signed in. -> check: screenshots
-     show the Join button and both preview links open public pages.
-- Contract: no API change.
-- Tests: `public-links.guard.spec.ts` :: `public templates hold no portal link`;
-  `public-layout.spec.ts` :: `shows Join when signed out`, `hides Join when signed in`;
-  `page-meta.service.spec.ts` :: `canonical follows the current route`,
-  `JSON-LD uses the OrgConfig name and logo`.
-- Run: `cd GHCAA.Web; npm run type-check; npm run test:unit -- src/app/public src/app/layouts/public-layout src/app/core/services/page-meta.service.spec.ts`.
-- Done when: the specs pass, the browser check is recorded, and 100.1 and 100.2 close with the
-  spec names as evidence.
-- Stop and ask if: the e2e white-label test fails on `index.html` for a reason other than the
-  host; the OrgConfig logo has no absolute address to put in JSON-LD.
-
-<a id="s111"></a>
-**S111 · 100.3 (API) · M**
-- Goal: all five mail flags save, every batch and reminder email asks one check before it goes,
-  and a member can unsubscribe from one kind of mail from a signed link without signing in.
-- Before you start: no card dependency. S14 (84.81) waits for this card.
-- Read (only these): `GHCAA.Domain/Models/Member.cs` (the five `Notify*` flags);
-  `GHCAA.Infrastructure/Services/MemberService_Profile.cs`;
-  `GHCAA.Infrastructure/Services/CommunicationService.cs` (`SendBatchEmailAsync`,
-  `SendTypeEmailAsync`, `SendCustomEmailAsync`, `SendEmailByCodeAsync`, `GetEmailFooterAsync`);
-  `GHCAA.Infrastructure/Services/NotificationService.cs` (how it maps a kind to a flag);
-  `GHCAA.Infrastructure/Services/AuthenticatorService.cs` (the data protection protector);
-  `GHCAA.API/Extensions/RateLimitingExtensions.cs`; `GHCAA.Domain/Constants.cs`
-  (`TemplateCodes`, `RateLimitPolicies`, `ErrorCodes`).
-- Change (only these files): `MemberService_Profile.cs`; `GHCAA.Domain/Constants.cs`;
-  `GHCAA.Application/Interfaces/IMailPreferenceService.cs` (new);
-  `GHCAA.Infrastructure/Services/MailPreferenceService.cs` (new); `CommunicationService.cs`;
-  `GHCAA.API/Controllers/UnsubscribeController.cs` (new); `RateLimitingExtensions.cs`;
-  `GHCAA.Infrastructure/DependencyInjection.cs`;
-  `GHCAA.Tests/Services/MailPreferenceServiceTests.cs` (new);
-  `GHCAA.Tests/Controllers/UnsubscribeControllerTests.cs` (new);
-  `GHCAA.Tests/Services/MemberServiceTests.cs`; `GHCAA.Tests/Services/CommunicationServiceTests.cs`;
-  `docs/API_CONTRACT_REGISTRY.md`; `docs/TODO.md`;
-  `docs/specs/029-public-admin-member-experience-gaps/plan.md`.
-- Do not touch: `NotificationService` gating; the OTP and password reset send paths except to mark
-  them always sent; the email templates in the database.
-- Steps:
-  1. Record on 100.3 that email sends do not read the flags today. -> check: the note names
-     `CommunicationService`.
-  2. Save `NotifyRelevantUpdates` with the other four. -> check: a profile save round trips all
-     five.
-  3. Add `Constants.MailKinds` with one value per flag and the four always-sent kinds of D8
-     (account and security, payment receipt, required election notice, membership status), and a
-     set of the always-sent ones. -> check: build passes.
-  4. Add `IMailPreferenceService.MayReceiveAsync(memberId, kind)`: true for an always-sent kind
-     without reading flags, else the matching flag. It is the only reader of the flags for email.
-     -> check: unit tests per kind.
-  5. Make the batch, type and custom sends skip a member the check refuses and return the skipped
-     count. -> check: an opted-out member gets no mail; an OTP still goes with every flag off.
-  6. Add the unsubscribe token: a protector with a new purpose constant, holding member id, kind and
-     issue time. `GET api/unsubscribe?token=` turns the kind off and `POST api/unsubscribe/undo`
-     turns it back on; both anonymous, on a new `Unsubscribe` rate-limit policy. A changed or
-     unknown token returns 400 with an error code; a reused token is harmless. -> check: controller
-     tests.
-  7. Add the link to the footer of non-always-sent mail only. -> check: an OTP mail has no link.
-  8. Fix the route name in the spec 029 plan to `api/admin/comm`. -> check: the plan matches the
-     controller.
-- Contract: `GET api/unsubscribe`, `POST api/unsubscribe/undo` (new, anonymous); the three send
-  routes report a skipped count. Record both in `docs/API_CONTRACT_REGISTRY.md`.
-- Tests: `MailPreferenceServiceTests.cs` :: `MayReceive_FlagOff_ReturnsFalse`,
-  `MayReceive_AlwaysSentKind_IgnoresFlags`; `CommunicationServiceTests.cs` ::
-  `SendBatch_SkipsOptedOutMember`, `SendOtp_SentWithEveryFlagOff`; `MemberServiceTests.cs` ::
-  `UpdateProfile_SavesAllFiveNotifyFlags`; `UnsubscribeControllerTests.cs` ::
-  `Unsubscribe_ValidToken_TurnsKindOff`, `Unsubscribe_ChangedToken_Returns400`,
-  `Unsubscribe_ReusedToken_StaysOff`, `Undo_TurnsKindBackOn`, `Unsubscribe_HasRateLimitPolicy`.
-- Run: `dotnet test GHCAA.Tests/GHCAA.Tests.csproj --filter "FullyQualifiedName~MailPreference|FullyQualifiedName~Unsubscribe|FullyQualifiedName~CommunicationService|FullyQualifiedName~MemberServiceTests"`;
-  `python scripts/ci-local.py --only contract`.
-- Done when: the tests pass, the routes are in the registry, and 100.3 carries the API part as
-  built with the client part open for S112.
-- Stop and ask if: a send path in `CommunicationService` has no member id to check; the owner's
-  four always-sent kinds do not map onto the existing template codes.
-
 <a id="s112"></a>
 **S112 · 100.3 (clients) · M**
 - Goal: a member can see and change all five mail flags on web and mobile, and the unsubscribe link
@@ -4357,7 +4208,7 @@ cards assumed that the code does not have, or already has:
 **S117 · 100.10 · L**
 - Goal: a member's pass shows a QR code, admins can check in from the web and see an attendance
   list with CSV, and the event walkthrough proves check-in and its refusal.
-- Before you start: S13 (84.80 clients) done, so `Cancelled` exists. Record on 100.10 that
+- Before you start: S13 (registration cancellation) done, so `Cancelled` exists. Record on 100.10 that
   `EventRegistrationDto` lacks `TicketCode` and that check-in already refuses any non-Approved
   registration (checked 2026-11-20).
 - Read (only these): `GHCAA.Application/DTOs/EventDto.cs` (`EventRegistrationDto`, `QrCheckInDto`);
@@ -5283,7 +5134,7 @@ Each opens with a line that says so.
 | `docs/specs/009-campaigns-scholarships-archive/plan.md` | WP37 history | 84.27 |
 | `docs/specs/024-performance/plan.md` | Performance phases | 98.7, 98.43 |
 | `docs/TEST_COVERAGE_PLAN.md` | Coverage targets and method | 27.1, 27.8 |
-| `docs/specs/029-public-admin-member-experience-gaps/plan.md` | Per-client shape and order for the public, admin and member gaps | 100.1 to 100.14, 100.16 to 100.20 |
+| `docs/specs/029-public-admin-member-experience-gaps/plan.md` | Per-client shape and order for the public, admin and member gaps | 100.3 to 100.14, 100.16 to 100.20 |
 
 Closed records, not scheduled: `archive/BUSINESS_REVIEW_PLAN.md` (audit snapshot of 2026-07-03),
 `FORUM_PLAN_2026-05.md`, `archive/UI_FIX_PLAN.md`, `implementation_plan.md`, and the plans of specs 001,
@@ -5540,6 +5391,9 @@ brief asks for it.
 | 2026-11-28 | 84.105 (S134) | Owner chose keep and name: archiving leaves pending payments in place, and `GetPendingPaymentsAsync` reads names with `IgnoreQueryFilters()`, so an archived member's row shows the name and an Archived tag. `PendingPaymentDto` gains `memberArchived`. Verify still settles no due for such a member, since the due query filter hides archived members | `FinancialDtos.cs`, `FinancialService.cs`, `FinancialServiceTests.cs`, `financial.service.ts`, `payments-pending.html` and spec, `docs/API_CONTRACT_REGISTRY.md`, `docs/TODO.md`, this file |
 | 2026-11-28 | 84.106 (S135) | GET RECEIPT shows only on Completed and Refunded rows (review follow-up: a refund was paid first). `LedgerEntry.hasReceipt` reads the status by name in any case or by number, and the ledger map carries it, so `financial_models.dart` and `financial_service.dart` changed too, outside the card's file list | `financial_models.dart`, `financial_service.dart`, `financial_portal_screen.dart`, `financial_portal_rejection_test.dart`, `docs/TODO.md`, this file |
 | 2026-12-05 | 84.80 backend (S12) | `POST api/events/registrations/{id}/cancel` and the `Cancelled` status. A cancelled Pending or Approved registration moves the oldest waitlisted one up (Pending on a paid event, Approved on a free one). Owner answer: the refund notice goes to Admin and SuperAdmin, and the member of a paid event gets a caution that a refund needs approval; S13 shows the same caution. Outside the card's file list: `Constants.cs` (notice texts), `AuthorizationPolicyReflectionTests.cs`, and the public participants query, which now leaves out Cancelled. A cancelled member cannot register again (unique index on EventId and MemberId); noted on 84.80. Review follow-ups: promotion recounts the places and skips archived members, the cancel is guarded on the status, and admin approve or reject of a cancelled registration answers 409; `docs/api/swagger.json` regenerated | `Enums.cs`, `Constants.cs`, `EventDto.cs`, `IEventService.cs`, `EventService.cs`, `EventsController.cs`, `EventServiceTests.cs`, `EventsControllerTests.cs`, `AuthorizationPolicyReflectionTests.cs`, authz catalog, `docs/API_CONTRACT_REGISTRY.md`, `docs/TODO.md`, this file |
+| 2026-12-08 | 84.80 clients (S13), 84.80 DONE | Web and mobile Cancel on Pending, Approved and Waitlisted registrations, behind a confirm that adds the refund caution on a paid event (and when the payment flag is missing). Web reloads the list and counts after a toast; mobile reloads the registration and shows the server message on an error. Both show a Cancelled label; register-again is left to the API's 409. Event walkthrough section 6 (Cancelling) is green, 46 entries, and checks the waitlisted member moves up. Outside the card's file list: `business.models.ts` and `app.constants.ts` (status, paid flag, caution text), `app_constants.dart`, and `styles.scss`, where the `.ripple-effect::after` overlay took the clicks of a registration card's buttons and now has `pointer-events: none`. Mobile `event_details_screen.dart` carries the action (default of the card's stop rule); `events_screen.dart` did not change. Review follow-ups: the paid flag is no longer forced to false when missing, and the mobile registration provider is autoDispose. Light and dark browser check done. `ci-local --only mobile` passes; `--only web` passes type-check, tests and build but fails `npm audit` on advisories in tar, ws and other existing dependencies, which S13 did not touch | `events.service.ts`, `events.service.spec.ts`, `events.ts`, `events.html`, `events.spec.ts`, `business.models.ts`, `app.constants.ts`, `styles.scss`, `events_service.dart`, `event_details_screen.dart`, `app_constants.dart`, `events_cancel_registration_test.dart`, `test/helpers/fake_services.dart`, `event.walkthrough.ts`, event walkthrough `README.md`, `docs/API_CONTRACT_REGISTRY.md`, `docs/TODO.md`, this file |
+| 2026-12-14 | 100.1, 100.2 (S110), both DONE | Public news and jobs previews link to `/news` and `/jobs` (jobs only when the job hub is on); the public header has a Join link for visitors; `index.html` has no fixed host, and `PageMetaService` writes the canonical link and JSON-LD at run time from the address and OrgConfig. Guard spec on public templates and `index.html`. S110 web run 135 of 135, type-check clean. Browser check at desktop and phone width, signed out and in, with a mocked API. Outside the card's file list: `jobs-preview.ts` (the job hub flag) | `news-preview.html`, `jobs-preview.html`, `jobs-preview.ts`, `public-layout.html`, `public-layout.ts`, `public-layout.spec.ts`, `public-links.guard.spec.ts`, `index.html`, `page-meta.service.ts`, `page-meta.service.spec.ts`, `docs/TODO.md`, spec 029 `tasks.md`, this file |
+| 2026-12-14 | 100.3 API part (S111), stays PARTIAL | All five Notify flags save. `Constants.MailKinds` maps each template code to a kind; `IMailPreferenceService` is the one check (`MayReceiveAsync` by id, `MayReceive` on a loaded member so a batch makes no query per recipient), used by every batch, type, custom and templated send, which return a skipped count. `GET api/unsubscribe?token=` and `POST api/unsubscribe/undo` are anonymous on the new `unsubscribe` rate-limit policy; a changed or missing token answers 400 `UNSUBSCRIBE_TOKEN_INVALID`. Mail of a flag kind gets a footer link; always-sent mail does not. Chosen without asking: an unmapped code counts as a relevant update (election batch mail included), family link mail always sends as account security, tokens never expire, the direct admin message to one member is not gated, a manual-list address with no member is always sent. Step 8 needed no change: spec 029 plan.md already names `api/admin/comm`. Swagger snapshot regenerated; contract check 4 of 4 | `Constants.cs`, `IMailPreferenceService.cs`, `MailPreferenceService.cs`, `CommunicationService.cs`, `ICommunicationService.cs`, `CommunicationController.cs`, `UnsubscribeController.cs`, `RateLimitingExtensions.cs`, `MemberService_Profile.cs`, `FamilyLinkService.cs`, tests,`swagger.json`, authorization catalog |
 <!-- backlog-check: on -->
 
 ## 13. History

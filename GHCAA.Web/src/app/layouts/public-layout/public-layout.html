@@ -54,6 +54,9 @@
             <a *ngIf="orgConfigService.isFeatureEnabled('enableJobHub')" routerLink="/jobs" class="nav-link">Jobs</a>
             <a routerLink="/contact" class="nav-link">Contact</a>
             <a routerLink="/login" class="nav-link">Login</a>
+            @if (!authService.isAuthenticated()) {
+                <a routerLink="/register" class="btn btn-accent btn-sm nav-join">Join</a>
+            }
             <!-- The theme choice persists globally, so without a switch here a visitor who
                  once picked light mode in the portal had no way back on the public site. -->
             <app-theme-toggle class="nav-theme-toggle"></app-theme-toggle>

@@ -69,12 +69,18 @@ export class EventsService {
     }
 
     getMyRegistrations(): Observable<EventRegistration[]> {
-        return this.http.get<Array<EventRegistration & { event?: { title?: string } }>>(`${this.apiUrl}/my-registrations`).pipe(
+        return this.http.get<Array<EventRegistration & { event?: { title?: string; requiresPayment?: boolean } }>>(`${this.apiUrl}/my-registrations`).pipe(
             map(registrations => registrations.map(registration => ({
                 ...registration,
-                eventTitle: registration.eventTitle || registration.event?.title || (registration.eventId ? `Event #${registration.eventId}` : 'Untitled event')
+                eventTitle: registration.eventTitle || registration.event?.title || (registration.eventId ? `Event #${registration.eventId}` : 'Untitled event'),
+                eventRequiresPayment: registration.eventRequiresPayment ?? registration.event?.requiresPayment
             })))
         );
+    }
+
+    // 84.80. 204 on success; 409 (reason in detail) when already cancelled or rejected.
+    cancelRegistration(registrationId: number): Observable<void> {
+        return this.http.post<void>(`${this.apiUrl}/registrations/${registrationId}/cancel`, {});
     }
 
     getRegistrationForInvitation(id: number): Observable<EventRegistration> {

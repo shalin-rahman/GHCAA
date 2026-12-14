@@ -1,0 +1,6 @@
+root = true
+
+# C# is LF everywhere. Without this, dotnet format uses the OS newline, so Windows and the
+# Linux CI runner disagree and a format run on Windows writes CRLF that CI then rejects.
+[*.cs]
+end_of_line = lf

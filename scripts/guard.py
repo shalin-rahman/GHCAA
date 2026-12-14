@@ -35,7 +35,8 @@ def git(*args):
 def added_lines():
     """Yields (path, line) for every line added since HEAD, including untracked files."""
     path = None
-    for line in git("diff", "HEAD", "-U0", "--no-color").splitlines():
+    # A CRLF-to-LF change rewrites every line of a file but adds none.
+    for line in git("diff", "HEAD", "-U0", "--no-color", "--ignore-cr-at-eol").splitlines():
         if line.startswith("+++ "):
             path = line[6:] if line.startswith("+++ b/") else None
         elif path and line.startswith("+"):

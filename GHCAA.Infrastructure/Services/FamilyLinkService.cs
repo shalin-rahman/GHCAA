@@ -74,7 +74,7 @@ namespace GHCAA.Infrastructure.Services
             try
             {
                 var org = await _orgConfig.GetConfigAsync();
-                await _communication.SendIndividualEmailAsync(target.Id, "FAMILY_LINK_REQUEST", new Dictionary<string, string>
+                await _communication.SendIndividualEmailAsync(target.Id, Constants.TemplateCodes.FamilyLinkRequest, new Dictionary<string, string>
                 {
                     { "RequesterName", requester?.FullName ?? "A member" },
                     { "Relationship", dto.Relationship.ToString() },
@@ -114,7 +114,7 @@ namespace GHCAA.Infrastructure.Services
             {
                 try
                 {
-                    await _communication.SendIndividualEmailAsync(request.RequesterId, "FAMILY_LINK_ACCEPTED", new Dictionary<string, string>
+                    await _communication.SendIndividualEmailAsync(request.RequesterId, Constants.TemplateCodes.FamilyLinkAccepted, new Dictionary<string, string>
                     {
                         { "TargetName", request.TargetMember?.FullName ?? "The member" }
                     }, ct);

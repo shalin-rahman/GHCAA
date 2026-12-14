@@ -1,16 +1,15 @@
 """Runs the same gates the GitHub CI workflows run, in the same order, and prints one line per step.
 
 Full output of each step goes to a log file under the system temp folder.
-Exit code is 0 only if every step that ran passed. Nothing here rewrites a file:
-the format step only verifies, because `dotnet format` on Windows writes CRLF into
-LF files and fails the Linux runner.
+Exit code is 0 only if every step that ran passed. Nothing here rewrites a file;
+the format step only verifies. To fix a format error, run `dotnet format` and run this again.
 
 Run from the repo root:
     python scripts/ci-local.py                # every gate except the slow ones
     python scripts/ci-local.py --quick        # format, catalog, swagger, type-check, analyze only
     python scripts/ci-local.py --only backend # one of: backend, web, mobile, contract
     python scripts/ci-local.py --e2e          # also the Playwright suite
-Format errors that only ask for CRLF are Windows noise and are reported as a note, not a failure.
+.editorconfig pins C# to LF, so the format check here gives the same result as the Linux runner.
 """
 import argparse
 import os
@@ -77,8 +76,6 @@ def run(step):
     # `dotnet list package --vulnerable` exits 0 on a finding, so the CI greps its text.
     if name == "vulnerable-packages" and "has the following vulnerable packages" in text:
         code = 1
-    if name == "format-verify" and code != 0:
-        code = format_code_ignoring_windows_eol(text)
     # A spec file that throws while loading has no failed test, so vitest can still exit 0 (84.100).
     if name == "unit-tests" and code == 0 and vitest_failed_files(text) != 0:
         code = 1
@@ -123,24 +120,6 @@ def vitest_failed_files(output):
         return -1
     match = re.search(r"(\d+) failed", line)
     return int(match.group(1)) if match else 0
-
-
-def format_code_ignoring_windows_eol(text):
-    """Windows `dotnet format` wants CRLF where the Linux runner wants LF, so it reports every
-    LF line of a file as an error, and a real indent error hides among them. Only errors in files
-    with no uncommitted change are treated as that noise. An error in a file you edited counts,
-    even if it is only the CRLF difference: check it by hand."""
-    errors = [l for l in text.splitlines() if ": error " in l]
-    real = []
-    for line in errors:
-        path = line.split("(", 1)[0].strip()
-        changed = subprocess.run(["git", "diff", "--quiet", "HEAD", "--", path], cwd=ROOT).returncode != 0
-        if changed or r"with '\r\n" not in line:
-            real.append(line)
-    if errors and not real:
-        print(f"      note: {len(errors)} format errors are in unchanged files and ask only for CRLF; the Linux runner is the judge")
-        return 0
-    return 1
 
 
 def main():

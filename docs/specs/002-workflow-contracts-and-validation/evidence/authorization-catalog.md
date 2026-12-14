@@ -38,11 +38,11 @@ then puts Admin and SuperAdmin callers into the admin group with `IsInRole("Admi
 ## 2. Combinations in use
 
 One row per route template, so an action with a legacy alias route counts once per alias. The
-script found 420 routes. That matches the 420 `[Http*]` attributes in the folder.
+script found 422 routes. That matches the 422 `[Http*]` attributes in the folder.
 
 | Combination | Routes | Controllers |
 |---|---|---|
-| Anonymous | 73 | Archive, Auth, Campaigns, Contact, CredentialVerification, ElectionContent, Elections, Events, Financials, Gallery, Gateways, Governance, Health, JobHub, Lookups, Networking, News, OrgConfig, PaymentConfig, Registration, Scholarships, SiteContent, Theme |
+| Anonymous | 75 | Archive, Auth, Campaigns, Contact, CredentialVerification, ElectionContent, Elections, Events, Financials, Gallery, Gateways, Governance, Health, JobHub, Lookups, Networking, News, OrgConfig, PaymentConfig, Registration, Scholarships, SiteContent, Theme, Unsubscribe |
 | Anonymous + in-body Admin or SuperAdmin | 1 | News |
 | Authenticated | 79 | Activity, Assistant, Auth, Campaigns, ElectionAppointments, ElectionPersonasRead, Elections, Events, FamilyLink, Financials, Forum, Governance, MemberCommunications, Mentorship, Messaging, Networking, News, Notification, PendingApprovals, Poll, Profile |
 | Authenticated + in-body Admin | 1 | Events |
@@ -68,7 +68,7 @@ Where the policy was set:
 
 | Policy | On the action | On the controller | Fallback only |
 |---|---|---|---|
-| Anonymous | 74 | 0 | 0 |
+| Anonymous | 76 | 0 | 0 |
 | Authenticated | 24 | 76 | 0 |
 | MemberOnly | 7 | 0 | 0 |
 | ElectionStaff | 20 | 15 | 0 |
@@ -163,6 +163,8 @@ Base policy: `[AllowAnonymous]`, no sign-in.
 | GET | `/api/scholarships/public/funds` | `ScholarshipsController.PublicFunds` (line 20) |  |
 | GET | `/api/scholarships/status/{referenceCode}` | `ScholarshipsController.Status` (line 34) | ScholarshipStatus |
 | GET | `/api/site-content` | `SiteContentController.GetByGroup` (line 25) |  |
+| GET | `/api/unsubscribe` | `UnsubscribeController.Unsubscribe` (line 25) | Unsubscribe |
+| POST | `/api/unsubscribe/undo` | `UnsubscribeController.Undo` (line 33) | Unsubscribe |
 | GET | `/api/verify/{shortCode}` | `CredentialVerificationController.Verify` (line 26) | CredentialVerification |
 | GET | `/health` | `HealthController.GetHealth` (line 32) |  |
 

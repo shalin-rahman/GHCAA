@@ -7,6 +7,8 @@ import { NotificationService } from '../../core/services/notification.service';
 import { of, throwError } from 'rxjs';
 import { AuthService } from '../../core/services/auth.service';
 import { GatewaysService } from '../../core/services/gateways.service';
+import { ConfirmDialogService } from '../../core/services/confirm-dialog.service';
+import { EVENT_REFUND_CAUTION } from '../../core/constants/app.constants';
 
 import { ActivatedRoute, provideRouter } from '@angular/router';
 
@@ -210,5 +212,87 @@ describe('Events Component', () => {
        const mockFreeMethod = { id: 2, requiresReference: false };
        component.onPaymentMethodSelected(mockFreeMethod as any);
        expect(refControl?.validator).toBeFalsy();
+    });
+
+    describe('cancel registration (84.80)', () => {
+        const reg = (status: string, paid = false) =>
+            ({ id: 5, eventId: 1, eventTitle: 'Reunion', status, eventRequiresPayment: paid, paymentReference: 'R1', registeredAt: '2026-12-01' }) as any;
+
+        function useConfirm(answer: boolean) {
+            const confirm = TestBed.inject(ConfirmDialogService);
+            return vi.spyOn(confirm, 'confirm').mockReturnValue(of(answer));
+        }
+
+        function showRegistrations(list: any[]) {
+            component.myRegistrations.set(list);
+            component.activeTab.set('my-registrations');
+            fixture.detectChanges();
+            return fixture.nativeElement.querySelectorAll('[data-testid="cancel-registration"]') as NodeListOf<HTMLButtonElement>;
+        }
+
+        beforeEach(() => {
+            eventsServiceMock.cancelRegistration = vi.fn().mockReturnValue(of(undefined));
+        });
+
+        // FR-15
+        it('cancel asks for a confirm', () => {
+            const spy = useConfirm(false);
+            component.cancelRegistration(reg('Pending'));
+            expect(spy).toHaveBeenCalledTimes(1);
+            expect(spy.mock.calls[0][0].message).not.toContain(EVENT_REFUND_CAUTION);
+            expect(eventsServiceMock.cancelRegistration).not.toHaveBeenCalled();
+        });
+
+        // FR-15
+        it('cancel reloads registrations', () => {
+            useConfirm(true);
+            eventsServiceMock.getMyRegistrations.mockClear();
+            eventsServiceMock.getEventsPage.mockClear();
+            (TestBed.inject(AuthService).isAuthenticated as any).mockReturnValue(true);
+
+            component.cancelRegistration(reg('Approved'));
+
+            expect(eventsServiceMock.cancelRegistration).toHaveBeenCalledWith(5);
+            expect(notificationServiceMock.success).toHaveBeenCalled();
+            expect(eventsServiceMock.getMyRegistrations).toHaveBeenCalledTimes(1);
+            expect(eventsServiceMock.getEventsPage).toHaveBeenCalledTimes(1);
+            expect(component.cancellingId()).toBeNull();
+        });
+
+        // FR-15
+        it('no cancel action on a rejected or cancelled registration', () => {
+            const buttons = showRegistrations([reg('Rejected'), { ...reg('Cancelled'), id: 6 }]);
+            expect(buttons.length).toBe(0);
+            expect(fixture.nativeElement.textContent).toContain('Cancelled');
+
+            const shown = showRegistrations([reg('Pending'), { ...reg('Approved'), id: 6 }, { ...reg('Waitlisted'), id: 7 }]);
+            expect(shown.length).toBe(3);
+        });
+
+        // FR-15
+        it('paid registration confirm shows the refund caution', () => {
+            const spy = useConfirm(false);
+            component.cancelRegistration(reg('Approved', true));
+            expect(spy.mock.calls[0][0].message).toContain(EVENT_REFUND_CAUTION);
+        });
+
+        // FR-15
+        it('confirm keeps the refund caution when payment is unknown', () => {
+            const spy = useConfirm(false);
+            component.cancelRegistration({ ...reg('Pending'), eventRequiresPayment: undefined });
+            expect(spy.mock.calls[0][0].message).toContain(EVENT_REFUND_CAUTION);
+        });
+
+        // FR-15
+        it('shows the API reason when the cancel is refused', () => {
+            useConfirm(true);
+            eventsServiceMock.cancelRegistration.mockReturnValue(
+                throwError(() => ({ status: 409, error: { detail: 'This registration is already cancelled or rejected.' } })));
+
+            component.cancelRegistration(reg('Pending'));
+
+            expect(notificationServiceMock.error).toHaveBeenCalledWith('This registration is already cancelled or rejected.');
+            expect(component.cancellingId()).toBeNull();
+        });
     });
 });

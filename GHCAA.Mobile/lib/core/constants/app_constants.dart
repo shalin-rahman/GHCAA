@@ -170,6 +170,14 @@ class ElectionConstants {
   ];
 }
 
+// 84.80: same text as Constants.EventCancellation.RefundCaution on the API.
+class EventCancelConstants {
+  static const String refundCaution =
+      'Any refund depends on approval by the authority. If the refund is not approved, the amount will not be returned.';
+  // Rejected and Cancelled rows answer 409, so they get no Cancel action.
+  static const List<String> cancellableStatuses = ['Pending', 'Approved', 'Waitlisted'];
+}
+
 // 98.18: how long lookups, events and jobs stay cached in memory.
 class CacheConstants {
   static const Duration listCacheTtl = Duration(minutes: 5);

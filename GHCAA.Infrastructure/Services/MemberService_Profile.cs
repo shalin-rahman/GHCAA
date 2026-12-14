@@ -268,6 +268,7 @@ namespace GHCAA.Infrastructure.Services
             member.NotifyEventCreation = dto.NotifyEventCreation;
             member.NotifyParticipationApproval = dto.NotifyParticipationApproval;
             member.NotifyRegistrationUpdate = dto.NotifyRegistrationUpdate;
+            member.NotifyRelevantUpdates = dto.NotifyRelevantUpdates;
             member.NotifyCommitteeChanges = dto.NotifyCommitteeChanges;
 
             // Handle Academic History

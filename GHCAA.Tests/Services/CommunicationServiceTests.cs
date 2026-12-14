@@ -2,6 +2,7 @@ using FluentAssertions;
 using GHCAA.Application.Interfaces;
 using GHCAA.Domain.Models;
 using GHCAA.Infrastructure.Services;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Moq;
@@ -35,7 +36,83 @@ public class CommunicationServiceTests : TestBase
         };
         _mockOrgConfig.Setup(x => x.GetConfigAsync()).ReturnsAsync(_mockConfig);
 
-        _service = new CommunicationService(_context, _mockEmail.Object, _mockSms.Object, _mockLogger.Object, _mockOrgConfig.Object);
+        var preferences = new MailPreferenceService(_context, new EphemeralDataProtectionProvider());
+        _service = new CommunicationService(_context, _mockEmail.Object, _mockSms.Object, _mockLogger.Object, _mockOrgConfig.Object, preferences);
+    }
+
+    private static Member YearMember(string name, string email, string nid, int year) => new()
+    {
+        FullName = name,
+        Email = email,
+        NID = nid,
+        MobileNo = "0" + nid,
+        FatherName = "F",
+        MotherName = "M",
+        PresentAddress = "A",
+        PermanentAddress = "A",
+        EmergencyContactName = "E",
+        EmergencyContactRelation = "R",
+        EmergencyContactPhone = "0",
+        AcademicHistory = new List<AcademicRecord> { new AcademicRecord { IsOrgProfile = true, PassingYear = year, InstitutionName = "GHC", Degree = "HSC", Subject = "Science" } }
+    };
+
+    [Category("FR-29")]
+    [Test]
+    public async Task SendBatch_SkipsOptedOutMember()
+    {
+        var year = 1943;
+        var keeps = YearMember("Keeps", "keeps@e.com", "31", year);
+        var optedOut = YearMember("OptedOut", "out@e.com", "32", year);
+        optedOut.NotifyRelevantUpdates = false;
+        _context.Members.AddRange(keeps, optedOut);
+        _context.EmailTemplates.Add(new EmailTemplate { Code = "BATCH_NEWS", Subject = "News", Body = "Body", Description = "Batch news" });
+        await _context.SaveChangesAsync();
+
+        var skipped = await _service.SendBatchEmailAsync(new List<int> { year }, "BATCH_NEWS");
+
+        skipped.Should().Be(1);
+        _mockEmail.Verify(x => x.SendEmailAsync("keeps@e.com", "News",
+            It.Is<string>(b => b.Contains("/unsubscribe?token=")), It.IsAny<CancellationToken>()), Times.Once);
+        _mockEmail.Verify(x => x.SendEmailAsync("out@e.com", It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Category("FR-29")]
+    [Test]
+    public async Task SendBatchCustom_SkipsOptedOutMember()
+    {
+        var year = 1944;
+        var optedOut = YearMember("OptedOut", "out2@e.com", "33", year);
+        optedOut.NotifyRelevantUpdates = false;
+        _context.Members.AddRange(YearMember("Keeps", "keeps2@e.com", "34", year), optedOut);
+        await _context.SaveChangesAsync();
+
+        var skipped = await _service.SendBatchCustomEmailAsync(new List<int> { year }, "Subject", "Body");
+
+        skipped.Should().Be(1);
+        _mockEmail.Verify(x => x.SendEmailAsync("keeps2@e.com", "Subject", It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
+        _mockEmail.Verify(x => x.SendEmailAsync("out2@e.com", It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Category("FR-29")]
+    [Test]
+    public async Task SendOtp_SentWithEveryFlagOff()
+    {
+        var member = YearMember("NoMail", "nomail@e.com", "35", 2001);
+        member.NotifyEventCreation = false;
+        member.NotifyParticipationApproval = false;
+        member.NotifyRegistrationUpdate = false;
+        member.NotifyRelevantUpdates = false;
+        member.NotifyCommitteeChanges = false;
+        _context.Members.Add(member);
+        if (!await _context.EmailTemplates.AnyAsync(t => t.Code == GHCAA.Domain.Constants.TemplateCodes.Otp))
+            _context.EmailTemplates.Add(new EmailTemplate { Code = GHCAA.Domain.Constants.TemplateCodes.Otp, Subject = "Code", Body = "Your code", Description = "OTP" });
+        await _context.SaveChangesAsync();
+
+        var sent = await _service.SendEmailByCodeAsync(member.Email!, GHCAA.Domain.Constants.TemplateCodes.Otp, member: member);
+
+        sent.Should().BeTrue();
+        _mockEmail.Verify(x => x.SendEmailAsync("nomail@e.com", It.IsAny<string>(),
+            It.Is<string>(b => !b.Contains("/unsubscribe?token=")), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Test]

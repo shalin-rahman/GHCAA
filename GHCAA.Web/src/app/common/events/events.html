@@ -287,6 +287,13 @@
                         <span>🖨️</span>
                     </button>
 
+                    @if (canCancel(reg)) {
+                    <button type="button" (click)="cancelRegistration(reg)" [disabled]="cancellingId() !== null"
+                        class="btn btn-danger btn-sm" data-testid="cancel-registration">
+                        {{ cancellingId() === reg.id ? 'Cancelling…' : 'Cancel' }}
+                    </button>
+                    }
+
                     <button class="btn btn-secondary btn-sm rounded-full p-2 h-8 w-8 !min-w-0" title="View Details">
                         <span>👁️</span>
                     </button>

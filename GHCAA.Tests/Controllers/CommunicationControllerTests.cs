@@ -98,11 +98,13 @@ namespace GHCAA.Tests.Controllers
         {
             var dto = new BulkEmailDto { TemplateCode = "REUNION", PassingYears = new List<int> { 2010, 2012 } };
             _commServiceMock.Setup(x => x.SendBatchEmailAsync(dto.PassingYears, dto.TemplateCode, dto.CustomVars, It.IsAny<CancellationToken>()))
-                            .Returns(Task.CompletedTask);
+                            .ReturnsAsync(2);
 
             var result = await _controller.SendBatch(dto, CancellationToken.None);
 
             Assert.That(result, Is.InstanceOf<OkObjectResult>());
+            var body = ((OkObjectResult)result).Value!;
+            Assert.That(body.GetType().GetProperty("Skipped")!.GetValue(body), Is.EqualTo(2));
         }
 
         [Test]
@@ -121,7 +123,7 @@ namespace GHCAA.Tests.Controllers
         {
             var dto = new BulkEmailDto { TemplateCode = "DUES_REMINDER", MembershipTypes = new List<string> { "Alumni" } };
             _commServiceMock.Setup(x => x.SendTypeEmailAsync(dto.MembershipTypes, dto.TemplateCode, dto.CustomVars, It.IsAny<CancellationToken>()))
-                            .Returns(Task.CompletedTask);
+                            .ReturnsAsync(0);
 
             var result = await _controller.SendType(dto, CancellationToken.None);
 
@@ -144,7 +146,7 @@ namespace GHCAA.Tests.Controllers
         {
             var dto = new CustomEmailDto { Emails = new List<string> { "a@ghc.edu" }, Subject = "Update", Body = "Body text", Channel = "email" };
             _commServiceMock.Setup(x => x.SendCustomEmailAsync(dto.Emails, dto.TemplateCode, dto.Subject, dto.Body, null, It.IsAny<CancellationToken>()))
-                            .Returns(Task.CompletedTask);
+                            .ReturnsAsync(0);
 
             var result = await _controller.SendCustom(dto, CancellationToken.None);
 
