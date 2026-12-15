@@ -5,7 +5,7 @@ import { AdminCommService, MessageChannels } from '../../core/services/admin-com
 import { NotificationService } from '../../core/services/notification.service';
 import { ActivatedRoute } from '@angular/router';
 import { LookupService } from '../../core/services/lookup.service';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 
 describe('AdminComm Component', () => {
     let component: AdminComm;
@@ -19,7 +19,9 @@ describe('AdminComm Component', () => {
             getLogs: vi.fn().mockReturnValue(of([])),
             saveTemplate: vi.fn().mockReturnValue(of({})),
             deleteTemplate: vi.fn().mockReturnValue(of({})),
-            sendBatch: vi.fn().mockReturnValue(of({})),
+            previewBatch: vi.fn().mockReturnValue(of({ recipients: 3, optedOut: 1 })),
+            sendBatch: vi.fn().mockReturnValue(of({ batchId: 9, recipients: 3, skipped: 1, message: 'Emails queued' })),
+            getBatch: vi.fn().mockReturnValue(of({ id: 9, status: 'Completed', recipients: 3, pending: 0, sent: 2, failed: 1, skipped: 1, createdAt: '2026-12-15T00:00:00Z' })),
             sendType: vi.fn().mockReturnValue(of({})),
             sendCustom: vi.fn().mockReturnValue(of({}))
         };
@@ -43,6 +45,66 @@ describe('AdminComm Component', () => {
 
     it('should create', () => {
         expect(component).toBeTruthy();
+    });
+
+    // 100.4
+    it('shows counts before sending', () => {
+        component.sendOptions.templateCode = 'T1';
+        component.sendOptions.targetYears = [2010];
+
+        component.sendMessage();
+
+        expect(commServiceMock.previewBatch).toHaveBeenCalledWith({ passingYears: [2010], templateCode: 'T1' });
+        expect(component.batchPreview()).toEqual({ recipients: 3, optedOut: 1 });
+        expect(commServiceMock.sendBatch).not.toHaveBeenCalled();
+    });
+
+    it('sends nothing when the confirm dialog is cancelled', () => {
+        component.sendOptions.templateCode = 'T1';
+        component.sendOptions.targetYears = [2010];
+        component.sendMessage();
+
+        component.cancelBatchSend();
+
+        expect(component.batchPreview()).toBeNull();
+        expect(commServiceMock.sendBatch).not.toHaveBeenCalled();
+    });
+
+    it('shows progress after confirm', () => {
+        component.sendOptions.templateCode = 'T1';
+        component.sendOptions.targetYears = [2010];
+        component.sendMessage();
+
+        vi.useFakeTimers();
+        component.confirmBatchSend();
+        vi.advanceTimersByTime(0);
+        vi.useRealTimers();
+
+        expect(commServiceMock.sendBatch).toHaveBeenCalledWith({ passingYears: [2010], templateCode: 'T1' });
+        expect(component.batchPreview()).toBeNull();
+        expect(notificationServiceMock.success).toHaveBeenCalledWith(expect.stringContaining('1 opted out'));
+        expect(commServiceMock.getBatch).toHaveBeenCalledWith(9);
+        expect(component.batchStatus()?.sent).toBe(2);
+        expect(component.batchDone()).toBe(true);
+        expect(component.batchPercent()).toBe(100);
+    });
+
+    it('works out progress from the rows still waiting', () => {
+        component.batchStatus.set({ id: 9, status: 'Queued', recipients: 4, pending: 3, sent: 1, failed: 0, skipped: 0, createdAt: '' });
+        expect(component.batchPercent()).toBe(25);
+        expect(component.batchDone()).toBe(false);
+    });
+
+    it('keeps the dialog closed when the preview fails', () => {
+        commServiceMock.previewBatch.mockReturnValue(throwError(() => new Error('boom')));
+        component.sendOptions.templateCode = 'T1';
+        component.sendOptions.targetYears = [2010];
+
+        component.sendMessage();
+
+        expect(component.batchPreview()).toBeNull();
+        expect(component.sending()).toBe(false);
+        expect(notificationServiceMock.error).toHaveBeenCalled();
     });
 
     it('should default a new template to the Email channel', () => {

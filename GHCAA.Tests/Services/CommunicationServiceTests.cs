@@ -40,7 +40,7 @@ public class CommunicationServiceTests : TestBase
         _service = new CommunicationService(_context, _mockEmail.Object, _mockSms.Object, _mockLogger.Object, _mockOrgConfig.Object, preferences);
     }
 
-    private static Member YearMember(string name, string email, string nid, int year) => new()
+    internal static Member YearMember(string name, string email, string nid, int year) => new()
     {
         FullName = name,
         Email = email,
@@ -56,6 +56,79 @@ public class CommunicationServiceTests : TestBase
         AcademicHistory = new List<AcademicRecord> { new AcademicRecord { IsOrgProfile = true, PassingYear = year, InstitutionName = "GHC", Degree = "HSC", Subject = "Science" } }
     };
 
+    // Queues a batch and runs one worker pass, which is what the API does across two steps.
+    private async Task<GHCAA.Application.DTOs.BatchQueuedDto> QueueAndSendAsync(int year, string templateCode)
+    {
+        var queued = await _service.QueueBatchEmailAsync(new List<int> { year }, templateCode, null, null);
+        queued.Should().NotBeNull();
+        await _service.ProcessPendingBatchRecipientsAsync(100);
+        return queued!;
+    }
+
+    [Category("FR-29")]
+    [Test]
+    public async Task PreviewBatch_ReturnsRecipientAndOptedOutCounts()
+    {
+        var year = 1945;
+        var optedOut = YearMember("OptedOut", "out3@e.com", "36", year);
+        optedOut.NotifyRelevantUpdates = false;
+        var archived = YearMember("Archived", "arch3@e.com", "37", year);
+        archived.IsArchived = true;
+        _context.Members.AddRange(YearMember("Keeps", "keeps3@e.com", "38", year), optedOut, archived);
+        _context.EmailTemplates.Add(new EmailTemplate { Code = "BATCH_PREVIEW", Subject = "S", Body = "B", Description = "Preview" });
+        await _context.SaveChangesAsync();
+
+        var preview = await _service.PreviewBatchAsync(new List<int> { year }, "BATCH_PREVIEW");
+
+        preview!.Recipients.Should().Be(1);
+        preview.OptedOut.Should().Be(1);
+        _mockEmail.Verify(x => x.SendEmailAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        (await _context.MailBatches.CountAsync()).Should().Be(0);
+    }
+
+    [Category("FR-29")]
+    [Test]
+    public async Task PreviewAndQueue_UnknownTemplate_ReturnNull()
+    {
+        (await _service.PreviewBatchAsync(new List<int> { 1946 }, "NO_SUCH_TEMPLATE")).Should().BeNull();
+        (await _service.QueueBatchEmailAsync(new List<int> { 1946 }, "NO_SUCH_TEMPLATE", null, null)).Should().BeNull();
+        (await _context.MailBatches.CountAsync()).Should().Be(0);
+    }
+
+    [Category("FR-29")]
+    [Test]
+    public async Task QueueBatch_NoEligibleMembers_IsCompletedAtOnce()
+    {
+        _context.EmailTemplates.Add(new EmailTemplate { Code = "BATCH_EMPTY", Subject = "S", Body = "B", Description = "Empty" });
+        await _context.SaveChangesAsync();
+
+        var queued = await _service.QueueBatchEmailAsync(new List<int> { 1947 }, "BATCH_EMPTY", null, null);
+        var status = await _service.GetBatchStatusAsync(queued!.BatchId);
+
+        status!.Status.Should().Be(GHCAA.Domain.Constants.MailBatches.Completed);
+        status.Recipients.Should().Be(0);
+        status.CompletedAt.Should().NotBeNull();
+    }
+
+    [Category("FR-29")]
+    [Test]
+    public async Task QueueBatch_KeepsTemplateTextAndCustomVarsAtQueueTime()
+    {
+        var year = 1948;
+        _context.Members.Add(YearMember("Snap", "snap@e.com", "39", year));
+        var template = new EmailTemplate { Code = "BATCH_SNAP", Subject = "Old {{Topic}}", Body = "Old body", Description = "Snapshot" };
+        _context.EmailTemplates.Add(template);
+        await _context.SaveChangesAsync();
+
+        await _service.QueueBatchEmailAsync(new List<int> { year }, "BATCH_SNAP", new Dictionary<string, string> { ["Topic"] = "Picnic" }, null);
+        template.Subject = "New";
+        template.Body = "New body";
+        await _context.SaveChangesAsync();
+        await _service.ProcessPendingBatchRecipientsAsync(100);
+
+        _mockEmail.Verify(x => x.SendEmailAsync("snap@e.com", "Old Picnic", It.Is<string>(b => b.Contains("Old body")), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
     [Category("FR-29")]
     [Test]
     public async Task SendBatch_SkipsOptedOutMember()
@@ -68,9 +141,10 @@ public class CommunicationServiceTests : TestBase
         _context.EmailTemplates.Add(new EmailTemplate { Code = "BATCH_NEWS", Subject = "News", Body = "Body", Description = "Batch news" });
         await _context.SaveChangesAsync();
 
-        var skipped = await _service.SendBatchEmailAsync(new List<int> { year }, "BATCH_NEWS");
+        var queued = await QueueAndSendAsync(year, "BATCH_NEWS");
 
-        skipped.Should().Be(1);
+        queued.Skipped.Should().Be(1);
+        queued.Recipients.Should().Be(1);
         _mockEmail.Verify(x => x.SendEmailAsync("keeps@e.com", "News",
             It.Is<string>(b => b.Contains("/unsubscribe?token=")), It.IsAny<CancellationToken>()), Times.Once);
         _mockEmail.Verify(x => x.SendEmailAsync("out@e.com", It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
@@ -173,7 +247,7 @@ public class CommunicationServiceTests : TestBase
         await _context.SaveChangesAsync();
 
         // Act
-        await _service.SendBatchEmailAsync(new List<int> { year }, "BATCH");
+        await QueueAndSendAsync(year, "BATCH");
 
         // Assert — body will have footer appended, so use Contains match
         _mockEmail.Verify(x => x.SendEmailAsync(It.IsAny<string>(), "S", It.Is<string>(b => b.Contains("B")), It.IsAny<CancellationToken>()), Times.Exactly(2));
@@ -324,7 +398,7 @@ public class CommunicationServiceTests : TestBase
         _context.EmailTemplates.Add(new EmailTemplate { Code = "XSS_TEST", Subject = "S", Body = "Hello {{FullName}}", Description = "XSS test" });
         await _context.SaveChangesAsync();
 
-        await _service.SendBatchEmailAsync(new List<int> { year }, "XSS_TEST");
+        await QueueAndSendAsync(year, "XSS_TEST");
 
         _mockEmail.Verify(x => x.SendEmailAsync(
             "xss@e.com",

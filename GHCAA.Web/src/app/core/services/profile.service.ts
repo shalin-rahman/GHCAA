@@ -3,6 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { Observable, of } from 'rxjs';
 import { API_ENDPOINTS } from '../constants/app.constants';
 import { AuthService } from './auth.service';
+import { silentHeaders } from '../utils/http.util';
 import { 
     MembershipStatus, 
     MembershipType, 
@@ -14,6 +15,11 @@ import {
     MemberProfile,
     ECHistoryRecord
 } from '../models/business.models';
+
+export interface UnsubscribeResult {
+    kind: string;
+    subscribed: boolean;
+}
 
 
 
@@ -83,5 +89,14 @@ export class ProfileService {
 
     changePassword(oldPassword: string, newPassword: string): Observable<any> {
         return this.http.post(`${this.apiUrl}/change-password`, { oldPassword, newPassword });
+    }
+
+    // The GET turns the mail kind off, so call it only when the page opens.
+    unsubscribe(token: string): Observable<UnsubscribeResult> {
+        return this.http.get<UnsubscribeResult>(API_ENDPOINTS.UNSUBSCRIBE.ROOT, { params: { token }, headers: silentHeaders() });
+    }
+
+    undoUnsubscribe(token: string): Observable<UnsubscribeResult> {
+        return this.http.post<UnsubscribeResult>(API_ENDPOINTS.UNSUBSCRIBE.UNDO, { token }, { headers: silentHeaders() });
     }
 }

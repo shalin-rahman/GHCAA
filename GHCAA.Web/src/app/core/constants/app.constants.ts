@@ -7,6 +7,10 @@ import { ELECTION_PHASE_LABELS, NOMINATION_STATUS_LABELS } from '../models/elect
 // amount of time before firing.
 export const SEARCH_DEBOUNCE_MS = 300;
 
+// 100.4: how often the admin compose screen asks for a queued batch's progress.
+export const MAIL_BATCH_POLL_MS = 3000;
+export const MAIL_BATCH_STATUS = { Queued: 'Queued', Completed: 'Completed' } as const;
+
 // 98.17: page size for the events, jobs and gallery lists. The API caps any request at 100.
 export const LIST_PAGE_SIZE = 20;
 
@@ -159,6 +163,17 @@ export const TSHIRT_SIZES = [
     { value: 'XXL', label: 'Double Extra Large (XXL)' },
     { value: '3XL', label: 'Triple Extra Large (3XL)' }
 ];
+
+// Mail kinds a member can turn off. kind matches Constants.MailKinds on the API.
+export const EMAIL_PREFERENCES = [
+    { key: 'notifyEventCreation', kind: 'event-creation', label: 'New event announcements' },
+    { key: 'notifyParticipationApproval', kind: 'participation-approval', label: 'Event registration approved' },
+    { key: 'notifyRegistrationUpdate', kind: 'registration-update', label: 'Event registration received' },
+    { key: 'notifyRelevantUpdates', kind: 'relevant-updates', label: 'News and general updates' },
+    { key: 'notifyCommitteeChanges', kind: 'committee-changes', label: 'Committee changes' }
+] as const;
+
+export type EmailPreferenceKey = typeof EMAIL_PREFERENCES[number]['key'];
 
 // 82.42: not exported any more — getJobCategoryLabel() below is its only remaining consumer.
 // jobs.ts now calls LookupService.getOptions(LOOKUP_GROUPS.JobCategory) to populate its select.
@@ -644,6 +659,10 @@ export const API_ENDPOINTS = {
     SITE_CONTENT: '/api/site-content',
     JOBS: '/api/jobs',
     PROFILE: '/api/profile',
+    UNSUBSCRIBE: {
+        ROOT: '/api/unsubscribe',
+        UNDO: '/api/unsubscribe/undo'
+    },
     FINANCIALS: '/api/financials',
     CAMPAIGNS: '/api/campaigns',
     SCHOLARSHIPS: '/api/scholarships',

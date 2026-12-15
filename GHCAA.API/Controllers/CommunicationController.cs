@@ -1,4 +1,5 @@
-﻿using GHCAA.Application.DTOs;
+﻿using GHCAA.API.Extensions;
+using GHCAA.Application.DTOs;
 using GHCAA.Application.Interfaces;
 using GHCAA.Domain;
 using GHCAA.Domain.Models;
@@ -64,14 +65,48 @@ namespace GHCAA.API.Controllers
             return NoContent();
         }
 
+        [HttpPost("send-batch/preview")]
+        public async Task<IActionResult> PreviewBatch([FromBody] BulkEmailDto dto, CancellationToken cancellationToken)
+        {
+            var years = BatchYears(dto);
+            if (years == null) return Problem(detail: "At least one PassingYear is required", statusCode: StatusCodes.Status400BadRequest);
+
+            var preview = await _commService.PreviewBatchAsync(years, dto.TemplateCode, cancellationToken);
+            if (preview == null) return Problem(detail: "Template not found", statusCode: StatusCodes.Status400BadRequest);
+            return Ok(preview);
+        }
+
+        // 100.4. The send is queued and returns at once; GET batches/{id} reports progress.
         [HttpPost("send-batch")]
         public async Task<IActionResult> SendBatch([FromBody] BulkEmailDto dto, CancellationToken cancellationToken)
         {
-            var years = dto.PassingYears ?? (dto.PassingYear.HasValue ? new List<int> { dto.PassingYear.Value } : null);
-            if (years == null || !years.Any()) return Problem(detail: "At least one PassingYear is required", statusCode: StatusCodes.Status400BadRequest);
+            var years = BatchYears(dto);
+            if (years == null) return Problem(detail: "At least one PassingYear is required", statusCode: StatusCodes.Status400BadRequest);
 
-            var skipped = await _commService.SendBatchEmailAsync(years, dto.TemplateCode, dto.CustomVars, cancellationToken);
-            return Ok(new { Message = $"Emails queued for batches: {string.Join(", ", years)}", Skipped = skipped });
+            int? createdBy = int.TryParse(this.CurrentUserIdRaw(), out var userId) ? userId : null;
+            var queued = await _commService.QueueBatchEmailAsync(years, dto.TemplateCode, dto.CustomVars, createdBy, cancellationToken);
+            if (queued == null) return Problem(detail: "Template not found", statusCode: StatusCodes.Status400BadRequest);
+
+            return Accepted(new
+            {
+                queued.BatchId,
+                queued.Recipients,
+                Message = $"Emails queued for batches: {string.Join(", ", years)}",
+                queued.Skipped
+            });
+        }
+
+        [HttpGet("batches/{id:int}")]
+        public async Task<IActionResult> GetBatch(int id, CancellationToken cancellationToken)
+        {
+            var status = await _commService.GetBatchStatusAsync(id, cancellationToken);
+            return status == null ? NotFound() : Ok(status);
+        }
+
+        private static List<int>? BatchYears(BulkEmailDto dto)
+        {
+            var years = dto.PassingYears ?? (dto.PassingYear.HasValue ? new List<int> { dto.PassingYear.Value } : null);
+            return years == null || years.Count == 0 ? null : years;
         }
 
         [HttpPost("send-type")]
@@ -81,7 +116,7 @@ namespace GHCAA.API.Controllers
             if (types == null || !types.Any()) return Problem(detail: "At least one MembershipType is required", statusCode: StatusCodes.Status400BadRequest);
 
             var skipped = await _commService.SendTypeEmailAsync(types, dto.TemplateCode, dto.CustomVars, cancellationToken);
-            return Ok(new { Message = $"Emails queued for types: {string.Join(", ", types)}", Skipped = skipped });
+            return Ok(new { Message = $"Emails sent for types: {string.Join(", ", types)}", Skipped = skipped });
         }
 
         [HttpPost("send-custom")]
@@ -112,7 +147,7 @@ namespace GHCAA.API.Controllers
                 if (sendEmail) skipped = await _commService.SendCustomEmailAsync(dto.Emails, dto.TemplateCode, dto.Subject, dto.Body, null, cancellationToken);
             }
 
-            return Ok(new { Message = "Communications queued for delivery via " + dto.Channel, Skipped = skipped });
+            return Ok(new { Message = "Communications sent via " + dto.Channel, Skipped = skipped });
         }
     }
 }

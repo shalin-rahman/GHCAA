@@ -7,7 +7,7 @@ import { ProfileService } from '../../core/services/profile.service';
 import { MemberProfile } from '../../core/models/business.models';
 import { NotificationService } from '../../core/services/notification.service';
 import { ConfirmDialogService } from '../../core/services/confirm-dialog.service';
-import { getPositionLabel, getCurrentECLabel, IS_HSC, ensureValidAcademicData, getCategoryLabel, getMembershipTypeLabel, getBloodGroupName, TSHIRT_SIZES, LOOKUP_GROUPS } from '../../core/constants/app.constants';
+import { getPositionLabel, getCurrentECLabel, IS_HSC, ensureValidAcademicData, getCategoryLabel, getMembershipTypeLabel, getBloodGroupName, TSHIRT_SIZES, LOOKUP_GROUPS, EMAIL_PREFERENCES } from '../../core/constants/app.constants';
 import { LookupService, LookupOption } from '../../core/services/lookup.service';
 import { LogoSpinnerComponent } from '../../common/logo-spinner/logo-spinner';
 import { toWireDate, toDisplayDate } from '../../core/utils/date.util';
@@ -18,11 +18,12 @@ import { PageHeaderComponent } from '../../common/page-header/page-header.compon
 import { OrgConfigService } from '../../core/services/org-config.service';
 import { earliestOrgRecord, hasBatchLabel } from '../../core/pipes/batch.pipe';
 import { AppDateInputComponent } from '../../common/date-input/date-input.component';
+import { NotifyToggleComponent } from '../../common/notify-toggle/notify-toggle.component';
 
 @Component({
     selector: 'app-profile',
     standalone: true,
-    imports: [CommonModule, FormsModule, LogoSpinnerComponent, ImgFallbackDirective, Icon, LoadingPanelComponent, PageHeaderComponent, AppDateInputComponent],
+    imports: [CommonModule, FormsModule, LogoSpinnerComponent, ImgFallbackDirective, Icon, LoadingPanelComponent, PageHeaderComponent, AppDateInputComponent, NotifyToggleComponent],
     templateUrl: './profile.html',
     styleUrl: './profile.scss'
 })
@@ -56,6 +57,7 @@ export class Profile implements OnInit {
     genderOptions: LookupOption[] = [];
     bloodGroupOptions: LookupOption[] = [];
     tShirtOptions: LookupOption[] = TSHIRT_SIZES;
+    readonly emailPreferences = EMAIL_PREFERENCES;
 
     ngOnInit() {
         this.profileService.getProfile().subscribe({

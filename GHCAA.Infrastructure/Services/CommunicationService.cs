@@ -5,6 +5,7 @@ using GHCAA.Domain.Models;
 using GHCAA.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using static GHCAA.Domain.Enums;
 
@@ -282,21 +283,181 @@ namespace GHCAA.Infrastructure.Services
                 mailKind);
         }
 
-        public async Task<int> SendBatchEmailAsync(IEnumerable<int> passingYears, string templateCode, Dictionary<string, string>? customVars = null, CancellationToken cancellationToken = default)
+        public async Task<BatchPreviewDto?> PreviewBatchAsync(IEnumerable<int> passingYears, string templateCode, CancellationToken cancellationToken = default)
         {
-            var members = await _db.Members
-                .Include(m => m.AcademicHistory)
-                .Include(m => m.ProfessionalHistory)
-                .Where(m => m.AcademicHistory.Any(a => a.IsOrgProfile && passingYears.Contains(a.PassingYear)) && !m.IsArchived)
+            if (await GetTemplateByCodeAsync(templateCode, cancellationToken) == null) return null;
+
+            var members = await BatchAudience(passingYears).AsNoTracking().ToListAsync(cancellationToken);
+            var mailKind = Constants.MailKinds.ForTemplate(templateCode);
+            var eligible = members.Count(m => _mailPreferences.MayReceive(m, mailKind));
+            return new BatchPreviewDto { Recipients = eligible, OptedOut = members.Count - eligible };
+        }
+
+        // The template text is copied with its placeholders, so editing the template later does not change a queued batch.
+        public async Task<BatchQueuedDto?> QueueBatchEmailAsync(IEnumerable<int> passingYears, string templateCode, Dictionary<string, string>? customVars, int? createdByUserId, CancellationToken cancellationToken = default)
+        {
+            var template = await GetTemplateByCodeAsync(templateCode, cancellationToken);
+            if (template == null) return null;
+
+            var years = passingYears.Distinct().OrderBy(y => y).ToList();
+            var members = await BatchAudience(years).AsNoTracking().ToListAsync(cancellationToken);
+            var mailKind = Constants.MailKinds.ForTemplate(templateCode);
+            var eligibleIds = members.Where(m => _mailPreferences.MayReceive(m, mailKind)).Select(m => m.Id).ToList();
+            var now = DateTime.UtcNow;
+
+            var batch = new MailBatch
+            {
+                TemplateCode = templateCode,
+                Subject = template.Subject,
+                Body = template.Body,
+                Channel = template.Channel,
+                CustomVarsJson = customVars is { Count: > 0 } ? JsonSerializer.Serialize(customVars) : null,
+                Audience = Truncate($"Batch: {string.Join(", ", years)}", 500)!,
+                CreatedByUserId = createdByUserId,
+                CreatedAt = now,
+                SkippedCount = members.Count - eligibleIds.Count,
+                Status = eligibleIds.Count == 0 ? Constants.MailBatches.Completed : Constants.MailBatches.Queued,
+                CompletedAt = eligibleIds.Count == 0 ? now : null
+            };
+            foreach (var memberId in eligibleIds)
+                batch.Recipients.Add(new MailBatchRecipient { MemberId = memberId });
+
+            _db.MailBatches.Add(batch);
+            await _db.SaveChangesAsync(cancellationToken);
+            return new BatchQueuedDto { BatchId = batch.Id, Recipients = eligibleIds.Count, Skipped = batch.SkippedCount };
+        }
+
+        public async Task<BatchStatusDto?> GetBatchStatusAsync(int batchId, CancellationToken cancellationToken = default)
+        {
+            var batch = await _db.MailBatches.AsNoTracking().FirstOrDefaultAsync(b => b.Id == batchId, cancellationToken);
+            if (batch == null) return null;
+
+            var counts = await _db.MailBatchRecipients.AsNoTracking()
+                .Where(r => r.MailBatchId == batchId)
+                .GroupBy(r => r.Status)
+                .Select(g => new { Status = g.Key, Count = g.Count() })
+                .ToListAsync(cancellationToken);
+            int Count(string status) => counts.FirstOrDefault(c => c.Status == status)?.Count ?? 0;
+
+            return new BatchStatusDto
+            {
+                Id = batch.Id,
+                Status = batch.Status,
+                Recipients = counts.Sum(c => c.Count),
+                Pending = Count(Constants.MailBatches.Pending) + Count(Constants.MailBatches.Sending),
+                Sent = Count(Constants.MailBatches.Sent),
+                Failed = Count(Constants.MailBatches.Failed),
+                Skipped = batch.SkippedCount + Count(Constants.MailBatches.Skipped),
+                CreatedAt = batch.CreatedAt,
+                CompletedAt = batch.CompletedAt
+            };
+        }
+
+        // Each row is claimed by moving it from Pending to Sending first, so a row is never sent twice.
+        public async Task<int> ProcessPendingBatchRecipientsAsync(int max, CancellationToken cancellationToken = default)
+        {
+            var ids = await _db.MailBatchRecipients.AsNoTracking()
+                .Where(r => r.Status == Constants.MailBatches.Pending)
+                .OrderBy(r => r.Id)
+                .Select(r => r.Id)
+                .Take(max)
                 .ToListAsync(cancellationToken);
 
-            var skipped = 0;
-            foreach (var member in members)
+            var batches = new Dictionary<int, MailBatch>();
+            foreach (var id in ids)
             {
-                if (!await SendTemplatedEmailAsync(member, templateCode, customVars, cancellationToken)) skipped++;
+                var claimed = await _db.MailBatchRecipients
+                    .Where(r => r.Id == id && r.Status == Constants.MailBatches.Pending)
+                    .ExecuteUpdateAsync(u => u.SetProperty(r => r.Status, Constants.MailBatches.Sending), cancellationToken);
+                if (claimed == 0) continue;
+
+                var row = await _db.MailBatchRecipients.AsNoTracking().FirstAsync(r => r.Id == id, cancellationToken);
+                if (!batches.TryGetValue(row.MailBatchId, out var batch))
+                {
+                    batch = await _db.MailBatches.AsNoTracking().FirstAsync(b => b.Id == row.MailBatchId, cancellationToken);
+                    batches[row.MailBatchId] = batch;
+                }
+
+                var (status, error) = await SendBatchRowAsync(batch, row.MemberId, cancellationToken);
+                DateTime? sentAt = status == Constants.MailBatches.Sent ? DateTime.UtcNow : null;
+                // Not cancelled, so a mail that went out is always recorded as sent.
+                await _db.MailBatchRecipients
+                    .Where(r => r.Id == id)
+                    .ExecuteUpdateAsync(u => u
+                        .SetProperty(r => r.Status, status)
+                        .SetProperty(r => r.LastError, error)
+                        .SetProperty(r => r.SentAt, sentAt), CancellationToken.None);
             }
-            return skipped;
+
+            await CompleteFinishedBatchesAsync(cancellationToken);
+            return ids.Count;
         }
+
+        public async Task<int> RecoverInterruptedBatchRecipientsAsync(CancellationToken cancellationToken = default)
+        {
+            var count = await _db.MailBatchRecipients
+                .Where(r => r.Status == Constants.MailBatches.Sending)
+                .ExecuteUpdateAsync(u => u
+                    .SetProperty(r => r.Status, Constants.MailBatches.Failed)
+                    .SetProperty(r => r.LastError, Constants.MailBatches.InterruptedError), cancellationToken);
+            await CompleteFinishedBatchesAsync(cancellationToken);
+            return count;
+        }
+
+        private IQueryable<Member> BatchAudience(IEnumerable<int> passingYears)
+        {
+            var years = passingYears.ToList();
+            return _db.Members.Where(m => m.AcademicHistory.Any(a => a.IsOrgProfile && years.Contains(a.PassingYear)) && !m.IsArchived);
+        }
+
+        // The flags are read again at send time, so a member who opts out after queueing is skipped.
+        private async Task<(string Status, string? Error)> SendBatchRowAsync(MailBatch batch, int memberId, CancellationToken cancellationToken)
+        {
+            var member = await _db.Members.AsNoTracking()
+                .Include(m => m.AcademicHistory)
+                .Include(m => m.ProfessionalHistory)
+                .FirstOrDefaultAsync(m => m.Id == memberId, cancellationToken);
+            if (member == null) return (Constants.MailBatches.Failed, "Member not found.");
+
+            var mailKind = Constants.MailKinds.ForTemplate(batch.TemplateCode);
+            if (member.IsArchived || !_mailPreferences.MayReceive(member, mailKind))
+                return (Constants.MailBatches.Skipped, null);
+
+            var vars = await BuildTemplateVariables(member, cancellationToken);
+            if (batch.CustomVarsJson != null)
+            {
+                var customVars = JsonSerializer.Deserialize<Dictionary<string, string>>(batch.CustomVarsJson) ?? new();
+                foreach (var kvp in customVars) vars[kvp.Key] = kvp.Value;
+            }
+
+            bool encodeHtml = batch.Channel == MessageChannel.Email;
+            var recipient = batch.Channel == MessageChannel.Sms ? member.MobileNo : member.Email;
+            var log = await SendAndLogCoreAsync(
+                recipient ?? string.Empty,
+                ReplacePlaceholders(batch.Subject, vars, encodeHtml),
+                ReplacePlaceholders(batch.Body, vars, encodeHtml),
+                batch.TemplateCode,
+                batch.Audience,
+                member.Id,
+                batch.Channel,
+                cancellationToken,
+                mailKind);
+
+            return log.Status == "Sent"
+                ? (Constants.MailBatches.Sent, null)
+                : (Constants.MailBatches.Failed, Truncate(log.ErrorMessage ?? log.Status, Constants.MailBatches.ErrorMaxLength));
+        }
+
+        private Task<int> CompleteFinishedBatchesAsync(CancellationToken cancellationToken) =>
+            _db.MailBatches
+                .Where(b => b.Status == Constants.MailBatches.Queued
+                    && !b.Recipients.Any(r => r.Status == Constants.MailBatches.Pending || r.Status == Constants.MailBatches.Sending))
+                .ExecuteUpdateAsync(u => u
+                    .SetProperty(b => b.Status, Constants.MailBatches.Completed)
+                    .SetProperty(b => b.CompletedAt, DateTime.UtcNow), cancellationToken);
+
+        private static string? Truncate(string? value, int maxLength) =>
+            value == null || value.Length <= maxLength ? value : value[..maxLength];
 
         public async Task<int> SendTypeEmailAsync(IEnumerable<string> membershipTypes, string templateCode, Dictionary<string, string>? customVars = null, CancellationToken cancellationToken = default)
         {
@@ -440,7 +601,19 @@ namespace GHCAA.Infrastructure.Services
             int? recipientMemberId,
             MessageChannel channel,
             CancellationToken cancellationToken,
-            string? mailKind = null)
+            string? mailKind = null) =>
+            (await SendAndLogCoreAsync(recipient, subject, body, templateCode, targetAudience, recipientMemberId, channel, cancellationToken, mailKind)).Status == "Sent";
+
+        private async Task<EmailLog> SendAndLogCoreAsync(
+            string recipient,
+            string subject,
+            string body,
+            string? templateCode,
+            string targetAudience,
+            int? recipientMemberId,
+            MessageChannel channel,
+            CancellationToken cancellationToken,
+            string? mailKind)
         {
             var log = new EmailLog
             {
@@ -491,7 +664,7 @@ namespace GHCAA.Infrastructure.Services
 
             _db.EmailLogs.Add(log);
             await _db.SaveChangesAsync(cancellationToken);
-            return log.Status == "Sent";
+            return log;
         }
 
         /// <summary>

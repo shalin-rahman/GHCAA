@@ -1,0 +1,26 @@
+<main class="verify-page">
+  <section class="verify-card surface">
+    <p class="eyebrow">EMAIL PREFERENCES</p>
+    <h1>Unsubscribe</h1>
+    @if (busy() && subscribed() === null) {
+      <p>Updating your preference...</p>
+    }
+    @if (error()) {
+      <p class="error-msg">{{ error() }}</p>
+    }
+    @if (subscribed() === false) {
+      <article class="verification-result">
+        <h2>You are unsubscribed</h2>
+        <p>You will no longer get "{{ label() }}" emails.</p>
+        <button type="button" class="btn btn-accent" (click)="undo()" [disabled]="busy()">Undo</button>
+      </article>
+    }
+    @if (subscribed() === true) {
+      <article class="verification-result">
+        <h2>Subscription restored</h2>
+        <p>You will get "{{ label() }}" emails again.</p>
+      </article>
+    }
+    <p class="verification-result"><a routerLink="/login">Sign in</a> and open your profile to change every email setting.</p>
+  </section>
+</main>

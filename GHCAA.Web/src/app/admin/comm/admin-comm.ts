@@ -3,12 +3,12 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { AppDatePipe } from '../../core/pipes/app-date.pipe';
 import { FormsModule } from '@angular/forms';
-import { firstValueFrom } from 'rxjs';
-import { AdminCommService, EmailTemplate, EmailLog, TEMPLATE_VARIABLES, MessageChannels } from '../../core/services/admin-comm.service';
+import { firstValueFrom, switchMap, takeWhile, timer, Subscription } from 'rxjs';
+import { AdminCommService, EmailTemplate, EmailLog, TEMPLATE_VARIABLES, MessageChannels, BatchPreview, BatchStatus } from '../../core/services/admin-comm.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { ConfirmDialogService } from '../../core/services/confirm-dialog.service';
 import { ActivatedRoute } from '@angular/router';
-import { LOOKUP_GROUPS } from '../../core/constants/app.constants';
+import { LOOKUP_GROUPS, MAIL_BATCH_POLL_MS, MAIL_BATCH_STATUS } from '../../core/constants/app.constants';
 import { LookupService, LookupOption } from '../../core/services/lookup.service';
 import { RichTextEditor } from '../../common/rich-text-editor/rich-text-editor';
 import { LoadingPanelComponent } from '../../common/loading-panel/loading-panel';
@@ -42,6 +42,17 @@ export class AdminComm implements OnInit {
     loading = signal(true);
     sending = signal(false);
     activeTab = signal('send'); // 'send', 'templates', 'logs'
+
+    // 100.4: a batch send shows these counts and waits for confirm before anything is queued.
+    batchPreview = signal<BatchPreview | null>(null);
+    batchStatus = signal<BatchStatus | null>(null);
+    batchDone = computed(() => this.batchStatus()?.status === MAIL_BATCH_STATUS.Completed);
+    batchPercent = computed(() => {
+        const s = this.batchStatus();
+        if (!s || s.recipients === 0) return 100;
+        return Math.round(((s.recipients - s.pending) / s.recipients) * 100);
+    });
+    private batchPoll?: Subscription;
 
     // Editing Template
     editingTemplate = signal<EmailTemplate | null>(null);
@@ -321,6 +332,20 @@ export class AdminComm implements OnInit {
 
         this.sending.set(true);
 
+        if (!this.isManualMessage && this.sendOptions.method === 'batch') {
+            this.commService.previewBatch(this.batchRequest()).subscribe({
+                next: preview => {
+                    this.batchPreview.set(preview);
+                    this.sending.set(false);
+                },
+                error: () => {
+                    this.notify.error('Could not count the recipients for this batch.');
+                    this.sending.set(false);
+                }
+            });
+            return;
+        }
+
         let obs;
         if (this.isManualMessage) {
             obs = this.commService.sendCustom({
@@ -335,12 +360,7 @@ export class AdminComm implements OnInit {
                     : []
             });
         } else {
-            if (this.sendOptions.method === 'batch') {
-                obs = this.commService.sendBatch({
-                    passingYears: this.sendOptions.targetYears,
-                    templateCode: this.sendOptions.templateCode
-                });
-            } else if (this.sendOptions.method === 'type') {
+            if (this.sendOptions.method === 'type') {
                 obs = this.commService.sendType({
                     membershipTypes: this.sendOptions.targetTypes,
                     templateCode: this.sendOptions.templateCode
@@ -368,6 +388,48 @@ export class AdminComm implements OnInit {
                 this.notify.error('Failed to initiate broadcast.');
                 this.sending.set(false);
             }
+        });
+    }
+
+    cancelBatchSend() {
+        this.batchPreview.set(null);
+    }
+
+    confirmBatchSend() {
+        this.sending.set(true);
+        this.commService.sendBatch(this.batchRequest()).subscribe({
+            next: queued => {
+                this.batchPreview.set(null);
+                this.sending.set(false);
+                const skipped = queued.skipped > 0 ? ` ${queued.skipped} opted out and will not get it.` : '';
+                this.notify.success(`Queued ${queued.recipients} email(s).${skipped}`);
+                this.watchBatch(queued.batchId);
+            },
+            error: () => {
+                this.notify.error('Failed to queue the batch email.');
+                this.sending.set(false);
+            }
+        });
+    }
+
+    dismissBatchStatus() {
+        this.batchPoll?.unsubscribe();
+        this.batchStatus.set(null);
+    }
+
+    private batchRequest() {
+        return { passingYears: this.sendOptions.targetYears, templateCode: this.sendOptions.templateCode };
+    }
+
+    private watchBatch(batchId: number) {
+        this.batchPoll?.unsubscribe();
+        this.batchPoll = timer(0, MAIL_BATCH_POLL_MS).pipe(
+            switchMap(() => this.commService.getBatch(batchId)),
+            takeWhile(status => status.status !== MAIL_BATCH_STATUS.Completed, true),
+            takeUntilDestroyed(this.destroyRef)
+        ).subscribe({
+            next: status => this.batchStatus.set(status),
+            error: () => this.notify.error('Could not load the batch progress. The emails are still being sent.')
         });
     }
 }

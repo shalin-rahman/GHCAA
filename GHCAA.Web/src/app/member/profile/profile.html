@@ -433,29 +433,20 @@
                 </div>
             </div>
 
-            <!-- Section 10: Notifications -->
-            <div class="section-block mt-12">
+            <!-- Section 10: Email preferences -->
+            <div class="section-block mt-12 email-preferences">
                 <div class="flex justify-between items-center mb-8 border-b border-accent pb-4">
-                    <h4 class="text-accent uppercase tracking-widest text-xs font-black">Communication Preferences</h4>
+                    <h4 class="text-accent uppercase tracking-widest text-xs font-black">Email Preferences</h4>
                 </div>
-                
+
                 <div class="space-y-6">
-                    <label class="premium-checkbox-label">
-                        <input type="checkbox" [(ngModel)]="profile.notifyEventCreation" name="notifyEventCreation">
-                        <span class="checkmark"></span>
-                        <span class="label-text">Receive New Event Announcements</span>
-                    </label>
-                    <label class="premium-checkbox-label">
-                        <input type="checkbox" [(ngModel)]="profile.notifyParticipationApproval" name="notifyParticipationApproval">
-                        <span class="checkmark"></span>
-                        <span class="label-text">Event Participation Approvals</span>
-                    </label>
-                    <label class="premium-checkbox-label">
-                        <input type="checkbox" [(ngModel)]="profile.notifyRegistrationUpdate" name="notifyRegistrationUpdate">
-                        <span class="checkmark"></span>
-                        <span class="label-text">Registry Metadata Updates Alerts</span>
-                    </label>
+                    @for (pref of emailPreferences; track pref.key) {
+                        <div>
+                            <app-notify-toggle [checked]="!!profile[pref.key]" (checkedChange)="profile[pref.key] = $event" [label]="pref.label"></app-notify-toggle>
+                        </div>
+                    }
                 </div>
+                <p class="text-muted text-xs mt-6">Sign-in codes, payment receipts, election notices and membership status mail always send.</p>
             </div>
 
             <div class="form-actions mt-14 border-t pt-10">

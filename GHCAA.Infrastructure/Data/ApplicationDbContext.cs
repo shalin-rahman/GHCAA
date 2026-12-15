@@ -255,6 +255,8 @@ namespace GHCAA.Infrastructure.Data
         public DbSet<EventRegistration> EventRegistrations { get; set; } = null!;
         public DbSet<SpecialDayTheme> SpecialDayThemes { get; set; } = null!;
         public DbSet<EmailLog> EmailLogs { get; set; } = null!;
+        public DbSet<MailBatch> MailBatches { get; set; } = null!;
+        public DbSet<MailBatchRecipient> MailBatchRecipients { get; set; } = null!;
         public DbSet<ECPeriod> ECPeriods { get; set; } = null!;
         public DbSet<ECPeriodHandoverCheck> ECPeriodHandoverChecks { get; set; } = null!;
         public DbSet<ECMember> ECMembers { get; set; } = null!;
@@ -364,6 +366,18 @@ namespace GHCAA.Infrastructure.Data
             // 95.2: committee positions are reference data that ECMembers and ElectionSeats point
             // at, so they are seeded even when the sample data is switched off.
             modelBuilder.Entity<EcPosition>().HasData(EcPositionIds.Seed());
+
+            // 100.4. The unique index stops a member being queued twice in one batch. The worker
+            // finds its next rows by status.
+            modelBuilder.Entity<MailBatchRecipient>(b =>
+            {
+                b.HasIndex(x => new { x.MailBatchId, x.MemberId }).IsUnique();
+                b.HasIndex(x => x.Status);
+                b.HasOne(x => x.MailBatch).WithMany(x => x.Recipients).HasForeignKey(x => x.MailBatchId).OnDelete(DeleteBehavior.Cascade);
+                b.HasOne<Member>().WithMany().HasForeignKey(x => x.MemberId).OnDelete(DeleteBehavior.Cascade);
+            });
+            modelBuilder.Entity<MailBatch>()
+                .HasOne<User>().WithMany().HasForeignKey(x => x.CreatedByUserId).OnDelete(DeleteBehavior.SetNull);
 
             // Seed Lookups from JSON
             if (IsSeedDisabled) return;

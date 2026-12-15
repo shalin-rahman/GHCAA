@@ -39,7 +39,7 @@ IDs out of the active text (rule 9 in section 2).
   against the code; track H landed 2026-11-21. A new card uses the same form.
   `python scripts/backlog_inventory.py --card <session or item id>` prints a card skeleton and
   the tracker entry.
-- **Next session:** S112 (100.3 clients). S20 and S21 closed 2026-12-15 and S110 and S111 closed 2026-12-14, not committed yet; S13 closed 2026-12-08. Run the sequence in section 3 top to bottom. Do not skip ahead
+- **Next session:** S14 (84.81 due and event reminders). S113, S112, S20 and S21 closed 2026-12-15 and S110 and S111 closed 2026-12-14, not committed yet; S13 closed 2026-12-08. Run the sequence in section 3 top to bottom. Do not skip ahead
   unless a card's "After" column is met and the owner asks.
 - **Owner answers 2026-11-13:** plan as session cards in this file; ER-17 stays gated at Scrutiny
   (closed the same day, see the log); the book is one batch at the end (track H), never inside a feature session; owner-gated
@@ -142,8 +142,8 @@ summary text and link in sync with that card. Run top to bottom.
 | S13 | done 2026-12-08, see log | [Completed; see progress log](#12-progress-log) | | | | |
 | S110 | done 2026-12-14, see log | [Completed; see progress log](#12-progress-log) | | | | |
 | S111 | done 2026-12-14, see log | [Completed; see progress log](#12-progress-log) | | | | |
-| S112 | 100.3 (clients) | [Email preferences on web and mobile, unsubscribe page](#s112) | M | web, mobile | | S111 |
-| S113 | 100.4 | [Preview, confirm and queue batch email](#s113) | L | API, web | 2a | S111 |
+| S112 | done 2026-12-15, see log | [Completed; see progress log](#12-progress-log) | | | | |
+| S113 | done 2026-12-15, see log | [Completed; see progress log](#12-progress-log) | | | | |
 | S14 | 84.81 | [Send due and event reminders on schedule](#s14) | L | API, OrgConfig | 3 | S111, S13 |
 | S15 | 88.1 | [Make member imports unique, CSV-capable and idempotent](#s15) | L | API | 4 | S14 |
 | S16 | 88.2, 88.3 | [Make batch imports transactional and report row counts](#s16) | M | API | | S15 |
@@ -153,7 +153,7 @@ summary text and link in sync with that card. Run top to bottom.
 | **C** | **Election sessions 3 to 6** | | | | | |
 | S20 | done 2026-12-15, see log | [Completed; see progress log](#12-progress-log) | | | | |
 | S21 | done 2026-12-15, see log | [Completed; see progress log](#12-progress-log) | | | | |
-| S22 | 37.16h (backend) | [Add nomination photo upload and approval APIs](#s22) | L | API | 5 | S21 |
+| S22 | 37.16h (backend) | [Add nomination photo upload and approval APIs](#s22) | L | API | 5 | S21, S15 |
 | S23 | 37.16h (clients) | [Add approved nomination photos to both clients](#s23) | M | web, mobile | | S22 |
 | S24 | 37.14d and the F2 schema | [Add election safeguards and audit schema](#s24) | L | migration | 6 | S23 |
 | S25 | 37.16e | [Enforce election conflict declarations](#s25) | M | backend | | S24 |
@@ -614,6 +614,8 @@ Tests carry the FR or NFR category of the tracker item (for example `[Category("
   optional constructor parameter, so existing tests still build it with the context only.
   (c) Existing nominations with a photo belong to a declared election. Default: set those to Approved
   in the migration so published history does not change, and Pending for the rest.
+- Owner answers 2026-12-15: (a), (b) and (c) take their defaults. Migration 5 waits for ledger
+  rows 2a, 3 and 4 (S113, S14, S15), so this card runs after S15, not straight after S21.
 
 <a id="s23"></a>
 **S23 · 37.16h (clients) · M**
@@ -3897,98 +3899,6 @@ cards assumed that the code does not have, or already has:
 - The Android manifest has only the launcher intent filter. The mobile router has `/news/:id`,
   `/events/:id` and `/jobs/:id`.
 
-<a id="s112"></a>
-**S112 · 100.3 (clients) · M**
-- Goal: a member can see and change all five mail flags on web and mobile, and the unsubscribe link
-  opens a page that confirms and offers undo.
-- Before you start: S111 done.
-- Read (only these): `GHCAA.Web/src/app/member/profile/profile.ts` and `profile.html`;
-  `GHCAA.Web/src/app/common/notify-toggle/notify-toggle.component.ts`;
-  `GHCAA.Web/src/app/core/services/profile.service.ts`; `GHCAA.Web/src/app/app.routes.ts`;
-  `GHCAA.Mobile/lib/screens/member/profile_edit_screen.dart`;
-  `GHCAA.Mobile/test/profile_edit_screen_test.dart`.
-- Change (only these files): `profile.ts`; `profile.html`; `GHCAA.Web/src/app/member/profile/profile.spec.ts`;
-  `app.routes.ts`; `GHCAA.Web/src/app/public/unsubscribe/unsubscribe.ts` (new);
-  `GHCAA.Web/src/app/public/unsubscribe/unsubscribe.html` (new);
-  `GHCAA.Web/src/app/public/unsubscribe/unsubscribe.spec.ts` (new);
-  `GHCAA.Web/src/app/core/constants/app.constants.ts` (`API_ENDPOINTS`); `profile_edit_screen.dart`;
-  `profile_edit_screen_test.dart`; `docs/TODO.md`.
-- Do not touch: the API; `notify-toggle` behaviour for its other callers.
-- Steps:
-  1. Add an "Email preferences" section to the web profile with five `<app-notify-toggle>`
-     controls, saved with the profile. -> check: spec saves all five.
-  2. Add `/unsubscribe` as a public route: it calls the S111 route with the token from the query,
-     shows the result, and offers Undo. A bad token shows the error message from the server.
-     -> check: spec for success, undo and bad token.
-  3. Add the five switches to mobile profile edit, saved with the profile. -> check: widget test
-     toggles one and sees it in the saved body.
-- Contract: no API change.
-- Tests: `profile.spec.ts` :: `saves all five email preferences`; `unsubscribe.spec.ts` ::
-  `confirms unsubscribe`, `undo turns the kind back on`, `shows the server error for a bad token`;
-  `profile_edit_screen_test.dart` :: `email preference switch is saved`.
-- Run: `cd GHCAA.Web; npm run type-check; npm run test:unit -- src/app/member/profile src/app/public/unsubscribe`;
-  `cd GHCAA.Mobile; flutter analyze; flutter test test/profile_edit_screen_test.dart --exclude-tags golden`.
-- Done when: the specs and widget test pass, a browser check in light and dark is recorded, and
-  100.3 closes.
-- Stop and ask if: the profile save body on either client cannot carry the flags without an API
-  change.
-
-<a id="s113"></a>
-**S113 · 100.4 · L**
-- Goal: an admin sees how many will get a batch email and how many opted out before sending, the
-  send runs in the background, and a retry never mails the same member twice.
-- Before you start: S111 done. The mobile admin has no batch send screen (checked 2026-11-20);
-  record that on 100.4. Split into an API session and a web session if the card runs long.
-- Read (only these): `GHCAA.API/Controllers/CommunicationController.cs`;
-  `CommunicationService.cs` (`SendBatchEmailAsync`); `IMailPreferenceService.cs`;
-  `GHCAA.API/Services/DataRetentionSweep.cs` (hosted service pattern);
-  `GHCAA.Infrastructure/Data/ApplicationDbContext.cs`;
-  `GHCAA.Web/src/app/admin/comm/admin-comm.ts` and `admin-comm.html`;
-  `GHCAA.Web/src/app/core/services/admin-comm.service.ts`.
-- Change (only these files): `GHCAA.Domain/Models/MailBatch.cs` (new);
-  `GHCAA.Domain/Models/MailBatchRecipient.cs` (new); `ApplicationDbContext.cs`; the migration
-  `AddMailBatches` with its `.Designer.cs` and the model snapshot (ledger row 2a);
-  `CommunicationService.cs`; `CommunicationController.cs`;
-  `GHCAA.API/Services/MailBatchWorker.cs` (new); `GHCAA.API/Program.cs` (register the worker next
-  to `DataRetentionSweep`);
-  `GHCAA.Tests/Services/MailBatchWorkerTests.cs` (new);
-  `GHCAA.Tests/Services/CommunicationServiceTests.cs`;
-  `GHCAA.Tests/Controllers/CommunicationControllerTests.cs`; `admin-comm.ts`; `admin-comm.html`;
-  `GHCAA.Web/src/app/admin/comm/admin-comm.spec.ts`; `admin-comm.service.ts`;
-  `GHCAA.Web/src/app/core/services/admin-comm.service.spec.ts`;
-  `docs/API_CONTRACT_REGISTRY.md`; `docs/TODO.md`.
-- Do not touch: the single-member send routes; scheduled sending (left out by 100.4).
-- Steps:
-  1. Add `POST api/admin/comm/send-batch/preview` returning recipient and opted-out counts from
-     the same query the send uses. -> check: test for both counts.
-  2. Add the batch row (subject, body, created by, status, counts) and one recipient row per
-     member with a unique index on batch and member, in one migration with its Designer file.
-     -> check: `dotnet ef migrations list` shows it; the snapshot is not truncated.
-  3. Make `send-batch` write the rows and return 202 with the batch id. The worker sends pending
-     recipient rows, marks each sent or failed, and skips sent rows on a retry or a restart.
-     -> check: tests for a failed recipient, a retry, and a restart mid-batch.
-  4. Add `GET api/admin/comm/batches/{id}` for status and counts. Make the send response text say
-     the mail is queued only now that it is. -> check: controller test.
-  5. Web: the send button opens a confirm dialog with the counts, then shows progress from the
-     status route. Modal content sits in `.modal-body` and `.modal-footer`. -> check: spec; no
-     mail call before confirm.
-  6. Run `code-reviewer` on the migration. -> check: findings fixed or recorded.
-- Contract: preview and status routes (new); `send-batch` returns 202 with a batch id. Record in
-  `docs/API_CONTRACT_REGISTRY.md`.
-- Tests: `CommunicationServiceTests.cs` :: `PreviewBatch_ReturnsRecipientAndOptedOutCounts`;
-  `MailBatchWorkerTests.cs` :: `Worker_FailedRecipient_OthersStillSent`,
-  `Worker_Retry_SendsNoDuplicate`, `Worker_RestartMidBatch_ResumesPending`;
-  `CommunicationControllerTests.cs` :: `SendBatch_Returns202WithBatchId`,
-  `GetBatch_ReturnsCounts`; `admin-comm.spec.ts` :: `shows counts before sending`,
-  `shows progress after confirm`.
-- Run: `dotnet test GHCAA.Tests/GHCAA.Tests.csproj --filter "FullyQualifiedName~MailBatch|FullyQualifiedName~Communication"`;
-  `cd GHCAA.Web; npm run type-check; npm run test:unit -- src/app/admin/comm src/app/core/services/admin-comm.service.spec.ts`;
-  `python scripts/ci-local.py --only contract`.
-- Done when: tests pass on SQLite, the migration applies on PostgreSQL, the browser check is
-  recorded, and 100.4 closes.
-- Stop and ask if: the worker cannot run in the Render plan the owner uses (one instance, may
-  sleep); the send-type or send-custom routes also need queuing (not in this card).
-
 <a id="s114"></a>
 **S114 · 100.7, 100.8 · M**
 - Goal: each web layout has a skip link and menu toggles that report their state, and the home page
@@ -4990,7 +4900,7 @@ One at a time, in this order. Each takes a timestamp later than the row above.
 |---|---|---|---|
 | 1 | `20261021100000_AddEcPositions`, `20261021110000_RetireEcPositionLookups`, `20261021120000_AddElectionFormFields` | built | Local PostgreSQL checked; preprod at G-REL |
 | 2 | `20261112120000_AddElectionFormPrints` | built | Local PostgreSQL checked; preprod at G-REL |
-| 2a | `AddMailBatches` (batch and recipient rows) | S113 | |
+| 2a | `20261215120000_AddMailBatches` (batch and recipient rows) | built | Local PostgreSQL checked 2026-12-15; preprod at G-REL |
 | 3 | `AddReminderSentMarks` | S14 | |
 | 4 | `AddMembershipNumberUniqueIndex` | S15 | |
 | 5 | `AddNominationPhotoApproval` | S22 | |
@@ -5059,7 +4969,7 @@ Each opens with a line that says so.
 | `docs/specs/009-campaigns-scholarships-archive/plan.md` | WP37 history | 84.27 |
 | `docs/specs/024-performance/plan.md` | Performance phases | 98.7, 98.43 |
 | `docs/TEST_COVERAGE_PLAN.md` | Coverage targets and method | 27.1, 27.8 |
-| `docs/specs/029-public-admin-member-experience-gaps/plan.md` | Per-client shape and order for the public, admin and member gaps | 100.3 to 100.14, 100.16 to 100.20 |
+| `docs/specs/029-public-admin-member-experience-gaps/plan.md` | Per-client shape and order for the public, admin and member gaps | 100.5 to 100.14, 100.16 to 100.20 |
 
 Closed records, not scheduled: `archive/BUSINESS_REVIEW_PLAN.md` (audit snapshot of 2026-07-03),
 `FORUM_PLAN_2026-05.md`, `archive/UI_FIX_PLAN.md`, `implementation_plan.md`, and the plans of specs 001,
@@ -5319,8 +5229,10 @@ brief asks for it.
 | 2026-12-08 | 84.80 clients (S13), 84.80 DONE | Web and mobile Cancel on Pending, Approved and Waitlisted registrations, behind a confirm that adds the refund caution on a paid event (and when the payment flag is missing). Web reloads the list and counts after a toast; mobile reloads the registration and shows the server message on an error. Both show a Cancelled label; register-again is left to the API's 409. Event walkthrough section 6 (Cancelling) is green, 46 entries, and checks the waitlisted member moves up. Outside the card's file list: `business.models.ts` and `app.constants.ts` (status, paid flag, caution text), `app_constants.dart`, and `styles.scss`, where the `.ripple-effect::after` overlay took the clicks of a registration card's buttons and now has `pointer-events: none`. Mobile `event_details_screen.dart` carries the action (default of the card's stop rule); `events_screen.dart` did not change. Review follow-ups: the paid flag is no longer forced to false when missing, and the mobile registration provider is autoDispose. Light and dark browser check done. `ci-local --only mobile` passes; `--only web` passes type-check, tests and build but fails `npm audit` on advisories in tar, ws and other existing dependencies, which S13 did not touch | `events.service.ts`, `events.service.spec.ts`, `events.ts`, `events.html`, `events.spec.ts`, `business.models.ts`, `app.constants.ts`, `styles.scss`, `events_service.dart`, `event_details_screen.dart`, `app_constants.dart`, `events_cancel_registration_test.dart`, `test/helpers/fake_services.dart`, `event.walkthrough.ts`, event walkthrough `README.md`, `docs/API_CONTRACT_REGISTRY.md`, `docs/TODO.md`, this file |
 | 2026-12-14 | 100.1, 100.2 (S110), both DONE | Public news and jobs previews link to `/news` and `/jobs` (jobs only when the job hub is on); the public header has a Join link for visitors; `index.html` has no fixed host, and `PageMetaService` writes the canonical link and JSON-LD at run time from the address and OrgConfig. Guard spec on public templates and `index.html`. S110 web run 135 of 135, type-check clean. Browser check at desktop and phone width, signed out and in, with a mocked API. Outside the card's file list: `jobs-preview.ts` (the job hub flag) | `news-preview.html`, `jobs-preview.html`, `jobs-preview.ts`, `public-layout.html`, `public-layout.ts`, `public-layout.spec.ts`, `public-links.guard.spec.ts`, `index.html`, `page-meta.service.ts`, `page-meta.service.spec.ts`, `docs/TODO.md`, spec 029 `tasks.md`, this file |
 | 2026-12-14 | 100.3 API part (S111), stays PARTIAL | All five Notify flags save. `Constants.MailKinds` maps each template code to a kind; `IMailPreferenceService` is the one check (`MayReceiveAsync` by id, `MayReceive` on a loaded member so a batch makes no query per recipient), used by every batch, type, custom and templated send, which return a skipped count. `GET api/unsubscribe?token=` and `POST api/unsubscribe/undo` are anonymous on the new `unsubscribe` rate-limit policy; a changed or missing token answers 400 `UNSUBSCRIBE_TOKEN_INVALID`. Mail of a flag kind gets a footer link; always-sent mail does not. Chosen without asking: an unmapped code counts as a relevant update (election batch mail included), family link mail always sends as account security, tokens never expire, the direct admin message to one member is not gated, a manual-list address with no member is always sent. Step 8 needed no change: spec 029 plan.md already names `api/admin/comm`. Swagger snapshot regenerated; contract check 4 of 4 | `Constants.cs`, `IMailPreferenceService.cs`, `MailPreferenceService.cs`, `CommunicationService.cs`, `ICommunicationService.cs`, `CommunicationController.cs`, `UnsubscribeController.cs`, `RateLimitingExtensions.cs`, `MemberService_Profile.cs`, `FamilyLinkService.cs`, tests,`swagger.json`, authorization catalog |
+| 2026-12-15 | 100.3 clients (S112), stays PARTIAL | Public `/unsubscribe` page: calls the GET once on open, names the mail turned off, offers Undo; no token shows "This link is not valid." without a call. Web profile "Email Preferences" section with five `<app-notify-toggle>` switches from `EMAIL_PREFERENCES`; mobile profile edit has the same five switches. The page links to sign-in, since the public link guard forbids portal links. Outside the card's file list: `profile.service.ts` (public pages call services) and `app.constants.ts`. 100.3 stays PARTIAL because the skipped count on the admin compose screen needs `admin-comm`, which S113 changes. code-reviewer: no correctness findings; line-ending churn in `profile.service.ts` and a stray blank line fixed. Browser check light and dark with a mocked API. Web type-check, build and the public and profile specs (142) pass; mobile analyze and tests pass. Web `npm audit` fails on existing dependency advisories (tar, ws), not this change | `unsubscribe.ts`, `unsubscribe.html`, `unsubscribe.spec.ts`, `app.routes.ts`, `app.constants.ts`, `profile.service.ts`, `profile.ts`, `profile.html`, `profile.spec.ts`, `profile_edit_screen.dart`, `profile_edit_screen_test.dart`, `API_CONTRACT_REGISTRY.md`, `docs/TODO.md`, this file |
 | 2026-12-15 | 37.16f (S20), DONE | `Constants.Membership.VotingTypes` (Founding, Executive, General) is the one rule; the roll freeze filters on it in SQL and the amendment vote calls `MembershipRules.IsVotingMember`. Focused backend run: 335 of 335 | `Constants.cs`, `MembershipRules.cs`, `ElectionService.cs`, `GovernanceService.cs`, `MembershipRulesTests.cs`, `ElectionServiceTests.cs`, `GovernanceServiceTests.cs` |
 | 2026-12-15 | 37.16g (S21), DONE | Declare seats winners through `EcMemberAssigner`, the manual assignment checks. A refusal undoes the declare (and a two-person approval's claim) and returns 409 `COMMITTEE_REFUSED` with the reason. Owner: a lapsed winner is refused; no SuperAdmin override, fix the cause and declare again. Focused backend 335 of 335, mobile screen test 19 of 19, `ci-local --only contract` 4 of 4. ReadCommitted race with manual assignment left in the 37.16g entry | `EcMemberAssigner.cs`, `ElectionService.cs`, `GovernanceService.cs`, `ElectionsController.cs`, `Constants.cs`, `ElectionServiceTests.cs`, `ElectionApprovalServiceTests.cs`, `ElectionsControllerTests.cs`, `election_management_screen.dart`, `election_management_screen_test.dart`, `API_CONTRACT_REGISTRY.md` |
+| 2026-12-15 | 100.4 (S113) and 100.3, DONE | `POST send-batch/preview` returns recipient and opted-out counts from the send's own query. `send-batch` writes a batch row and one recipient row per member (migration `20261215120000_AddMailBatches`, ledger row 2a) and answers 202 with the batch id; `MailBatchWorker` recovers rows a stopped server left in Sending as Failed (never resent), then claims 50 Pending rows at a time with one update every 10 seconds. `GET batches/{id}` gives status and counts. Web: confirm dialog with the counts before anything is queued, then a progress bar polled every 3 seconds; the opted-out count closes 100.3. `send-type` and `send-custom` replies now say "sent", since they still send inline. Mobile has no batch screen, so no change. Render's single sleeping instance is fine: queued rows wait and resume on wake. Outside the card's file list: `ICommunicationService.cs`, `EmailDtos.cs`, `Constants.cs`, `app.constants.ts`. code-reviewer on the migration: no findings. Migration applied on local PostgreSQL. Browser check with a mocked API. Backend batch and communication tests, web type-check and the comm specs pass | `MailBatch.cs`, `MailBatchRecipient.cs`, `ApplicationDbContext.cs`, `20261215120000_AddMailBatches.cs` and Designer, snapshot, `Constants.cs`, `EmailDtos.cs`, `ICommunicationService.cs`, `CommunicationService.cs`, `CommunicationController.cs`, `MailBatchWorker.cs`, `Program.cs`, `MailBatchWorkerTests.cs`, `CommunicationServiceTests.cs`, `CommunicationControllerTests.cs`, `admin-comm.ts`, `admin-comm.html`, `admin-comm.spec.ts`, `admin-comm.service.ts`, `admin-comm.service.spec.ts`, `app.constants.ts`, `API_CONTRACT_REGISTRY.md`, `docs/TODO.md`, this file |
 <!-- backlog-check: on -->
 
 ## 13. History

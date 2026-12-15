@@ -120,6 +120,11 @@ export const routes: Routes = [
                 data: { description: 'Apply for scholarships and check an application status.' }
             },
             {
+                path: 'unsubscribe',
+                loadComponent: () => import('./public/unsubscribe/unsubscribe').then(m => m.Unsubscribe),
+                title: 'Unsubscribe | {branding.shortName}'
+            },
+            {
                 path: 'verify',
                 children: [
                     { path: '', loadComponent: () => import('./public/verify/verify').then(m => m.Verify) },

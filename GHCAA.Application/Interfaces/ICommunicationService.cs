@@ -17,9 +17,18 @@ namespace GHCAA.Application.Interfaces
 
         // Sending logic
         Task SendIndividualEmailAsync(int memberId, string templateCode, Dictionary<string, string>? customVars = null, CancellationToken cancellationToken = default);
-        // The batch, type and custom sends return how many members were skipped because they turned that kind of mail off.
-        Task<int> SendBatchEmailAsync(IEnumerable<int> passingYears, string templateCode, Dictionary<string, string>? customVars = null, CancellationToken cancellationToken = default);
+        // The type and custom sends return how many members were skipped because they turned that kind of mail off.
         Task<int> SendTypeEmailAsync(IEnumerable<string> membershipTypes, string templateCode, Dictionary<string, string>? customVars = null, CancellationToken cancellationToken = default);
+
+        // 100.4. A templated batch send is previewed, then queued and sent by MailBatchWorker.
+        // Preview and queue return null when the template does not exist.
+        Task<BatchPreviewDto?> PreviewBatchAsync(IEnumerable<int> passingYears, string templateCode, CancellationToken cancellationToken = default);
+        Task<BatchQueuedDto?> QueueBatchEmailAsync(IEnumerable<int> passingYears, string templateCode, Dictionary<string, string>? customVars, int? createdByUserId, CancellationToken cancellationToken = default);
+        Task<BatchStatusDto?> GetBatchStatusAsync(int batchId, CancellationToken cancellationToken = default);
+        // Sends up to max pending rows and returns how many it handled.
+        Task<int> ProcessPendingBatchRecipientsAsync(int max, CancellationToken cancellationToken = default);
+        // Rows left in Sending by a stopped server are marked Failed, not resent.
+        Task<int> RecoverInterruptedBatchRecipientsAsync(CancellationToken cancellationToken = default);
 
         // Custom one-off email
         Task<int> SendCustomEmailAsync(IEnumerable<string> emails, string? templateCode, string? subject, string? htmlBody, Dictionary<string, string>? customVars = null, CancellationToken cancellationToken = default);

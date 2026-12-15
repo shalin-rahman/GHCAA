@@ -542,6 +542,23 @@ namespace GHCAA.Domain
             public static readonly string[] KeptActivityTypes = [Deploy.AllowedOriginsChangedAuditType];
         }
 
+        // 100.4. Batch email is queued as one row per member and sent by MailBatchWorker.
+        public static class MailBatches
+        {
+            public const int PollSeconds = 10;
+            // Rows claimed per pass, so one large batch does not hold a single long query.
+            public const int ChunkSize = 50;
+            public const int ErrorMaxLength = 500;
+            public const string Queued = "Queued";
+            public const string Completed = "Completed";
+            public const string Pending = "Pending";
+            public const string Sending = "Sending";
+            public const string Sent = "Sent";
+            public const string Failed = "Failed";
+            public const string Skipped = "Skipped";
+            public const string InterruptedError = "The server stopped while sending. Not resent, so the member is not mailed twice.";
+        }
+
         // ID cards and certificates (spec 013).
         public static class Credentials
         {

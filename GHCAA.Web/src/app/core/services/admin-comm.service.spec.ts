@@ -42,11 +42,29 @@ describe('AdminCommService', () => {
 
     it('should handle batch send', () => {
         const dto = { templateCode: 'T1' };
-        service.sendBatch(dto).subscribe(r => expect(r).toBeTruthy());
+        service.sendBatch(dto).subscribe(r => expect(r.batchId).toBe(9));
 
         const req = httpMock.expectOne(`${API_ENDPOINTS.ADMIN.COMMUNICATION}/send-batch`);
         expect(req.request.method).toBe('POST');
-        req.flush({});
+        req.flush({ batchId: 9, recipients: 3, skipped: 1, message: 'Emails queued' });
+    });
+
+    it('should preview a batch send', () => {
+        const dto = { templateCode: 'T1', passingYears: [2010] };
+        service.previewBatch(dto).subscribe(r => expect(r).toEqual({ recipients: 3, optedOut: 1 }));
+
+        const req = httpMock.expectOne(`${API_ENDPOINTS.ADMIN.COMMUNICATION}/send-batch/preview`);
+        expect(req.request.method).toBe('POST');
+        expect(req.request.body).toEqual(dto);
+        req.flush({ recipients: 3, optedOut: 1 });
+    });
+
+    it('should fetch a batch status', () => {
+        service.getBatch(9).subscribe(r => expect(r.sent).toBe(2));
+
+        const req = httpMock.expectOne(`${API_ENDPOINTS.ADMIN.COMMUNICATION}/batches/9`);
+        expect(req.request.method).toBe('GET');
+        req.flush({ id: 9, status: 'Queued', recipients: 3, pending: 1, sent: 2, failed: 0, skipped: 1, createdAt: '2026-12-15T00:00:00Z' });
     });
 
     it('should handle custom message send', () => {

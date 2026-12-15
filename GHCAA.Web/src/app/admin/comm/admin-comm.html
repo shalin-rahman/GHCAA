@@ -145,6 +145,27 @@
             </div>
             }
 
+            @if (batchStatus(); as status) {
+            <div class="glass-card mt-4">
+                <div class="flex justify-between">
+                    <strong>{{ batchDone() ? 'Batch sent' : 'Sending batch' }}</strong>
+                    <span class="text-muted">{{ batchPercent() }}%</span>
+                </div>
+                <div class="progress-track md mt-2">
+                    <div class="progress-fill" [style.width.%]="batchPercent()"></div>
+                </div>
+                <p class="text-muted mt-2">
+                    {{ status.sent }} sent, {{ status.failed }} failed and {{ status.pending }} waiting, of {{ status.recipients }} queued.
+                    {{ status.skipped }} skipped because they opted out or can no longer be reached.
+                </p>
+                @if (batchDone()) {
+                <div class="flex justify-end">
+                    <button class="btn btn-secondary" (click)="dismissBatchStatus()">Close</button>
+                </div>
+                }
+            </div>
+            }
+
             <div class="mt-4 flex justify-end">
                 <button class="btn btn-accent" [disabled]="sending()" (click)="sendMessage()">
                     {{ sending() ? '⚡ Dispatching...' : '🚀 Dispatch Broadcast' }}
@@ -270,6 +291,30 @@
             </table>
         </div>
         }
+    </div>
+    }
+
+    <!-- Batch send confirm -->
+    @if (batchPreview(); as preview) {
+    <div class="modal-overlay" (click)="cancelBatchSend()">
+        <div class="modal-box" (click)="$event.stopPropagation()">
+            <app-modal-header title="Send Batch Email" (closed)="cancelBatchSend()"></app-modal-header>
+            <div class="modal-body">
+                <p>This email will go to <strong>{{ preview.recipients }}</strong> member(s).</p>
+                @if (preview.optedOut > 0) {
+                <p class="text-muted">{{ preview.optedOut }} member(s) opted out of email and will not get it.</p>
+                }
+                @if (preview.recipients === 0) {
+                <p class="text-muted">No member in the chosen years can receive this email.</p>
+                }
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" (click)="cancelBatchSend()">Cancel</button>
+                <button class="btn btn-accent" [disabled]="sending() || preview.recipients === 0" (click)="confirmBatchSend()">
+                    {{ sending() ? 'Queuing...' : 'Send' }}
+                </button>
+            </div>
+        </div>
     </div>
     }
 

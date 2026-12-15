@@ -615,7 +615,7 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
                 ),
                 const SizedBox(height: 24),
               ],
-              _buildSectionHeader('Communication Preferences'),
+              _buildSectionHeader('Email Preferences'),
               GlassContainer(
                 padding: EdgeInsets.zero,
                 child: Column(
@@ -623,14 +623,24 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
                     _buildToggle(
                         'NEW EVENT ANNOUNCEMENTS', 'notifyEventCreation'),
                     const Divider(color: Colors.white10, height: 1),
-                    _buildToggle('PARTICIPATION APPROVALS',
+                    _buildToggle('EVENT REGISTRATION APPROVED',
                         'notifyParticipationApproval'),
                     const Divider(color: Colors.white10, height: 1),
-                    _buildToggle(
-                        'REGISTRY UPDATE ALERTS', 'notifyRegistrationUpdate'),
+                    _buildToggle('EVENT REGISTRATION RECEIVED',
+                        'notifyRegistrationUpdate'),
                     const Divider(color: Colors.white10, height: 1),
                     _buildToggle(
-                        'RELEVANT COMMUNITY UPDATES', 'notifyRelevantUpdates'),
+                        'NEWS AND GENERAL UPDATES', 'notifyRelevantUpdates'),
+                    const Divider(color: Colors.white10, height: 1),
+                    _buildToggle(
+                        'COMMITTEE CHANGES', 'notifyCommitteeChanges'),
+                    const Padding(
+                      padding: EdgeInsets.fromLTRB(16, 8, 16, 12),
+                      child: Text(
+                        'Sign-in codes, payment receipts, election notices and membership status mail always send.',
+                        style: TextStyle(color: Colors.white38, fontSize: 10),
+                      ),
+                    ),
                   ],
                 ),
               ),

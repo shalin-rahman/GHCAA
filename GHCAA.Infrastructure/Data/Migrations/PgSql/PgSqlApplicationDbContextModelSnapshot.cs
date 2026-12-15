@@ -3772,6 +3772,101 @@ namespace GHCAA.Infrastructure.Data.Migrations.PgSql
                         });
                 });
 
+            modelBuilder.Entity("GHCAA.Domain.Models.MailBatch", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Audience")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("Channel")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("CreatedByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("CustomVarsJson")
+                        .HasColumnType("text");
+
+                    b.Property<int>("SkippedCount")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("TemplateCode")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.ToTable("MailBatches");
+                });
+
+            modelBuilder.Entity("GHCAA.Domain.Models.MailBatchRecipient", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("LastError")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int>("MailBatchId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("MemberId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("SentAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MemberId");
+
+                    b.HasIndex("Status");
+
+                    b.HasIndex("MailBatchId", "MemberId")
+                        .IsUnique();
+
+                    b.ToTable("MailBatchRecipients");
+                });
+
             modelBuilder.Entity("GHCAA.Domain.Models.Member", b =>
                 {
                     b.Property<int>("Id")
@@ -6350,6 +6445,31 @@ namespace GHCAA.Infrastructure.Data.Migrations.PgSql
                     b.Navigation("PostedBy");
                 });
 
+            modelBuilder.Entity("GHCAA.Domain.Models.MailBatch", b =>
+                {
+                    b.HasOne("GHCAA.Domain.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("GHCAA.Domain.Models.MailBatchRecipient", b =>
+                {
+                    b.HasOne("GHCAA.Domain.Models.MailBatch", "MailBatch")
+                        .WithMany("Recipients")
+                        .HasForeignKey("MailBatchId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("GHCAA.Domain.Models.Member", null)
+                        .WithMany()
+                        .HasForeignKey("MemberId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("MailBatch");
+                });
+
             modelBuilder.Entity("GHCAA.Domain.Models.MembershipDue", b =>
                 {
                     b.HasOne("GHCAA.Domain.Models.Member", "Member")
@@ -6790,6 +6910,11 @@ namespace GHCAA.Infrastructure.Data.Migrations.PgSql
             modelBuilder.Entity("GHCAA.Domain.Models.ForumTopic", b =>
                 {
                     b.Navigation("Posts");
+                });
+
+            modelBuilder.Entity("GHCAA.Domain.Models.MailBatch", b =>
+                {
+                    b.Navigation("Recipients");
                 });
 
             modelBuilder.Entity("GHCAA.Domain.Models.Member", b =>

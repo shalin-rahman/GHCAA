@@ -6,6 +6,7 @@ import { NotificationService } from '../../core/services/notification.service';
 import { LookupService } from '../../core/services/lookup.service';
 import { of, throwError } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
+import { EMAIL_PREFERENCES } from '../../core/constants/app.constants';
 
 describe('Profile Component', () => {
     let component: Profile;
@@ -76,6 +77,24 @@ describe('Profile Component', () => {
 
         expect(notificationServiceMock.error).not.toHaveBeenCalled();
         expect(component.saving()).toBe(false);
+    });
+
+    it('saves all five email preferences', async () => {
+        const toggles = fixture.nativeElement.querySelectorAll('.email-preferences app-notify-toggle input') as NodeListOf<HTMLInputElement>;
+        expect(toggles.length).toBe(EMAIL_PREFERENCES.length);
+        toggles.forEach(t => { t.checked = true; t.dispatchEvent(new Event('change')); });
+        toggles[4].checked = false;
+        toggles[4].dispatchEvent(new Event('change'));
+
+        await component.updateProfile({ invalid: false, control: { markAllAsTouched: vi.fn() } });
+
+        expect(profileServiceMock.updateProfile).toHaveBeenCalledWith(expect.objectContaining({
+            notifyEventCreation: true,
+            notifyParticipationApproval: true,
+            notifyRegistrationUpdate: true,
+            notifyRelevantUpdates: true,
+            notifyCommitteeChanges: false
+        }));
     });
 
     it('should add academic records', () => {

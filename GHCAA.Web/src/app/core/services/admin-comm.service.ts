@@ -42,6 +42,31 @@ export interface EmailLog {
     deliveryScope?: string;
 }
 
+export interface BatchPreview {
+    recipients: number;
+    optedOut: number;
+}
+
+export interface BatchQueued {
+    batchId: number;
+    recipients: number;
+    skipped: number;
+    message: string;
+}
+
+/** Pending counts rows not yet sent. Skipped counts members who opted out or were archived. */
+export interface BatchStatus {
+    id: number;
+    status: string;
+    recipients: number;
+    pending: number;
+    sent: number;
+    failed: number;
+    skipped: number;
+    createdAt: string;
+    completedAt?: string | null;
+}
+
 export interface CommunicationLogPage {
     items: EmailLog[];
     page: number;
@@ -70,8 +95,17 @@ export class AdminCommService {
         return this.http.get<EmailTemplate[]>(`${this.apiUrl}/templates`);
     }
 
-    sendBatch(dto: any): Observable<any> {
-        return this.http.post(`${this.apiUrl}/send-batch`, dto);
+    previewBatch(dto: any): Observable<BatchPreview> {
+        return this.http.post<BatchPreview>(`${this.apiUrl}/send-batch/preview`, dto);
+    }
+
+    // The API answers 202: the batch is queued and a background worker sends it.
+    sendBatch(dto: any): Observable<BatchQueued> {
+        return this.http.post<BatchQueued>(`${this.apiUrl}/send-batch`, dto);
+    }
+
+    getBatch(id: number): Observable<BatchStatus> {
+        return this.http.get<BatchStatus>(`${this.apiUrl}/batches/${id}`);
     }
 
     sendType(dto: any): Observable<any> {
