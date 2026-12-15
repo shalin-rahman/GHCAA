@@ -164,6 +164,11 @@ namespace GHCAA.Application.DTOs
         // Not nullable: the stored JSON drops nulls, so a null would read back as the default.
         [System.ComponentModel.DataAnnotations.Range(0, Constants.Credentials.MaxValidityMonths)]
         public int CredentialValidityMonths { get; init; } = Constants.Credentials.DefaultValidityMonths;
+        // 84.81. Days before a due date or an event start that ReminderSweep sends its reminder; 0 turns it off.
+        [System.ComponentModel.DataAnnotations.Range(0, Constants.Reminders.MaxDueLeadDays)]
+        public int DueReminderLeadDays { get; init; } = Constants.Reminders.DefaultDueLeadDays;
+        [System.ComponentModel.DataAnnotations.Range(0, Constants.Reminders.MaxEventLeadDays)]
+        public int EventReminderLeadDays { get; init; } = Constants.Reminders.DefaultEventLeadDays;
     }
 
     public record LocalizationDto

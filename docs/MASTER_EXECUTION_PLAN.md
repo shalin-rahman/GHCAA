@@ -39,7 +39,7 @@ IDs out of the active text (rule 9 in section 2).
   against the code; track H landed 2026-11-21. A new card uses the same form.
   `python scripts/backlog_inventory.py --card <session or item id>` prints a card skeleton and
   the tracker entry.
-- **Next session:** S14 (84.81 due and event reminders). S113, S112, S20 and S21 closed 2026-12-15 and S110 and S111 closed 2026-12-14, not committed yet; S13 closed 2026-12-08. Run the sequence in section 3 top to bottom. Do not skip ahead
+- **Next session:** S16 (88.2 and 88.3, one transaction per import run and row counts). S15 closed 2026-12-16; S14, S113, S112, S20 and S21 closed 2026-12-15 and S110 and S111 closed 2026-12-14, not committed yet; S13 closed 2026-12-08. Run the sequence in section 3 top to bottom. Do not skip ahead
   unless a card's "After" column is met and the owner asks.
 - **Owner answers 2026-11-13:** plan as session cards in this file; ER-17 stays gated at Scrutiny
   (closed the same day, see the log); the book is one batch at the end (track H), never inside a feature session; owner-gated
@@ -144,8 +144,8 @@ summary text and link in sync with that card. Run top to bottom.
 | S111 | done 2026-12-14, see log | [Completed; see progress log](#12-progress-log) | | | | |
 | S112 | done 2026-12-15, see log | [Completed; see progress log](#12-progress-log) | | | | |
 | S113 | done 2026-12-15, see log | [Completed; see progress log](#12-progress-log) | | | | |
-| S14 | 84.81 | [Send due and event reminders on schedule](#s14) | L | API, OrgConfig | 3 | S111, S13 |
-| S15 | 88.1 | [Make member imports unique, CSV-capable and idempotent](#s15) | L | API | 4 | S14 |
+| S14 | done 2026-12-15, see log | [Completed; see progress log](#12-progress-log) | | | | |
+| S15 | done 2026-12-16, see log | [Completed; see progress log](#12-progress-log) | | | | |
 | S16 | 88.2, 88.3 | [Make batch imports transactional and report row counts](#s16) | M | API | | S15 |
 | S17 | 88.5 (backend) | [Preview member imports and report cell errors](#s17) | M | API | | S16 |
 | S18 | 88.5 (grid) | [Build the shared editable import data grid](#s18) | M | web | | S17 |
@@ -305,107 +305,6 @@ Names on a card were checked against the code on 2026-11-14. A line number is a 
 by name. When a name on a card is not in the code, stop and ask; do not guess a replacement.
 
 ### Phase B. P1 items with no owner gate
-
-<a id="s14"></a>
-**S14 · 84.81 · L · migration 3**
-- Goal: a daily job sends one reminder for each unpaid due and each approved event registration
-  inside a lead window set in OrgConfig, and never sends the same reminder twice.
-- Before you start: S111 closed (it adds the mail preference check this job must ask) and S13
-  closed (it adds `Cancelled`, which this job must skip). Migration 2a of the ledger (section 7) is
-  applied locally.
-- Read (only these): `GHCAA.API/Services/ExpiredRevokeSweep.cs` (the pattern to copy, and where it
-  is registered in `Program.cs`); `GHCAA.Domain/Models/MembershipDue.cs`, `EventRegistration.cs`;
-  `WorkflowDto` in `GHCAA.Application/DTOs/OrgConfigDto.cs` (line 144); `TemplateCodes` and
-  `MailKinds` in `GHCAA.Domain/Constants.cs` (line 80); `IMailPreferenceService.MayReceiveAsync`
-  from S111; the newest migration `20261112120000_AddElectionFormPrints`
-  with its `.Designer.cs` as the shape to copy; memory `gotcha_orgconfig_feature_flag_default_drift`.
-- Change (only these files): `MembershipDue.cs`, `EventRegistration.cs`;
-  `GHCAA.Infrastructure/Data/Migrations/PgSql/<timestamp>_AddReminderSentMarks.cs` (new) with its
-  `.Designer.cs` (new) and `PgSqlApplicationDbContextModelSnapshot.cs`; `OrgConfigDto.cs`;
-  `GHCAA.API/Services/ReminderSweep.cs` (new); `GHCAA.API/Program.cs` (one registration line);
-  `GHCAA.Domain/Constants.cs` (template code, only if missing);
-  `GHCAA.Tests/Services/ReminderSweepTests.cs` (new);
-  `GHCAA.Tests/OrgConfig/golden/org-config-ghc.golden.json`; `docs/CONFIG_DRIVEN_FRAMEWORK.md`;
-  `docs/TODO.md`; the ledger row in section 7.
-- Do not touch: `Seed/*.json`; `appsettings*.json`; `ExpiredRevokeSweep.cs`; push notifications
-  (84.61 adds them later).
-- Steps:
-  1. Add `DateTime? ReminderSentAt` to both models. -> check: build.
-  2. Write the migration by hand: two nullable `timestamp with time zone` columns, `Down` drops
-     them. Copy the `.Designer.cs` from the model and update the snapshot. Never run
-     `ef migrations add` then `remove`. -> check: a fresh local PostgreSQL database migrates, and
-     the migration reruns clean (rule 5).
-  3. `WorkflowDto`: `DueReminderLeadDays` (int, default 14, `[Range(0, 365)]`) and
-     `EventReminderLeadDays` (int, default 2, `[Range(0, 60)]`); 0 turns that reminder off. Update
-     the golden as its test says, and `CONFIG_DRIVEN_FRAMEWORK.md`. -> check: the golden test passes.
-  4. `ReminderSweep`: a hosted service that runs once a day like `ExpiredRevokeSweep`, with the
-     work in a public method `RunOnceAsync(DateTime utcNow, CancellationToken)` so tests call it.
-     Dues: `IsPaid == false`, `ReminderSentAt == null`, `DueDate` from today to today plus the lead
-     days. Registrations: `Approved`, `ReminderSentAt == null`, event start in the same kind of
-     window. Send the email, then set `ReminderSentAt`; save after each item so a crash does not
-     resend the ones already sent. A failed send leaves the mark empty. A due reminder uses the
-     always-sent membership status kind (D8). An event reminder first calls
-     `MayReceiveAsync(memberId, kind)` with the kind for `NotifyRegistrationUpdate`, the flag
-     `NotificationService` already uses for registration notices; if it refuses, skip the member
-     and leave the mark empty. -> check: tests.
-  5. Register it in `Program.cs` beside `ExpiredRevokeSweep`. -> check: the API starts.
-- Contract: no route. `WorkflowDto` gains two fields; record them in `docs/API_CONTRACT_REGISTRY.md`.
-- Tests: `ReminderSweepTests.cs` :: `Due_DayBeforeWindow_NoMail`, `Due_FirstDayOfWindow_OneMail`,
-  `Due_LastDayOfWindow_OneMail`, `Due_Paid_NoMail`, `SecondRun_SendsNothing`, `LeadZero_SendsNothing`,
-  `Event_ApprovedInsideWindow_OneMail`, `Event_PendingOrCancelled_NoMail`,
-  `FailedSend_LeavesMarkEmpty`, `Event_MemberOptedOut_NoMail`, `Due_MemberOptedOut_StillSent`.
-- Run: `dotnet test GHCAA.Tests/GHCAA.Tests.csproj --filter "FullyQualifiedName~ReminderSweepTests|FullyQualifiedName~OrgConfigGoldenSnapshotTests"`;
-  `python scripts/ci-local.py --only backend`; `python scripts/ci-local.py --only contract`; then
-  the code-reviewer pass on the migration.
-- Done when: the eleven tests pass; the migration dry run is recorded; 84.81 DONE; ledger row 3 marked.
-- Stop and ask if: no email template for a due or an event reminder exists in the database seed.
-  Default: reuse `FEE_REMINDER` for dues, and for events send through the existing generic
-  notification email; do not edit `Seed/*.json`. Also stop if the golden has no regeneration path.
-
-<a id="s15"></a>
-**S15 · 88.1 · L · migration 4**
-- Goal: `MembershipNumber` is unique in the database, the import takes `.csv` beside `.xlsx`, and a
-  rerun adds no second academic, professional, payment, user or role row.
-- Before you start: S14 closed (migration order). Run on local PostgreSQL:
-  `SELECT "MembershipNumber", count(*) FROM "Members" WHERE "MembershipNumber" IS NOT NULL GROUP BY 1 HAVING count(*) > 1;`
-  and record the result in the 88.1 entry.
-- Read (only these): `docs/specs/008-idempotent-member-batch-import/spec.md` FR-1 to FR-3 and
-  `plan.md`; `GHCAA.Infrastructure/Services/MemberImportService.cs`;
-  `GHCAA.API/Controllers/MemberImportController.cs`; `GHCAA.Application/DTOs/MemberImportDtos.cs`;
-  `GHCAA.Infrastructure/Data/Configurations/MemberConfiguration.cs`.
-- Change (only these files): `MemberConfiguration.cs`;
-  `GHCAA.Infrastructure/Data/Migrations/PgSql/<timestamp>_AddMembershipNumberUniqueIndex.cs` (new)
-  with its `.Designer.cs` (new) and `PgSqlApplicationDbContextModelSnapshot.cs`;
-  `MemberImportService.cs`, `MemberImportController.cs`;
-  `GHCAA.Tests/Services/MemberImportServiceTests.cs`;
-  `docs/specs/008-idempotent-member-batch-import/tasks.md` (tick boxes); `docs/TODO.md`; ledger row 4.
-- Do not touch: the response DTO (S16 changes it); the transaction scope (S16); the column map of
-  the `.xlsx` path; `Seed/*.json`.
-- Steps:
-  1. `MemberConfiguration.cs`: unique index on `MembershipNumber`, filtered to non-null values.
-     -> check: build.
-  2. Migration by hand. `Up` starts with a `DO` block that raises an exception listing the
-     duplicate numbers when any exist, then creates the filtered unique index. `Down` drops the
-     index. -> check: on a database with a planted duplicate the migration stops with the list; on a
-     clean one it applies and reruns clean (rule 5).
-  3. Accept `.csv`: same headers and column map as `.xlsx`, UTF-8 with or without BOM, quoted
-     fields. An unknown extension gives 400. -> check: tests.
-  4. For each member, insert each related row only when no row with the natural key from spec 008
-     exists. AcademicRecord, ProfessionalRecord, PaymentHistory, User and UserRoles are each
-     checked. -> check: tests.
-- Contract: `POST api/admin/members/import` now accepts `.csv` as well; same response. Record it in
-  `docs/API_CONTRACT_REGISTRY.md`.
-- Tests: `MemberImportServiceTests.cs` :: `Import_Csv_SameResultAsXlsx`,
-  `Import_CsvWithBomAndQuotedCommas_Parses`, `Rerun_DoesNotDuplicateAcademicRecords`,
-  `Rerun_DoesNotDuplicateProfessionalRecords`, `Rerun_DoesNotDuplicatePaymentHistory`,
-  `Rerun_DoesNotDuplicateUsersOrRoles`; `MemberImportControllerTests.cs` ::
-  `Import_UnknownExtension_Returns400`. Tag `[Category("FR-1")]` to `FR-3` of spec 008 as fits.
-- Run: `dotnet test GHCAA.Tests/GHCAA.Tests.csproj --filter "FullyQualifiedName~MemberImport"`;
-  `python scripts/ci-local.py --only backend`; then the code-reviewer pass on the migration.
-- Done when: the seven tests pass; both migration runs are recorded; 88.1 DONE; ledger row 4 marked.
-- Stop and ask if: the local or preprod data has duplicate membership numbers, or spec 008 names no
-  natural key for one of the five tables. Default for the first: stop; the owner decides which row
-  keeps the number. For the second: stop and ask; do not invent a key.
 
 <a id="s16"></a>
 **S16 · 88.2, 88.3 · M**
@@ -3865,7 +3764,7 @@ the code does not have, or already has:
 Added 2026-11-17 from the public and admin site reviews. Design: `docs/specs/029-public-admin-member-experience-gaps/`
 (spec, plan and task list for Work Package 100). Owner, 2026-11-17: the sessions run by their
 dependencies, so their rows sit in phases B, F and G of section 3 and only the cards are kept
-together here. S111 runs before S14 (84.81, dues and event reminders) so reminders use the same
+together here. S111 ran before S14 (dues and event reminders, closed 2026-12-15) so reminders use the same
 mail check: dues reminders always send and event reminders follow the member's preference. The
 owner answered D1 to D8 of spec 029 on 2026-11-17.
 
@@ -4901,8 +4800,8 @@ One at a time, in this order. Each takes a timestamp later than the row above.
 | 1 | `20261021100000_AddEcPositions`, `20261021110000_RetireEcPositionLookups`, `20261021120000_AddElectionFormFields` | built | Local PostgreSQL checked; preprod at G-REL |
 | 2 | `20261112120000_AddElectionFormPrints` | built | Local PostgreSQL checked; preprod at G-REL |
 | 2a | `20261215120000_AddMailBatches` (batch and recipient rows) | built | Local PostgreSQL checked 2026-12-15; preprod at G-REL |
-| 3 | `AddReminderSentMarks` | S14 | |
-| 4 | `AddMembershipNumberUniqueIndex` | S15 | |
+| 3 | `20261215130000_AddReminderSentMarks` | built | Local PostgreSQL checked 2026-12-15; preprod at G-REL |
+| 4 | `20261216120000_AddMembershipNumberUniqueIndex` | built | Local PostgreSQL checked 2026-12-16; preprod at G-REL |
 | 5 | `AddNominationPhotoApproval` | S22 | |
 | 6 | `ElectionF2` | S24 | |
 | 7 | `AddMeetings` | S34 | |
@@ -4964,7 +4863,7 @@ Each opens with a line that says so.
 | `docs/WHITE_LABEL_PLAN.md` | ADR-1 to ADR-5, phases A to F, verification | 62.2, 62.41, 62.42 |
 | `docs/specs/025-org-config-pack-export-import/plan.md` | Export and import shape | 62.56 |
 | `docs/specs/022-configurable-approval-workflows/plan.md` | Approval workflow steps | 92.1 to 92.5 |
-| `docs/specs/008-idempotent-member-batch-import/plan.md` | Import gaps and checks | 88.1 to 88.5 |
+| `docs/specs/008-idempotent-member-batch-import/plan.md` | Import gaps and checks | 88.2 to 88.5 |
 | `docs/specs/004-pending-work-packages/plan.md` | Per-item slices and dependency reasons | Streams N2 to N8 |
 | `docs/specs/009-campaigns-scholarships-archive/plan.md` | WP37 history | 84.27 |
 | `docs/specs/024-performance/plan.md` | Performance phases | 98.7, 98.43 |
@@ -5233,6 +5132,8 @@ brief asks for it.
 | 2026-12-15 | 37.16f (S20), DONE | `Constants.Membership.VotingTypes` (Founding, Executive, General) is the one rule; the roll freeze filters on it in SQL and the amendment vote calls `MembershipRules.IsVotingMember`. Focused backend run: 335 of 335 | `Constants.cs`, `MembershipRules.cs`, `ElectionService.cs`, `GovernanceService.cs`, `MembershipRulesTests.cs`, `ElectionServiceTests.cs`, `GovernanceServiceTests.cs` |
 | 2026-12-15 | 37.16g (S21), DONE | Declare seats winners through `EcMemberAssigner`, the manual assignment checks. A refusal undoes the declare (and a two-person approval's claim) and returns 409 `COMMITTEE_REFUSED` with the reason. Owner: a lapsed winner is refused; no SuperAdmin override, fix the cause and declare again. Focused backend 335 of 335, mobile screen test 19 of 19, `ci-local --only contract` 4 of 4. ReadCommitted race with manual assignment left in the 37.16g entry | `EcMemberAssigner.cs`, `ElectionService.cs`, `GovernanceService.cs`, `ElectionsController.cs`, `Constants.cs`, `ElectionServiceTests.cs`, `ElectionApprovalServiceTests.cs`, `ElectionsControllerTests.cs`, `election_management_screen.dart`, `election_management_screen_test.dart`, `API_CONTRACT_REGISTRY.md` |
 | 2026-12-15 | 100.4 (S113) and 100.3, DONE | `POST send-batch/preview` returns recipient and opted-out counts from the send's own query. `send-batch` writes a batch row and one recipient row per member (migration `20261215120000_AddMailBatches`, ledger row 2a) and answers 202 with the batch id; `MailBatchWorker` recovers rows a stopped server left in Sending as Failed (never resent), then claims 50 Pending rows at a time with one update every 10 seconds. `GET batches/{id}` gives status and counts. Web: confirm dialog with the counts before anything is queued, then a progress bar polled every 3 seconds; the opted-out count closes 100.3. `send-type` and `send-custom` replies now say "sent", since they still send inline. Mobile has no batch screen, so no change. Render's single sleeping instance is fine: queued rows wait and resume on wake. Outside the card's file list: `ICommunicationService.cs`, `EmailDtos.cs`, `Constants.cs`, `app.constants.ts`. code-reviewer on the migration: no findings. Migration applied on local PostgreSQL. Browser check with a mocked API. Backend batch and communication tests, web type-check and the comm specs pass | `MailBatch.cs`, `MailBatchRecipient.cs`, `ApplicationDbContext.cs`, `20261215120000_AddMailBatches.cs` and Designer, snapshot, `Constants.cs`, `EmailDtos.cs`, `ICommunicationService.cs`, `CommunicationService.cs`, `CommunicationController.cs`, `MailBatchWorker.cs`, `Program.cs`, `MailBatchWorkerTests.cs`, `CommunicationServiceTests.cs`, `CommunicationControllerTests.cs`, `admin-comm.ts`, `admin-comm.html`, `admin-comm.spec.ts`, `admin-comm.service.ts`, `admin-comm.service.spec.ts`, `app.constants.ts`, `API_CONTRACT_REGISTRY.md`, `docs/TODO.md`, this file |
+| 2026-12-15 | 84.81 (S14), DONE | `ReminderSweep` runs at start and every 24 hours. It sends `FEE_REMINDER` once per unpaid due and one plain email per approved event registration inside the OrgConfig lead window (`dueReminderLeadDays` 14, `eventReminderLeadDays` 2, 0 turns one off), and saves `ReminderSentAt` only after a send that went out. Owner chose the generic email for events, no new template. Migration `20261215130000_AddReminderSentMarks` (ledger row 3) dry-run on a fresh DB and a GHCAADB_v2 copy: apply, re-apply, rollback, apply. Release API start check on a migrated scratch DB. code-reviewer: a failed event send was marked and a failed save blocked later items; both fixed with tests. `ReminderSweepTests` 13 of 13, `ci-local --only backend` 7 of 7, `--only contract` 4 of 4 | `MembershipDue.cs`, `EventRegistration.cs`, `OrgConfigDto.cs`, `Constants.cs`, `Program.cs`, `ReminderSweep.cs`, `ReminderSweepTests.cs`, `20261215130000_AddReminderSentMarks.cs` and Designer, snapshot, `org-config-ghc.golden.json`, `CONFIG_DRIVEN_FRAMEWORK.md`, `API_CONTRACT_REGISTRY.md`, `docs/TODO.md`, this file |
+| 2026-12-16 | 88.1 (S15), DONE | Import reads `.csv` (UTF-8, BOM, quoted fields) as well as `.xlsx`. Owner: on duplicate membership numbers the non-archived row keeps the number, else the highest Id; the rest are set to NULL. Pre-check found two groups across members 795 to 803; dry run kept 802 and 803 and cleared 795 to 801. Migration `20261216120000_AddMembershipNumberUniqueIndex` (ledger row 4, filtered unique index) dry-run on a fresh DB and a GHCAADB_v2 copy: apply, re-apply, rollback, apply; rollback cannot restore cleared numbers. Owner: imported payments are Pending `ManualReceipt` with note "Imported" for an admin to verify; no transaction ID gives `IMPORT-<NID>-<yyyyMMdd>`. A number held by another member skips the row (FR-2); reruns add no payment, academic, professional, user or role row (FR-3). code-reviewer: two majors fixed (two rows for one existing member shared a tracked entity; a rejected update row kept new child records), plus a guarded final save, fixed date formats, CSV lone CR and mid-field quote, a file-open guard and the empty-file 400. MemberImport tests 38 of 38, full backend 2260 passed, 1 skipped | `MemberImportService.cs`, `MemberImportController.cs`, `Constants.cs`, `MemberConfiguration.cs`, `20261216120000_AddMembershipNumberUniqueIndex.cs` and Designer, snapshot, `MemberImportServiceTests.cs`, `MemberImportControllerTests.cs`, `API_CONTRACT_REGISTRY.md`, spec 008 `tasks.md`, `docs/TODO.md`, this file |
 <!-- backlog-check: on -->
 
 ## 13. History

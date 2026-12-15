@@ -12,6 +12,18 @@ remove or rename). This file is the *record* of each time that rule was
 applied — one entry per change, so a client left behind is visible at a
 glance.
 
+### 2026-12-16 — POST /api/admin/members/import
+- Change: additive. The upload may be a `.csv` file as well as `.xlsx`, with the same headers and column map. CSV is read as UTF-8 with or without BOM and allows quoted fields. Any other extension answers 400, and an empty or missing file answers 400 "No file uploaded". A CSV one over 10 MB or one with NUL bytes (UTF-16 included) answers 400. Four new optional mapping targets add one payment row per member: `PaymentAmount`, `PaymentTransactionId`, `PaymentDate` (`dd-MM-yyyy`, `dd/MM/yyyy` or `yyyy-MM-dd`, read day first) and `PaymentCategory` (default `MembershipFee`). An imported payment is `Pending` with method `ManualReceipt` and note "Imported", so an admin verifies it. With no transaction ID the server makes `IMPORT-<NID>-<yyyyMMdd>`. A rerun adds no second payment, academic, professional, user or role row. A row whose membership number belongs to another member, or repeats one used earlier in the file, is skipped with an error. Response shape unchanged.
+- Reason: TODO 88.1, plan session S15.
+- Web: no change yet. The import modal still accepts `.xlsx` only and offers no payment targets; recorded for S16 to S18 in the 88.1 entry.
+- Mobile: no change. The mobile app has no import screen.
+
+### 2026-12-15 — GET /api/config, PUT /api/config (WorkflowDto)
+- Change: additive. `workflow` gains `dueReminderLeadDays` (int, default 14, 0 to 365) and `eventReminderLeadDays` (int, default 2, 0 to 60). A value out of range answers 400. 0 turns that reminder off. No route changes; the new daily `ReminderSweep` reads both.
+- Reason: TODO 84.81, plan session S14.
+- Web: no change. The model does not list the fields, but the settings save spreads the stored `workflow` object, so the values survive a save.
+- Mobile: no change. The mobile config model reads named keys only and never writes the config.
+
 ### 2026-12-15 — POST /api/admin/comm/send-batch/preview, POST /api/admin/comm/send-batch, GET /api/admin/comm/batches/{id}
 - Change: `POST send-batch/preview` is new. It takes the same body as `send-batch` (`passingYears`, `templateCode`), sends nothing, and answers 200 `{ recipients, optedOut }` from the same member query the send uses. `send-batch` now answers **202** instead of 200, with `{ batchId, recipients, skipped, message }`. It writes one batch row and one recipient row per member who may get the mail, and a background worker (`MailBatchWorker`, every 10 seconds, 50 rows at a time) sends them. An unknown template answers 400 on both routes. `GET batches/{id}` is new and answers 200 `{ id, status, recipients, pending, sent, failed, skipped, createdAt, completedAt }`, or 404. `status` is `Queued` until no row is waiting, then `Completed`. `recipients` counts the queued rows; `skipped` adds the members left out at queue time to rows skipped at send time (archived or opted out since). A row that was being sent when the server stopped is marked failed and not sent again, so no member gets the mail twice. The `send-type` and `send-custom` messages now say "sent" instead of "queued", since those routes still send inside the request.
 - Reason: TODO 100.4, plan session S113.

@@ -65,5 +65,59 @@ namespace GHCAA.Tests.Controllers
             Assert.That(problemResult!.StatusCode, Is.EqualTo(StatusCodes.Status400BadRequest));
             _importServiceMock.Verify(x => x.ImportMembersAsync(It.IsAny<MemberImportRequestDto>(), It.IsAny<CancellationToken>()), Times.Never);
         }
+
+        [Category("FR-1")]
+        [Test]
+        public async Task Import_UnknownExtension_Returns400()
+        {
+            var request = new MemberImportRequestDto { ExcelFile = CreateFormFile("members.xls", "application/vnd.ms-excel") };
+
+            var result = await _controller.Import(request, CancellationToken.None);
+
+            Assert.That((result as ObjectResult)!.StatusCode, Is.EqualTo(StatusCodes.Status400BadRequest));
+            _importServiceMock.Verify(x => x.ImportMembersAsync(It.IsAny<MemberImportRequestDto>(), It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        [Test]
+        public async Task Import_EmptyFile_Returns400NoFileUploaded()
+        {
+            var file = new FormFile(new MemoryStream(), 0, 0, "ExcelFile", "members.csv");
+            var request = new MemberImportRequestDto { ExcelFile = file };
+
+            var result = await _controller.Import(request, CancellationToken.None);
+
+            var problem = (result as ObjectResult)!;
+            Assert.That(problem.StatusCode, Is.EqualTo(StatusCodes.Status400BadRequest));
+            Assert.That((problem.Value as ProblemDetails)!.Detail, Does.Contain("No file uploaded"));
+        }
+
+        [Category("FR-1")]
+        [Test]
+        public async Task Import_Csv_SkipsSpreadsheetSignatureCheckAndImports()
+        {
+            var bytes = System.Text.Encoding.UTF8.GetBytes("Name,NationalId\nAyesha,1990111222\n");
+            var file = new FormFile(new MemoryStream(bytes), 0, bytes.Length, "ExcelFile", "members.csv");
+            var request = new MemberImportRequestDto { ExcelFile = file };
+            _importServiceMock.Setup(x => x.ImportMembersAsync(request, It.IsAny<CancellationToken>()))
+                              .ReturnsAsync(new MemberImportResultDto { SuccessCount = 1 });
+
+            var result = await _controller.Import(request, CancellationToken.None);
+
+            Assert.That(result, Is.InstanceOf<OkObjectResult>());
+            _fileValidationServiceMock.Verify(x => x.Validate(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<long>(), It.IsAny<FileCategory>(), It.IsAny<long>()), Times.Never);
+        }
+
+        [Category("Security")]
+        [Test]
+        public async Task Import_CsvWithNulBytes_Returns400()
+        {
+            var bytes = new byte[] { 0x4D, 0x5A, 0x00, 0x01 };
+            var request = new MemberImportRequestDto { ExcelFile = new FormFile(new MemoryStream(bytes), 0, bytes.Length, "ExcelFile", "members.csv") };
+
+            var result = await _controller.Import(request, CancellationToken.None);
+
+            Assert.That((result as ObjectResult)!.StatusCode, Is.EqualTo(StatusCodes.Status400BadRequest));
+            _importServiceMock.Verify(x => x.ImportMembersAsync(It.IsAny<MemberImportRequestDto>(), It.IsAny<CancellationToken>()), Times.Never);
+        }
     }
 }

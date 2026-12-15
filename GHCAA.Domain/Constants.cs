@@ -525,6 +525,16 @@ namespace GHCAA.Domain
         // 98.14. How long each log table keeps its rows. Periods agreed 2026-10-14. Election tables
         // are never trimmed (37.12s, the ten-year rule), and neither is an election audit row in
         // ActivityLogs: every election audit type starts with KeptActivityTypePrefix.
+        // 84.81. Defaults and limits for the WorkflowDto reminder lead days.
+        public static class Reminders
+        {
+            public const int SweepHours = 24;
+            public const int DefaultDueLeadDays = 14;
+            public const int MaxDueLeadDays = 365;
+            public const int DefaultEventLeadDays = 2;
+            public const int MaxEventLeadDays = 60;
+        }
+
         public static class Retention
         {
             public const int SweepHours = 24;
@@ -578,6 +588,20 @@ namespace GHCAA.Domain
                 Enums.MembershipType.Executive,
                 Enums.MembershipType.General,
             };
+        }
+
+        public static class MemberImport
+        {
+            // Mapping targets that write a PaymentHistory row instead of a Member field (spec 008 FR-3).
+            public const string PaymentAmountTarget = "PaymentAmount";
+            public const string PaymentTransactionIdTarget = "PaymentTransactionId";
+            public const string PaymentDateTarget = "PaymentDate";
+            public const string PaymentCategoryTarget = "PaymentCategory";
+            public const string ImportedPaymentNote = "Imported";
+            public const string CsvExtension = ".csv";
+            public const string XlsxExtension = ".xlsx";
+            public const long MaxFileBytes = 10 * 1024 * 1024;
+            public static readonly string[] PaymentDateFormats = { "dd-MM-yyyy", "dd/MM/yyyy", "yyyy-MM-dd" };
         }
 
         public static class Governance

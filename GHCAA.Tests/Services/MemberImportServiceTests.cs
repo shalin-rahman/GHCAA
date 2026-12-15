@@ -318,6 +318,360 @@ public class MemberImportServiceTests : TestBase
         emails.Should().OnlyHaveUniqueItems("the unique index on Email must not be violated by an import");
     }
 
+    // ---- 88.1: CSV, membership number collisions, reruns, payments --------------------
+
+    private static IFormFile CsvFile(string content, bool withBom = false)
+    {
+        var bytes = System.Text.Encoding.UTF8.GetBytes(content);
+        if (withBom) bytes = System.Text.Encoding.UTF8.GetPreamble().Concat(bytes).ToArray();
+        return new FormFile(new MemoryStream(bytes), 0, bytes.Length, "ExcelFile", "members.csv");
+    }
+
+    private static Dictionary<string, string> PaymentMapping() => new(StandardMapping())
+    {
+        ["Amount"] = Constants.MemberImport.PaymentAmountTarget,
+        ["PaidOn"] = Constants.MemberImport.PaymentDateTarget,
+    };
+
+    private async Task<MemberImportResultDto> ImportTwiceAsync(Func<IFormFile> file, Dictionary<string, string> mapping)
+    {
+        await _service.ImportMembersAsync(Request(file(), mapping));
+        DetachAll();
+        var second = await _service.ImportMembersAsync(Request(file(), mapping));
+        DetachAll();
+        return second;
+    }
+
+    [Test]
+    [Category("FR-1")]
+    public async Task Import_Csv_SameResultAsXlsx()
+    {
+        string[] headers = ["Name", "NationalId", "Mail", "Mobile"];
+        var xlsx = await _service.ImportMembersAsync(Request(
+            BuildWorkbook(headers, ["Ayesha Rahman", "1990111222", "ayesha@example.com", "01711000111"]), StandardMapping()));
+        var csv = await _service.ImportMembersAsync(Request(
+            CsvFile("Name,NationalId,Mail,Mobile\nKarim Uddin,1990333444,karim@example.com,01711000222\n"), StandardMapping()));
+
+        csv.SuccessCount.Should().Be(xlsx.SuccessCount).And.Be(1);
+        csv.FailureCount.Should().Be(xlsx.FailureCount);
+        var member = await _context.Members.AsNoTracking().FirstAsync(m => m.NID == "1990333444");
+        member.FullName.Should().Be("Karim Uddin");
+        member.Email.Should().Be("karim@example.com");
+        member.MembershipNumber.Should().Be("GHC-1990333444");
+    }
+
+    [Test]
+    [Category("FR-1")]
+    public async Task Import_CsvWithBomAndQuotedCommas_Parses()
+    {
+        var csv = "Name,NationalId,Mail,Mobile,Address\r\n"
+                  + "\"Rahman, Ayesha \"\"Mitu\"\"\",0012345678,ayesha@example.com,01711000111,\"House 4,\r\nRoad 7\"\r\n";
+
+        var mapping = StandardMapping();
+        mapping["Address"] = nameof(Member.PresentAddress);
+        var result = await _service.ImportMembersAsync(Request(CsvFile(csv, withBom: true), mapping));
+
+        result.SuccessCount.Should().Be(1);
+        var member = await _context.Members.AsNoTracking().FirstAsync();
+        member.FullName.Should().Be("Rahman, Ayesha \"Mitu\"");
+        member.NID.Should().Be("0012345678", "CSV cells stay text so leading zeros survive");
+        member.PresentAddress.Should().Be("House 4,\r\nRoad 7");
+    }
+
+    [Test]
+    public void ReadCsvRecords_HandlesEmptyFieldsAndMissingFinalNewline()
+    {
+        var records = MemberImportService.ReadCsvRecords(new StringReader("a,,c\n\"\",x")).ToList();
+
+        records.Should().HaveCount(2);
+        records[0].Should().Equal("a", "", "c");
+        records[1].Should().Equal("", "x");
+    }
+
+    [Test]
+    [Category("FR-2")]
+    public async Task Import_RejectsRow_WhenMembershipNumberBelongsToAnotherMember()
+    {
+        var holder = await CreateAndSaveTestMemberAsync("Holder", "holder@example.com", "01700000001", "1111111111");
+        holder.MembershipNumber = "GHC-2222222222";
+        await _context.SaveChangesAsync();
+        DetachAll();
+
+        var result = await _service.ImportMembersAsync(Request(
+            BuildWorkbook(["Name", "NationalId", "Mail", "Mobile"],
+                ["Newcomer", "2222222222", "new@example.com", "01711000111"],
+                ["Other", "3333333333", "other@example.com", "01711000222"]),
+            StandardMapping()));
+
+        result.SuccessCount.Should().Be(1, "the colliding row is skipped and the rest of the batch still saves");
+        result.FailureCount.Should().Be(1);
+        result.Errors.Should().Contain(e => e.Contains("Row 2") && e.Contains("GHC-2222222222"));
+        (await _context.Members.AnyAsync(m => m.NID == "2222222222")).Should().BeFalse();
+    }
+
+    [Test]
+    [Category("FR-2")]
+    public async Task Import_RejectedUpdateRow_LeavesExistingMemberUnchanged()
+    {
+        var holder = await CreateAndSaveTestMemberAsync("Holder", "holder@example.com", "01700000001", "1111111111");
+        holder.MembershipNumber = "TAKEN-1";
+        var existing = await CreateAndSaveTestMemberAsync("Old Name", "old@example.com", "01700000002", "2222222222");
+        await _context.SaveChangesAsync();
+        DetachAll();
+
+        var mapping = StandardMapping();
+        mapping["Number"] = nameof(Member.MembershipNumber);
+        var result = await _service.ImportMembersAsync(Request(
+            BuildWorkbook(["Name", "NationalId", "Mail", "Mobile", "Number"],
+                ["New Name", "2222222222", "new@example.com", "01711000111", "TAKEN-1"]),
+            mapping));
+
+        result.FailureCount.Should().Be(1);
+        var member = await _context.Members.AsNoTracking().FirstAsync(m => m.Id == existing.Id);
+        member.FullName.Should().Be("Old Name");
+        member.Email.Should().Be("old@example.com");
+    }
+
+    [Test]
+    [Category("FR-2")]
+    public async Task Import_RejectsSecondRow_WhenTwoRowsShareAMembershipNumber()
+    {
+        var mapping = StandardMapping();
+        mapping["Number"] = nameof(Member.MembershipNumber);
+        var result = await _service.ImportMembersAsync(Request(
+            BuildWorkbook(["Name", "NationalId", "Mail", "Mobile", "Number"],
+                ["First", "1990111222", "first@example.com", "01711000111", "SAME-1"],
+                ["Second", "1990333444", "second@example.com", "01711000222", "SAME-1"]),
+            mapping));
+
+        result.SuccessCount.Should().Be(1);
+        result.Errors.Should().Contain(e => e.Contains("Row 3") && e.Contains("SAME-1"));
+    }
+
+    [Test]
+    [Category("FR-3")]
+    public async Task Rerun_DoesNotDuplicateAcademicRecords()
+    {
+        var mapping = StandardMapping();
+        mapping["Cert"] = "GHCLastCertificate";
+        mapping["Year"] = "GHCLastCertificatePassingYear";
+
+        await ImportTwiceAsync(() => BuildWorkbook(["Name", "NationalId", "Mail", "Mobile", "Cert", "Year"],
+            ["Ayesha Rahman", "1990111222", "ayesha@example.com", "01711000111", "HSC", "2010"]), mapping);
+
+        var member = await _context.Members.Include(m => m.AcademicHistory).AsNoTracking().FirstAsync();
+        member.AcademicHistory.Should().HaveCount(1);
+    }
+
+    [Test]
+    [Category("FR-3")]
+    public async Task Rerun_DoesNotDuplicateProfessionalRecords()
+    {
+        var mapping = StandardMapping();
+        mapping["Job"] = "Designation";
+        mapping["Sector"] = "ProfessionalSector";
+
+        await ImportTwiceAsync(() => BuildWorkbook(["Name", "NationalId", "Mail", "Mobile", "Job", "Sector"],
+            ["Ayesha Rahman", "1990111222", "ayesha@example.com", "01711000111", "Engineer", "Private"]), mapping);
+
+        var member = await _context.Members.Include(m => m.ProfessionalHistory).AsNoTracking().FirstAsync();
+        member.ProfessionalHistory.Should().HaveCount(1);
+    }
+
+    [Test]
+    [Category("FR-3")]
+    public async Task Rerun_DoesNotDuplicateUsersOrRoles()
+    {
+        _userService.Setup(x => x.CreateUserAccountAsync(It.IsAny<int>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Returns(async (int memberId, string username, string _, CancellationToken ct) =>
+            {
+                var user = new User { MemberId = memberId, Username = username, PasswordHash = "hash" };
+                _context.Users.Add(user);
+                await _context.SaveChangesAsync(ct);
+                return user;
+            });
+
+        await ImportTwiceAsync(() => BuildWorkbook(["Name", "NationalId", "Mail", "Mobile"],
+            ["Ayesha Rahman", "1990111222", "ayesha@example.com", "01711000111"]), StandardMapping());
+
+        var memberId = (await _context.Members.AsNoTracking().FirstAsync()).Id;
+        var users = await _context.Users.Include(u => u.Roles).AsNoTracking().Where(u => u.MemberId == memberId).ToListAsync();
+        users.Should().ContainSingle();
+        users[0].Roles.Count(r => r.Name == Constants.Roles.Member).Should().Be(1);
+        _userService.Verify(x => x.CreateUserAccountAsync(It.IsAny<int>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Test]
+    [Category("FR-3")]
+    public async Task Rerun_DoesNotDuplicatePaymentHistory()
+    {
+        await ImportTwiceAsync(() => BuildWorkbook(["Name", "NationalId", "Mail", "Mobile", "Amount", "PaidOn"],
+            ["Ayesha Rahman", "1990111222", "ayesha@example.com", "01711000111", "500", "15-12-2026"]), PaymentMapping());
+
+        var payments = await _context.PaymentHistories.AsNoTracking().ToListAsync();
+        payments.Should().ContainSingle();
+        payments[0].TransactionId.Should().Be("IMPORT-1990111222-20261215");
+    }
+
+    [Test]
+    [Category("FR-3")]
+    public async Task Rerun_WithTransactionId_DoesNotDuplicatePaymentHistory()
+    {
+        var mapping = PaymentMapping();
+        mapping["Tx"] = Constants.MemberImport.PaymentTransactionIdTarget;
+
+        var second = await ImportTwiceAsync(() => BuildWorkbook(["Name", "NationalId", "Mail", "Mobile", "Amount", "PaidOn", "Tx"],
+            ["Ayesha Rahman", "1990111222", "ayesha@example.com", "01711000111", "500", "2026-12-15", "BK-778"]), mapping);
+
+        (await _context.PaymentHistories.CountAsync(p => p.TransactionId == "BK-778")).Should().Be(1);
+        second.Errors.Should().NotContain(e => e.Contains("BK-778"), "the same member rerunning its own transaction is not an error");
+    }
+
+    [Test]
+    [Category("FR-3")]
+    public async Task Import_Payment_IsPendingManualReceiptForAdminToVerify()
+    {
+        var result = await _service.ImportMembersAsync(Request(
+            BuildWorkbook(["Name", "NationalId", "Mail", "Mobile", "Amount", "PaidOn"],
+                ["Ayesha Rahman", "1990111222", "ayesha@example.com", "01711000111", "1500.50", "15-12-2026"]),
+            PaymentMapping()));
+
+        result.SuccessCount.Should().Be(1);
+        var payment = await _context.PaymentHistories.AsNoTracking().SingleAsync();
+        payment.Status.Should().Be(Enums.PaymentStatus.Pending);
+        payment.PaymentMethod.Should().Be(Enums.PaymentMethod.ManualReceipt);
+        payment.FinancialCategory.Should().Be(Enums.FinancialCategory.MembershipFee);
+        payment.Notes.Should().Be(Constants.MemberImport.ImportedPaymentNote);
+        payment.Amount.Should().Be(1500.50m);
+        payment.PaidAt.Date.Should().Be(new DateTime(2026, 12, 15));
+    }
+
+    [Test]
+    [Category("FR-3")]
+    public async Task Import_Payment_WithBadAmountOrNoDate_KeepsMemberAndSkipsPayment()
+    {
+        var result = await _service.ImportMembersAsync(Request(
+            BuildWorkbook(["Name", "NationalId", "Mail", "Mobile", "Amount", "PaidOn"],
+                ["Ayesha Rahman", "1990111222", "ayesha@example.com", "01711000111", "abc", "15-12-2026"],
+                ["Karim Uddin", "1990333444", "karim@example.com", "01711000222", "500", ""]),
+            PaymentMapping()));
+
+        result.SuccessCount.Should().Be(2);
+        result.Errors.Should().Contain(e => e.Contains("Row 2") && e.Contains("not a positive number"));
+        result.Errors.Should().Contain(e => e.Contains("Row 3") && e.Contains("neither a transaction ID nor a date"));
+        (await _context.PaymentHistories.CountAsync()).Should().Be(0);
+    }
+
+    [Test]
+    [Category("FR-3")]
+    public async Task Import_Payment_WithTransactionIdOfAnotherMember_IsSkippedWithWarning()
+    {
+        var other = await CreateAndSaveTestMemberAsync("Other", "other@example.com", "01700000001", "9999999999");
+        _context.PaymentHistories.Add(new PaymentHistory { MemberId = other.Id, TransactionId = "BK-1", Amount = 100, PaidAt = DateTime.UtcNow });
+        await _context.SaveChangesAsync();
+        DetachAll();
+
+        var mapping = PaymentMapping();
+        mapping["Tx"] = Constants.MemberImport.PaymentTransactionIdTarget;
+        var result = await _service.ImportMembersAsync(Request(
+            BuildWorkbook(["Name", "NationalId", "Mail", "Mobile", "Amount", "PaidOn", "Tx"],
+                ["Ayesha Rahman", "1990111222", "ayesha@example.com", "01711000111", "500", "15-12-2026", "BK-1"]),
+            mapping));
+
+        result.SuccessCount.Should().Be(1);
+        result.Errors.Should().Contain(e => e.Contains("BK-1") && e.Contains("another payment"));
+        (await _context.PaymentHistories.CountAsync()).Should().Be(1);
+    }
+
+    [Test]
+    [Category("FR-2")]
+    public async Task Import_TwoRowsForOneExistingMember_KeepsFirstRowAndRejectsSecond()
+    {
+        var existing = await CreateAndSaveTestMemberAsync("Old Name", "old@example.com", "01700000000", "1990111222");
+        DetachAll();
+
+        var result = await _service.ImportMembersAsync(Request(
+            BuildWorkbook(["Name", "NationalId", "Mail", "Mobile"],
+                ["First Edit", "1990111222", "first@example.com", "01711000111"],
+                ["Second Edit", "1990111222", "second@example.com", "01711000222"]),
+            StandardMapping()));
+
+        result.SuccessCount.Should().Be(1);
+        result.Errors.Should().Contain(e => e.Contains("Row 3") && e.Contains("Duplicate NID"));
+        var member = await _context.Members.AsNoTracking().FirstAsync(m => m.Id == existing.Id);
+        member.FullName.Should().Be("First Edit");
+        member.Email.Should().Be("first@example.com");
+    }
+
+    [Test]
+    [Category("FR-2")]
+    public async Task Import_RejectedUpdateRow_AddsNoHistoryRecords()
+    {
+        var holder = await CreateAndSaveTestMemberAsync("Holder", "holder@example.com", "01700000001", "1111111111");
+        holder.MembershipNumber = "TAKEN-1";
+        var existing = await CreateAndSaveTestMemberAsync("Old Name", "old@example.com", "01700000002", "2222222222");
+        await _context.SaveChangesAsync();
+        DetachAll();
+
+        var mapping = StandardMapping();
+        mapping["Number"] = nameof(Member.MembershipNumber);
+        mapping["Job"] = "Designation";
+        mapping["Cert"] = "HighestCertificate";
+        var result = await _service.ImportMembersAsync(Request(
+            BuildWorkbook(["Name", "NationalId", "Mail", "Mobile", "Number", "Job", "Cert"],
+                ["New Name", "2222222222", "new@example.com", "01711000111", "TAKEN-1", "Engineer", "MSc"]),
+            mapping));
+
+        result.FailureCount.Should().Be(1);
+        var member = await _context.Members.Include(m => m.ProfessionalHistory).Include(m => m.AcademicHistory)
+            .AsNoTracking().FirstAsync(m => m.Id == existing.Id);
+        member.ProfessionalHistory.Should().BeEmpty();
+        member.AcademicHistory.Should().ContainSingle("only the record the member already had stays");
+        member.FullName.Should().Be("Old Name");
+    }
+
+    [Test]
+    [Category("FR-2")]
+    public async Task Import_UpdateRowWithBlankName_KeepsExistingName()
+    {
+        var existing = await CreateAndSaveTestMemberAsync("Old Name", "old@example.com", "01700000000", "1990111222");
+        DetachAll();
+
+        var result = await _service.ImportMembersAsync(Request(
+            BuildWorkbook(["Name", "NationalId", "Mail", "Mobile"],
+                ["", "1990111222", "changed@example.com", "01711000111"],
+                ["Other", "1990333444", "other@example.com", "01711000222"]),
+            StandardMapping()));
+
+        result.SuccessCount.Should().Be(2, "a blank cell on an update row keeps the stored value");
+        var member = await _context.Members.AsNoTracking().FirstAsync(m => m.Id == existing.Id);
+        member.FullName.Should().Be("Old Name");
+        member.Email.Should().Be("changed@example.com");
+    }
+
+    [Test]
+    public void ReadCsvRecords_TreatsLoneCrAsLineBreakAndKeepsMidFieldQuote()
+    {
+        var records = MemberImportService.ReadCsvRecords(new StringReader("a,b\rc 5\" tall,d\r\n")).ToList();
+
+        records.Should().HaveCount(2);
+        records[0].Should().Equal("a", "b");
+        records[1].Should().Equal("c 5\" tall", "d");
+    }
+
+    [Test]
+    [Category("FR-3")]
+    public async Task Import_Payment_ReadsSlashDateAsDayFirst()
+    {
+        await _service.ImportMembersAsync(Request(
+            BuildWorkbook(["Name", "NationalId", "Mail", "Mobile", "Amount", "PaidOn"],
+                ["Ayesha Rahman", "1990111222", "ayesha@example.com", "01711000111", "500", "03/04/2026"]),
+            PaymentMapping()));
+
+        var payment = await _context.PaymentHistories.AsNoTracking().SingleAsync();
+        payment.PaidAt.Date.Should().Be(new DateTime(2026, 4, 3));
+    }
+
     // ---- export --------------------------------------------------------------------
 
     [Test]

@@ -155,6 +155,8 @@ CREATE UNIQUE INDEX "IX_OrganizationConfigs_OrgId" ON "OrganizationConfigs" ("Or
     "defaultMembershipType": "General",
     "adminEmailOnNewRegistration": true,
     "credentialValidityMonths": 12,
+    "dueReminderLeadDays": 14,
+    "eventReminderLeadDays": 2,
     "membershipTypes": ["Founding","Executive","General","Associate","Honorary","Advisory","Guest"]
   },
   "elections": {
@@ -187,6 +189,12 @@ CREATE UNIQUE INDEX "IX_OrganizationConfigs_OrgId" ON "OrganizationConfigs" ("Or
 `workflow.credentialValidityMonths` (84.60) sets how many months a newly issued ID card or certificate
 stays valid. The default is 12 and the cap is 600. 0 means the credential never expires. Changing it
 does not touch credentials already issued. Admins edit it on the Workflow tab of the Settings page.
+
+`workflow.dueReminderLeadDays` (default 14, 0 to 365) and `workflow.eventReminderLeadDays` (default 2,
+0 to 60) (84.81) set how many days ahead `ReminderSweep` reminds a member of an unpaid due or an
+approved event registration. The sweep runs once a day and sends each reminder once; 0 turns that
+reminder off. No settings screen shows them yet, so they keep their defaults unless the stored config
+is edited. A web settings save keeps whatever value is stored.
 
 `elections.printVerifyLimit` (default 60, 1 to 1000) and `elections.printVerifyWindowMinutes` (default
 15, 1 to 1440) (37.16k) set how many anonymous QR checks of printed election forms one IP address may

@@ -76,7 +76,9 @@
     "AdminEmailOnNewRegistration": true,
     "NotificationChannel": "Both",
     "NewsImageUploadsPerDay": 20,
-    "CredentialValidityMonths": 12
+    "CredentialValidityMonths": 12,
+    "DueReminderLeadDays": 14,
+    "EventReminderLeadDays": 2
   },
   "Localization": {
     "DateFormat": "dd-MM-yyyy",

@@ -24,6 +24,9 @@ namespace GHCAA.Domain.Models
 
         public int? PaymentHistoryId { get; set; }
 
+        // 84.81. Set by ReminderSweep once the reminder is sent, so a due is reminded only once.
+        public DateTime? ReminderSentAt { get; set; }
+
         // Navigation
         public Member? Member { get; set; }
         public PaymentHistory? PaymentHistory { get; set; }

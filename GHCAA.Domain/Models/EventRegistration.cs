@@ -45,6 +45,9 @@ namespace GHCAA.Domain.Models
 
         public int? ApprovedByAdminId { get; set; }
 
+        // 84.81. Set by ReminderSweep once the event reminder is sent.
+        public DateTime? ReminderSentAt { get; set; }
+
         // Navigation
         public AlumniEvent? Event { get; set; }
         public Member? Member { get; set; }

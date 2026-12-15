@@ -2144,6 +2144,9 @@ namespace GHCAA.Infrastructure.Data.Migrations.PgSql
                     b.Property<DateTime>("RegisteredAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTime?>("ReminderSentAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<int>("Status")
                         .HasColumnType("integer");
 
@@ -4044,6 +4047,10 @@ namespace GHCAA.Infrastructure.Data.Migrations.PgSql
                     b.HasIndex("Email")
                         .IsUnique();
 
+                    b.HasIndex("MembershipNumber")
+                        .IsUnique()
+                        .HasFilter("\"MembershipNumber\" IS NOT NULL");
+
                     b.HasIndex("MobileNo")
                         .IsUnique();
 
@@ -4080,6 +4087,9 @@ namespace GHCAA.Infrastructure.Data.Migrations.PgSql
 
                     b.Property<int?>("PaymentHistoryId")
                         .HasColumnType("integer");
+
+                    b.Property<DateTime?>("ReminderSentAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<int>("Year")
                         .HasColumnType("integer");

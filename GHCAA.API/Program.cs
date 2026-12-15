@@ -86,6 +86,7 @@ builder.Services.AddSignalR();
 builder.Services.AddScoped<IRealTimeService, RealTimeService>();
 builder.Services.AddHostedService<ExpiredRevokeSweep>();
 builder.Services.AddHostedService<DataRetentionSweep>();
+builder.Services.AddHostedService<ReminderSweep>();
 builder.Services.AddHostedService<MailBatchWorker>();
 
 // Checked here rather than inside AddCors, whose options callback only runs on the first request.

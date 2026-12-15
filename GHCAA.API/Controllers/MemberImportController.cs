@@ -25,8 +25,24 @@ namespace GHCAA.API.Controllers
         [Consumes("multipart/form-data")]
         public async Task<IActionResult> Import([FromForm] MemberImportRequestDto request, CancellationToken cancellationToken)
         {
-            var excelValidation = _fileValidationService.ValidateFormFile(request.ExcelFile, FileCategory.Spreadsheet, 10 * 1024 * 1024);
-            if (!excelValidation.IsValid) return Problem(detail: excelValidation.ErrorMessage, statusCode: StatusCodes.Status400BadRequest);
+            if (request.ExcelFile == null || request.ExcelFile.Length == 0)
+                return Problem(detail: "No file uploaded. Upload a .xlsx or .csv file.", statusCode: StatusCodes.Status400BadRequest);
+
+            var extension = Path.GetExtension(request.ExcelFile.FileName);
+            if (extension.Equals(Constants.MemberImport.CsvExtension, StringComparison.OrdinalIgnoreCase))
+            {
+                var csvError = await ValidateCsvAsync(request.ExcelFile!, cancellationToken);
+                if (csvError != null) return Problem(detail: csvError, statusCode: StatusCodes.Status400BadRequest);
+            }
+            else if (extension.Equals(Constants.MemberImport.XlsxExtension, StringComparison.OrdinalIgnoreCase))
+            {
+                var excelValidation = _fileValidationService.ValidateFormFile(request.ExcelFile, FileCategory.Spreadsheet, Constants.MemberImport.MaxFileBytes);
+                if (!excelValidation.IsValid) return Problem(detail: excelValidation.ErrorMessage, statusCode: StatusCodes.Status400BadRequest);
+            }
+            else
+            {
+                return Problem(detail: "Unsupported file extension. Upload a .xlsx or .csv file.", statusCode: StatusCodes.Status400BadRequest);
+            }
 
             foreach (var photo in request.Photos)
             {
@@ -36,6 +52,22 @@ namespace GHCAA.API.Controllers
 
             var result = await _importService.ImportMembersAsync(request, cancellationToken);
             return Ok(result);
+        }
+
+        // CSV has no magic bytes to check, so a NUL byte is the sign of a binary file renamed to .csv.
+        private static async Task<string?> ValidateCsvAsync(IFormFile file, CancellationToken cancellationToken)
+        {
+            if (file.Length == 0) return "The file is empty.";
+            if (file.Length > Constants.MemberImport.MaxFileBytes) return "The file is larger than 10 MB.";
+
+            await using var stream = file.OpenReadStream();
+            var buffer = new byte[81920];
+            int read;
+            while ((read = await stream.ReadAsync(buffer, cancellationToken)) > 0)
+            {
+                if (Array.IndexOf(buffer, (byte)0, 0, read) >= 0) return "The file is not a text CSV file.";
+            }
+            return null;
         }
 
         [HttpGet("export")]
