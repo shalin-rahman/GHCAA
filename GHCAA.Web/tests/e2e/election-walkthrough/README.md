@@ -177,7 +177,7 @@ with the reason.
 | Voter roll and officials | Roll frozen. Unfreeze refused without a reason; unfreeze with a reason, then frozen again (or the unfreeze window refuses it). Officials appointed by persona. |
 | Officials accept or decline | Declaration ticked and accepted; one scrutineer declines with a reason; an observer cannot change the phase; a revoked observer cannot read approvals. |
 | Publishing | Two-person publish, approved on the officials dashboard. |
-| Nominations | Filed on the member page; a member cannot propose themselves; consent saved; consent cannot be dated in the future. Filled ER-17 and ER-29 refused (409) and blank ER-17 printed. |
+| Nominations | Filed on the member page; a member cannot propose themselves; consent saved; consent cannot be dated in the future. A nominee uploads a candidate photo on the member page and it waits as Pending; an approval for a path nobody reviewed (409) and a rejection without a reason (400) are refused; an official then approves it. Filled ER-17 and ER-29 refused (409) and blank ER-17 printed. |
 | Scrutiny | Filled ER-17 prints once scrutiny opens. Checklist ticked, each nomination accepted or rejected with a reason. |
 | Withdrawal, list, campaign | One candidate withdraws; the list is final; campaign opens. |
 | Ballot key and readiness | Polling refused without a key; key made in the browser; readiness items attested. |
@@ -188,7 +188,7 @@ with the reason.
 | Print records | A record per filled print; the officials list returns every print; public check by print id; on the officials page the Print records table shows every print, Revoke stays disabled with a blank reason, and the Chief Commissioner revokes the newest print through the confirm dialog; second revoke refused and unknown id not found through the API; audit chain still whole. |
 | Archive | Two-person archive; public results after archiving. |
 
-Not covered yet, each waiting on its build: candidate photo approval (37.16h), officer
+Not covered yet, each waiting on its build: officer
 conflict declarations (37.16e), key copy holders (37.14a), polling extension (37.12y), unopposed
 seats and paper counts (37.1p), the ten-year purge (37.14f), by-elections and vacant seats (95.4,
 95.5). Not covered by choice: test elections, the authenticator app, the print check's own rate limit

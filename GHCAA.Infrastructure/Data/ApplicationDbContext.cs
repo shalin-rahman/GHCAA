@@ -303,6 +303,10 @@ namespace GHCAA.Infrastructure.Data
         public DbSet<BallotReceipt> BallotReceipts { get; set; } = null!;
         public DbSet<ElectionResult> ElectionResults { get; set; } = null!;
         public DbSet<ElectionAuditEntry> ElectionAuditEntries { get; set; } = null!;
+        public DbSet<ElectionConflictDeclaration> ElectionConflictDeclarations { get; set; } = null!;
+        public DbSet<ElectionKeyCopy> ElectionKeyCopies { get; set; } = null!;
+        public DbSet<ElectionPaperCount> ElectionPaperCounts { get; set; } = null!;
+        public DbSet<ElectionPurgeRecord> ElectionPurgeRecords { get; set; } = null!;
         public DbSet<ElectionPersona> ElectionPersonas { get; set; } = null!;
         public DbSet<ScholarshipFund> ScholarshipFunds { get; set; } = null!;
         public DbSet<ScholarshipCall> ScholarshipCalls { get; set; } = null!;

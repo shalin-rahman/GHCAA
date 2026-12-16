@@ -31,6 +31,11 @@ public sealed class ElectionService(ApplicationDbContext db, ILogger<ElectionSer
             || request.PollingOpensOn == default || request.PollingClosesOn == default)
             return (null, "dates-missing");
 
+        // 37.14d. A limit above the OrgConfig default is refused. Null keeps the default.
+        var defaults = _orgConfig == null ? new ElectionSettingsDto() : (await _orgConfig.GetConfigAsync()).Elections;
+        if (ElectionLimitRules.Exceeded(defaults, request.MaxPollingExtensions, request.MaxExtensionHours, request.NominationReopenDays) != null)
+            return (null, Elections.Replies.LimitAboveDefault);
+
         // Spec 023 D3. Scrutiny and the withdrawal deadline are optional, but when given they sit
         // between the close of nominations and the opening of polling.
         DateTime?[] steps = [request.NominationOpensOn, request.NominationClosesOn, request.ScrutinyOn, request.WithdrawalClosesOn, request.PollingOpensOn, request.PollingClosesOn];
@@ -60,7 +65,10 @@ public sealed class ElectionService(ApplicationDbContext db, ILogger<ElectionSer
             PollingOpensOn = AsUtc(request.PollingOpensOn),
             PollingClosesOn = AsUtc(request.PollingClosesOn),
             TieRule = request.TieRule,
-            IsTest = request.IsTest
+            IsTest = request.IsTest,
+            MaxPollingExtensions = request.MaxPollingExtensions,
+            MaxExtensionHours = request.MaxExtensionHours,
+            NominationReopenDays = request.NominationReopenDays
         };
         _db.Elections.Add(election);
         try

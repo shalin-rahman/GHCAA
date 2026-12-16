@@ -5,7 +5,7 @@ import { API_ENDPOINTS } from '../constants/app.constants';
 import {
     AdminElectionDto, AdminElectionStepResult, ElectionBoardDto, ElectionAuditEntryDto, ElectionAuditVerifyDto, OpenedBallotsDto, BallotViewDto, PublicElectionResultsDto, AppointRequest, CastBallotDto, ElectionApprovalDto, ElectionReadinessDto, CastBallotResultDto, CreateElectionRequest, ElectionAppointmentDto, ElectionPhase,
     ElectionCountStepResult, ElectionResultDto, ElectionRulesUnlockDto, ElectionSummaryDto,
-    ElectionSeatViewDto, NominationDto, NominationViewDto, SaveCandidateRequest, ScrutinyDto,
+    ElectionSeatViewDto, NominationDto, NominationPhotoResultDto, NominationViewDto, SaveCandidateRequest, ScrutinyDto,
     DecideRecountRequest, ElectionRecountDto, RecordRecountRequest, RecountFigureDto, ScrutinyCheckDto, ScrutinyCheckItem, UpdateElectionFormDetailsRequest,
     ElectionDocumentVerifyDto, ElectionFormPrintRowDto, ElectionFormPrintVerifyDto, ElectionPrintMode, PublicCandidateSeatDto
 } from '../models/election.models';
@@ -148,6 +148,20 @@ export class ElectionsService {
 
     scrutinise(nominationId: number, request: ScrutinyDto): Observable<void> {
         return this.http.post<void>(API_ENDPOINTS.ELECTIONS.SCRUTINY(nominationId), request);
+    }
+
+    uploadNominationPhoto(electionId: number, nominationId: number, file: File): Observable<NominationPhotoResultDto> {
+        const formData = new FormData();
+        formData.append('photo', file);
+        return this.http.post<NominationPhotoResultDto>(API_ENDPOINTS.ELECTIONS.NOMINATION_PHOTO(electionId, nominationId), formData);
+    }
+
+    approveNominationPhoto(nominationId: number, photoPath: string): Observable<void> {
+        return this.http.post<void>(API_ENDPOINTS.ELECTIONS.NOMINATION_PHOTO_APPROVE(nominationId), { photoPath });
+    }
+
+    rejectNominationPhoto(nominationId: number, photoPath: string, reason: string): Observable<void> {
+        return this.http.post<void>(API_ENDPOINTS.ELECTIONS.NOMINATION_PHOTO_REJECT(nominationId), { photoPath, reason });
     }
 
     withdrawNomination(nominationId: number): Observable<void> {

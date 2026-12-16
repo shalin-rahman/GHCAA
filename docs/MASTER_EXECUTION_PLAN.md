@@ -39,7 +39,7 @@ IDs out of the active text (rule 9 in section 2).
   against the code; track H landed 2026-11-21. A new card uses the same form.
   `python scripts/backlog_inventory.py --card <session or item id>` prints a card skeleton and
   the tracker entry.
-- **Next session:** S17 (88.5 backend, import preview and cell errors). S22, S16 and S15 closed 2026-12-16 (S22 ahead of order at the owner's request; S23 is ready); S14, S113, S112, S20 and S21 closed 2026-12-15 and S110 and S111 closed 2026-12-14, not committed yet; S13 closed 2026-12-08. Run the sequence in section 3 top to bottom. Do not skip ahead
+- **Next session:** S17 (88.5 backend, import preview and cell errors). S24 closed 2026-12-17 (ahead of order at the owner's request); S23, S22, S16 and S15 closed 2026-12-16 (S22 and S23 ahead of order at the owner's request); S14, S113, S112, S20 and S21 closed 2026-12-15 and S110 and S111 closed 2026-12-14, not committed yet; S13 closed 2026-12-08. Run the sequence in section 3 top to bottom. Do not skip ahead
   unless a card's "After" column is met and the owner asks.
 - **Owner answers 2026-11-13:** plan as session cards in this file; ER-17 stays gated at Scrutiny
   (closed the same day, see the log); the book is one batch at the end (track H), never inside a feature session; owner-gated
@@ -154,8 +154,8 @@ summary text and link in sync with that card. Run top to bottom.
 | S20 | done 2026-12-15, see log | [Completed; see progress log](#12-progress-log) | | | | |
 | S21 | done 2026-12-15, see log | [Completed; see progress log](#12-progress-log) | | | | |
 | S22 | done 2026-12-16, see log | [Completed; see progress log](#12-progress-log) | | | | |
-| S23 | 37.16h (clients) | [Add approved nomination photos to both clients](#s23) | M | web, mobile | | S22 |
-| S24 | 37.14d and the F2 schema | [Add election safeguards and audit schema](#s24) | L | migration | 6 | S23 |
+| S23 | done 2026-12-16, see log | [Completed; see progress log](#12-progress-log) | | | | |
+| S24 | done 2026-12-17, see log | [Completed; see progress log](#12-progress-log) | | | | |
 | S25 | 37.16e | [Enforce election conflict declarations](#s25) | M | backend | | S24 |
 | S26 | 37.1p (recount, consent, reopen) | [Add recount approval, consent and nomination reopening](#s26) | M | backend | | S25 |
 | S27 | 37.14a | [Track election key holders and readiness](#s27) | M | backend, security | | S26 |
@@ -412,115 +412,6 @@ name or marks the new one.
 
 Every backend card in this phase ends its run with `python scripts/verify-election.py --only backend`.
 Tests carry the FR or NFR category of the tracker item (for example `[Category("FR-39")]`).
-
-<a id="s23"></a>
-**S23 · 37.16h (clients) · M**
-- Goal: the nominee uploads the photo on web and mobile, officials approve or reject it on web, and
-  both clients show the state.
-- Before you start: S22 closed. `grep -n "photo" GHCAA.Web/src/app/core/services/elections.service.ts`
-  shows no upload method yet.
-- Read (only these): web `election-nomination.ts` with its template and spec, `elections.service.ts`
-  (`scrutinise` and the endpoint constants it uses), `election.models.ts` (`NominationViewDto`),
-  `nomination-records.ts`, `officials-dashboard.ts` (where `scrutinise` is called), `profile.service.ts`
-  (the upload call to copy); mobile `election_nomination_panel.dart`, `election_service.dart`,
-  `officials_election_detail_screen.dart`, `election_nomination_panel_test.dart`;
-  `GHCAA.Web/tests/e2e/election-walkthrough/README.md`.
-- Change (only these files): web `elections.service.ts`, `election.models.ts`, `app.constants.ts`,
-  `election-nomination.ts`, `officials-dashboard.ts`, each with its template and spec; mobile
-  `election_service.dart`, `election_nomination_panel.dart`, `election_nomination_panel_test.dart`,
-  `election_service_test.dart`; `GHCAA.Web/tests/e2e/election-walkthrough/election.walkthrough.ts` and
-  `README.md`; `docs/TODO.md`.
-- Do not touch: the ballot components (the server already sends the right photo), the profile photo
-  screens, golden images, `scenario.json`.
-- Steps:
-  1. Web service: `uploadNominationPhoto(electionId, nominationId, file)`,
-     `approveNominationPhoto(nominationId)`, `rejectNominationPhoto(nominationId, reason)`; models gain
-     `photoPath` and `photoStatus`. -> check: service spec.
-  2. Web nominate form: a file input (image, 5 MB, checked before the call), upload after the
-     nomination is saved, a status label (Pending, Approved, Rejected). The free photo path field goes
-     away if the form has one. -> check: component spec.
-  3. Web officials dashboard: in the scrutiny list show the pending photo with Approve and Reject
-     (reject asks for a reason; both go through the step-up dialog). Shown only with the
-     DecideNominations permission. -> check: component spec.
-  4. Mobile: the nomination panel picks an image and uploads it, and shows the status label. Errors
-     go through `serverMessage`. Officials on mobile stay read-only. -> check: widget test.
-  5. Walkthrough: the nominee uploads a photo, an official approves it, the ballot shows it; add the
-     row to "What the run covers". -> check: `scripts\run-election-walkthrough.bat` is green.
-  6. Browser check in light and dark. -> check: input, label and buttons show.
-- Contract: none new (uses S22's routes).
-- Tests: `election-nomination.spec.ts` :: "uploads the photo after save", "refuses a file over 5 MB
-  before the call", "shows the photo status"; `officials-dashboard.spec.ts` :: "approve calls the
-  service after step-up", "reject needs a reason", "no photo actions without the permission";
-  `election_nomination_panel_test.dart` :: "upload calls the service", "status label shows".
-- Run: in `GHCAA.Web`: `npm run type-check; npm run test:unit -- src/app/member/election src/app/officials`;
-  in `GHCAA.Mobile`: `flutter analyze; flutter test test/election_nomination_panel_test.dart --exclude-tags golden`;
-  then `python scripts/ci-local.py --only web` and `--only mobile`.
-- Done when: the walkthrough is green with the photo steps; 37.16h DONE.
-- Stop and ask if: the mobile app has no image picker package in `pubspec.yaml`. Default: reuse the
-  picker the profile photo screen uses; add no new package.
-
-<a id="s24"></a>
-**S24 · 37.14d and the F2 schema · L · migration 6**
-- Goal: the tables and columns that S25 to S30 need exist, an election with audit entries cannot be
-  deleted, and each election can carry its own limits below the OrgConfig defaults.
-- Before you start: S23 closed. Migration 5 is applied locally. `grep -n "OnDelete" GHCAA.Infrastructure/Data/Configurations/ElectionConfigurations.cs`
-  shows Cascade on the `ElectionAuditEntry` foreign key.
-- Read (only these): `Election.cs` (all of it); `ElectionConfigurations.cs` (`ElectionAuditEntryConfiguration`
-  and one configuration to copy); the election DbSets in `ApplicationDbContext.cs`; `ElectionSettingsDto`
-  in `OrgConfigDto.cs`; `CreateElectionDto`, `CreateAdminElectionRequest` and
-  `UpdateElectionFormDetailsRequest` in `ElectionDtos.cs`; `ElectionService.CreateAsync`;
-  `ElectionFormService.UpdateFormDetailsAsync`; `ER27C_PrintsTheAuditChainHead` in
-  `ElectionDocumentServiceTests.cs`; `OrgConfigGoldenSnapshotTests.cs`.
-- Change (only these files): `Election.cs`, `Enums.cs`, `ElectionConfigurations.cs`,
-  `ApplicationDbContext.cs`, `OrgConfigDto.cs`, `ElectionDtos.cs`, `ElectionService.cs`,
-  `ElectionFormService.cs`, `Constants.cs`; a new migration `ElectionF2` with its `.Designer.cs`, and
-  `PgSqlApplicationDbContextModelSnapshot.cs`; `ElectionServiceTests.cs`, `ElectionFormServiceTests.cs`,
-  `ElectionAuditWriterTests.cs`, `ElectionDtoValidationTests.cs`; `docs/API_CONTRACT_REGISTRY.md`,
-  `docs/TODO.md`, the ledger row in this plan.
-- Do not touch: already in the model, do not add again: `Election.RecountWindowEndsOn`,
-  `Nomination.ConsentAt`, `ElectionRecountRequest`, `ElectionRecountFigure`. Also leave
-  `org-config-ghc.golden.json` and `Seed/*.json` alone (see the last part), and add no service logic
-  for the new tables here.
-- Steps:
-  1. Entities: `ElectionConflictDeclaration` (appointment id, nomination id, relation enum
-     `ElectionConflictRelation { Spouse, Parent, Child, Sibling, Proposer, Seconder }`, declared by,
-     declared at); `ElectionKeyCopy` (election id, holder appointment id, recorded at, confirmed at,
-     destroyed at); `ElectionPaperCount` (election id, issued, unused, spoiled, entered by, entered at,
-     approved by, approved at); `ElectionPurgeRecord` (election id, title, declared on, requested by,
-     approved by, purged at, summary json; foreign key to `Elections` Restrict). -> check: build.
-  2. Columns: `ElectionSeat.NominationsReopenedUntil` (nullable); `Election.PollingExtensionCount`
-     (default 0); `Election.MaxPollingExtensions`, `Election.MaxExtensionHours`,
-     `Election.NominationReopenDays` (nullable, null means the OrgConfig default). -> check: build.
-  3. Configurations and DbSets for the four entities; indexes on the election id; one key copy per
-     holder per election (unique). Change the `ElectionAuditEntry` foreign key from Cascade to
-     Restrict. -> check: the delete test below.
-  4. `ElectionSettingsDto` gains `KeyCopyCount = 2`, `MaxExtensionHours = 24`,
-     `MaxPollingExtensions = 2`, `NominationReopenDays = 3`. -> check: an old `ConfigJson` row reads
-     the defaults (existing pattern in the DTO).
-  5. `CreateElectionDto`, `CreateAdminElectionRequest` and `UpdateElectionFormDetailsRequest` take the
-     three per-election limits (nullable, DataAnnotations `[Range]` with a floor of 0 or 1).
-     `CreateAsync` and `UpdateFormDetailsAsync` refuse a value above the OrgConfig default with a
-     named reply in `Constants.Elections.Replies`, and store null as null. -> check: service tests.
-  6. Migration per rule 5 of section 2 (the migration rule): four tables, five columns, the foreign
-     key change. -> check: the dry run in rule 5, on a copy that has elections with audit entries.
-- Contract: create and edit election requests gain `maxPollingExtensions`, `maxExtensionHours`,
-  `nominationReopenDays` (all optional); 400 with the named reply when above the default. The
-  OrgConfig election section gains four fields. Registry entries for both.
-- Tests: `ElectionAuditWriterTests.cs` :: `DeleteElection_WithAuditEntries_Fails` (SQLite; the
-  PostgreSQL proof is the dry run), `Chain_LastEntryRemoved_NoLongerMatchesPrintedHead`;
-  `ElectionDocumentServiceTests.cs` :: `ER27C_PrintsTheAuditChainHead` still passes;
-  `ElectionServiceTests.cs` :: `Create_LimitAboveOrgDefault_Refused` (one `[TestCase]` per limit),
-  `Create_NullLimits_StoredAsNull`; `ElectionFormServiceTests.cs` :: `UpdateFormDetails_LimitAboveOrgDefault_Refused`;
-  `ElectionDtoValidationTests.cs` :: `Limits_NegativeValue_Invalid`.
-- Run: `dotnet test GHCAA.Tests/GHCAA.Tests.csproj --filter "FullyQualifiedName~Election|FullyQualifiedName~OrgConfigGoldenSnapshotTests"`;
-  then `python scripts/ci-local.py --only backend` and `--only contract`.
-- Done when: the tests pass; the dry run is recorded; one `code-reviewer` pass on the migration; ledger
-  row 6 filled; 37.14d DONE.
-- Stop and ask if: (a) `OrgConfigGoldenSnapshotTests` fails because the golden file lacks the four new
-  fields. The golden file is JSON data and is not edited without the owner's yes. Default: the owner
-  approves a refresh through the test's own refresh path. (b) Existing data has an election that was
-  deleted while its audit entries stayed, so the Restrict key cannot be added. Default: stop, list the
-  rows, change nothing.
 
 <a id="s25"></a>
 **S25 · 37.16e · M**
@@ -871,7 +762,7 @@ Tests carry the FR or NFR category of the tracker item (for example `[Category("
   hidden without the permission"; `elections.service.spec.ts` :: one test per new method.
 - Run: in `GHCAA.Web`: `npm run type-check; npm run test:unit -- src/app/admin/elections src/app/officials src/app/core/services/elections.service.spec.ts`;
   then `python scripts/verify-election.py --only web` and `python scripts/ci-local.py --only web`.
-- Done when: the walkthrough is green with the new steps; 37.14d stays DONE; 37.14a, 37.12y and
+- Done when: the walkthrough is green with the new steps; 37.14a, 37.12y and
   37.1p wait for S32 and S33.
 - Stop and ask if: `officials-dashboard.ts` would pass about 400 lines of new code. Default: put the
   key copies, the extension and the paper count each in a small child component under
@@ -4700,7 +4591,7 @@ One at a time, in this order. Each takes a timestamp later than the row above.
 | 3 | `20261215130000_AddReminderSentMarks` | built | Local PostgreSQL checked 2026-12-15; preprod at G-REL |
 | 4 | `20261216120000_AddMembershipNumberUniqueIndex` | built | Local PostgreSQL checked 2026-12-16; preprod at G-REL |
 | 5 | `20261216130000_AddNominationPhotoApproval` | built | Local PostgreSQL checked 2026-12-16; preprod at G-REL |
-| 6 | `ElectionF2` | S24 | |
+| 6 | `20261217100000_ElectionF2` | built | Local PostgreSQL checked 2026-12-17; preprod at G-REL |
 | 7 | `AddMeetings` | S34 | |
 | 8 | `AddMemberLocation` | S43 | |
 | 9 | `AddEndReasonsAndElectionKind` | S45 | |
@@ -5032,7 +4923,9 @@ brief asks for it.
 | 2026-12-15 | 84.81 (S14), DONE | `ReminderSweep` runs at start and every 24 hours. It sends `FEE_REMINDER` once per unpaid due and one plain email per approved event registration inside the OrgConfig lead window (`dueReminderLeadDays` 14, `eventReminderLeadDays` 2, 0 turns one off), and saves `ReminderSentAt` only after a send that went out. Owner chose the generic email for events, no new template. Migration `20261215130000_AddReminderSentMarks` (ledger row 3) dry-run on a fresh DB and a GHCAADB_v2 copy: apply, re-apply, rollback, apply. Release API start check on a migrated scratch DB. code-reviewer: a failed event send was marked and a failed save blocked later items; both fixed with tests. `ReminderSweepTests` 13 of 13, `ci-local --only backend` 7 of 7, `--only contract` 4 of 4 | `MembershipDue.cs`, `EventRegistration.cs`, `OrgConfigDto.cs`, `Constants.cs`, `Program.cs`, `ReminderSweep.cs`, `ReminderSweepTests.cs`, `20261215130000_AddReminderSentMarks.cs` and Designer, snapshot, `org-config-ghc.golden.json`, `CONFIG_DRIVEN_FRAMEWORK.md`, `API_CONTRACT_REGISTRY.md`, `docs/TODO.md`, this file |
 | 2026-12-16 | 88.1 (S15), DONE | Import reads `.csv` (UTF-8, BOM, quoted fields) as well as `.xlsx`. Owner: on duplicate membership numbers the non-archived row keeps the number, else the highest Id; the rest are set to NULL. Pre-check found two groups across members 795 to 803; dry run kept 802 and 803 and cleared 795 to 801. Migration `20261216120000_AddMembershipNumberUniqueIndex` (ledger row 4, filtered unique index) dry-run on a fresh DB and a GHCAADB_v2 copy: apply, re-apply, rollback, apply; rollback cannot restore cleared numbers. Owner: imported payments are Pending `ManualReceipt` with note "Imported" for an admin to verify; no transaction ID gives `IMPORT-<NID>-<yyyyMMdd>`. A number held by another member skips the row (FR-2); reruns add no payment, academic, professional, user or role row (FR-3). code-reviewer: two majors fixed (two rows for one existing member shared a tracked entity; a rejected update row kept new child records), plus a guarded final save, fixed date formats, CSV lone CR and mid-field quote, a file-open guard and the empty-file 400. MemberImport tests 38 of 38, full backend 2260 passed, 1 skipped | `MemberImportService.cs`, `MemberImportController.cs`, `Constants.cs`, `MemberConfiguration.cs`, `20261216120000_AddMembershipNumberUniqueIndex.cs` and Designer, snapshot, `MemberImportServiceTests.cs`, `MemberImportControllerTests.cs`, `API_CONTRACT_REGISTRY.md`, spec 008 `tasks.md`, `docs/TODO.md`, this file |
 | 2026-12-16 | 88.2, 88.3 (S16), DONE | One import run is one transaction (`BeginTransactionAsync`, EventService pattern; the retry strategy does not retry inside a transaction, so `CreateExecutionStrategy` was not needed). Each row saves inside it, so a failure names its row; a rollback keeps nothing. The response gains `tables`, insert, update and skip counts for the six tables, and the web modal shows them. code-reviewer: a NID that is another account's username now skips the row instead of aborting the run; photos are stored after the commit; the row-catch discard is guarded; refused payments count as skipped; a missing Member role stops the run first. MemberImport tests 43 of 43, full backend 2265 passed, 1 skipped; modal spec 4 of 4; browser check light and dark. Left open: reruns count users as updated and reset passwords, members count as updated with no change, reruns overwrite applied and approved dates | `MemberImportService.cs`, `MemberImportDtos.cs`, `Constants.cs`, `MemberImportServiceTests.cs`, `member-import-modal.component.ts`, `.html` and `.spec.ts`, `API_CONTRACT_REGISTRY.md`, spec 008 `tasks.md`, `docs/TODO.md`, this file |
-| 2026-12-16 | 37.16h (S22), PARTIAL | Nominee photo upload through file validation, stored Pending; approve and reject with step-up, DecideNominations and one audit entry each; ballot and public list fall back to the profile photo until approved. Migration `20261216130000_AddNominationPhotoApproval` (ledger row 5) dry-run on a fresh DB and a GHCAADB_v2 copy: apply, rerun, rollback to `20261216120000`, apply; Declared or Archived photos Approved, the rest Pending. code-reviewer: decisions name the reviewed `photoPath` and 409 on a change; `PhotoPath` and `PhotoStatus` are concurrency tokens; reason capped at 500; public list hides an unapproved status. Election filter: 603 passed, 1 skipped. Follow-ups recorded in the 37.16h entry. Web and mobile wait for S23 | `Election.cs`, `Enums.cs`, `Constants.cs`, `ElectionDtos.cs`, `IElectionService.cs`, `ElectionService.cs`, `ElectionsController.cs`, `ElectionConfigurations.cs`, migration and snapshot, `ElectionServiceTests.cs`, `ElectionsControllerTests.cs`, `ElectionBoardTests.cs`, `AuthorizationPolicyReflectionTests.cs`, `API_CONTRACT_REGISTRY.md`, `authorization-catalog.md`, `docs/TODO.md` |
+| 2026-12-16 | 37.16h (S22), PARTIAL | Nominee photo upload through file validation, stored Pending; approve and reject with step-up, DecideNominations and one audit entry each; ballot and public list fall back to the profile photo until approved. Migration `20261216130000_AddNominationPhotoApproval` (ledger row 5) dry-run on a fresh DB and a GHCAADB_v2 copy: apply, rerun, rollback to `20261216120000`, apply; Declared or Archived photos Approved, the rest Pending. code-reviewer: decisions name the reviewed `photoPath` and 409 on a change; `PhotoPath` and `PhotoStatus` are concurrency tokens; reason capped at 500; public list hides an unapproved status. Election filter: 605 passed, 1 skipped (record DTO guard included). Follow-ups recorded in the 37.16h entry. Web and mobile wait for S23 | `Election.cs`, `Enums.cs`, `Constants.cs`, `ElectionDtos.cs`, `IElectionService.cs`, `ElectionService.cs`, `ElectionsController.cs`, `ElectionConfigurations.cs`, migration and snapshot, `ElectionServiceTests.cs`, `ElectionsControllerTests.cs`, `ElectionBoardTests.cs`, `AuthorizationPolicyReflectionTests.cs`, `API_CONTRACT_REGISTRY.md`, `authorization-catalog.md`, `docs/TODO.md` |
+| 2026-12-16 | 37.16h (S23), DONE | Web: the nominee's row on the member election page has a photo status label and a file input (image only, 5 MB checked before the call, shown while nominations are open). The officials dashboard gains a photo card under DecideNominations: each pending photo has Approve and Reject, reject needs a reason, both send the reviewed `photoPath`, a 409 reloads the list. The dashboard now loads nominations from the admin list because the public list hides unapproved photos. Mobile: the nominee row shows the photo status and an Upload photo button that reuses `FileService.pickImage` (no new package); officials stay read-only on mobile. Walkthrough: nominee uploads on the web page, status read back as Pending, stale-path approve 409, reasonless reject 400, official approves; README row updated and the photo item removed from "Not covered yet". Checks: web type-check, unit tests (820) and build pass; mobile analyze and tests pass; web `npm audit` fails on advisories in `ws` and other packages (not touched here); the election walkthrough `setup` run passes with the photo steps against the S22 API (the first runs failed on a stale API started before S22). Not run: walkthrough `resume`, light and dark browser check. code-reviewer follow-ups, recorded in the 37.16h entry. Gap left open: the public list shows a nominee no status for a Pending or Rejected photo after a reload, so the label reads "No photo" until approved (the pages keep the status they set after an upload); a fix needs a nominee-visible route or field, a contract change | `election.models.ts`, `app.constants.ts`, `elections.service.ts` and `.spec.ts`, `election-nomination.ts`, `.html` and `.spec.ts`, `officials-dashboard.ts`, `.html` and `.spec.ts`, `election_service.dart`, `election_nomination_panel.dart` and its test, `election.walkthrough.ts`, walkthrough `README.md`, `docs/TODO.md`, this file |
+| 2026-12-17 | 37.14d (S24), DONE | Four tables (`ElectionConflictDeclaration`, `ElectionKeyCopy`, `ElectionPaperCount`, `ElectionPurgeRecord`), five columns (`Election.PollingExtensionCount`, `MaxPollingExtensions`, `MaxExtensionHours`, `NominationReopenDays`, `ElectionSeat.NominationsReopenedUntil`) and the audit entry foreign key set to Restrict. `ElectionSettingsDto` gains `KeyCopyCount`, `MaxExtensionHours`, `MaxPollingExtensions`, `NominationReopenDays`; create and edit requests take the three limits and answer 400 `limit-above-default` above the default. Migration `20261217100000_ElectionF2` (ledger row 6): fresh database through `dotnet ef database update` (apply, history row deleted and reapplied, rollback to `20261216130000`, apply); on `GHCAADB_v2` (1 election, 77 audit entries, none orphaned) the steps ran in one transaction that was rolled back, because the running API blocked a database copy, and a delete of the election was refused. code-reviewer: matches model and snapshot; the `SummaryJson` column default was dropped to match the model. Election filter and golden test: 605 passed, 1 skipped. The golden `org-config-ghc.golden.json` was refreshed with the owner's yes (four new fields only). Outside the card file list: `AdminElectionsController.cs` (passes the limits), `ElectionsController.cs` (message for the new reply). No service logic for the new tables | `Election.cs`, `Enums.cs`, `Constants.cs`, `ElectionConfigurations.cs`, `ApplicationDbContext.cs`, `OrgConfigDto.cs`, `ElectionDtos.cs`, `ElectionService.cs`, `ElectionFormService.cs`, both election controllers, migration with `.Designer.cs`, snapshot, four test files, golden JSON, `API_CONTRACT_REGISTRY.md`, `docs/TODO.md`, this file |
 <!-- backlog-check: on -->
 
 ## 13. History

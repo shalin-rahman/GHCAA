@@ -17,6 +17,18 @@ export const ELECTION_PHASE_LABELS: Record<ElectionPhase, string> = {
 // The labels above are listed in phase order, the same order the server steps through.
 export const ELECTION_PHASE_ORDER = Object.keys(ELECTION_PHASE_LABELS) as ElectionPhase[];
 
+export type NominationPhotoStatus = 'None' | 'Pending' | 'Approved' | 'Rejected';
+
+export const NOMINATION_PHOTO_STATUS_LABELS: Record<NominationPhotoStatus, string> = {
+    None: 'No photo',
+    Pending: 'Waiting for an official',
+    Approved: 'Approved',
+    Rejected: 'Rejected'
+};
+
+// Matches Elections.NominationPhotoMaxBytes on the server.
+export const NOMINATION_PHOTO_MAX_BYTES = 5 * 1024 * 1024;
+
 export const NOMINATION_STATUS_LABELS: Record<NominationStatus, string> = {
     Submitted: 'Submitted',
     UnderScrutiny: 'Under scrutiny',
@@ -393,6 +405,20 @@ export interface NominationViewDto {
     // Sent on the admin list only. The public list leaves them null.
     candidateName?: string | null;
     positionTitle?: string | null;
+    // 37.16h. The nominee's photo and where it stands. Voters see it only once it is Approved.
+    photoPath?: string | null;
+    photoStatus?: NominationPhotoStatus;
+}
+
+export interface NominationPhotoResultDto {
+    photoPath: string;
+    photoStatus: NominationPhotoStatus;
+}
+
+// The official sends back the path they looked at, so a newer upload is never decided by mistake.
+export interface NominationPhotoDecisionDto {
+    photoPath: string;
+    reason?: string;
 }
 
 export interface ScrutinyDto {

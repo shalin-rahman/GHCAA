@@ -1346,6 +1346,63 @@ public sealed class ElectionServiceTests : TestBase
         (await service.CreateAsync(For(fresh.Id))).Error.Should().Be("period-in-use");
     }
 
+    [TestCase(3, null, null)]
+    [TestCase(null, 25, null)]
+    [TestCase(null, null, 4)]
+    [Category("FR-39")]
+    public async Task Create_LimitAboveOrgDefault_Refused(int? extensions, int? hours, int? days)
+    {
+        var (period, sitting, closes) = await AddFreshPeriodAsync();
+
+        var (created, error) = await new ElectionService(_context).CreateAsync(
+            new("Election", period.Id, closes.AddDays(-9), closes.AddDays(-5), closes.AddDays(-1), closes, sitting.Id, MaxPollingExtensions: extensions, MaxExtensionHours: hours, NominationReopenDays: days));
+
+        created.Should().BeNull();
+        error.Should().Be(Constants.Elections.Replies.LimitAboveDefault);
+        _context.Elections.Should().BeEmpty();
+    }
+
+    [Test]
+    [Category("FR-39")]
+    public async Task Create_NullLimits_StoredAsNull()
+    {
+        var (period, sitting, closes) = await AddFreshPeriodAsync();
+
+        var (_, error) = await new ElectionService(_context).CreateAsync(
+            new("Election", period.Id, closes.AddDays(-9), closes.AddDays(-5), closes.AddDays(-1), closes, sitting.Id));
+
+        error.Should().BeNull();
+        var saved = await _context.Elections.SingleAsync();
+        saved.MaxPollingExtensions.Should().BeNull();
+        saved.MaxExtensionHours.Should().BeNull();
+        saved.NominationReopenDays.Should().BeNull();
+        saved.PollingExtensionCount.Should().Be(0);
+    }
+
+    [Test]
+    [Category("FR-39")]
+    public async Task Create_LimitAtOrBelowDefault_IsStored()
+    {
+        var (period, sitting, closes) = await AddFreshPeriodAsync();
+
+        var (_, error) = await new ElectionService(_context).CreateAsync(
+            new("Election", period.Id, closes.AddDays(-9), closes.AddDays(-5), closes.AddDays(-1), closes, sitting.Id, MaxPollingExtensions: 0, MaxExtensionHours: 24, NominationReopenDays: 1));
+
+        error.Should().BeNull();
+        var saved = await _context.Elections.SingleAsync();
+        (saved.MaxPollingExtensions, saved.MaxExtensionHours, saved.NominationReopenDays).Should().Be((0, 24, 1));
+    }
+
+    private async Task<(ECPeriod Period, Member Sitting, DateTime Closes)> AddFreshPeriodAsync()
+    {
+        var closes = DateTime.UtcNow.AddDays(10);
+        var period = new ECPeriod { Title = "Fresh", StartDate = closes.Date };
+        _context.ECPeriods.Add(period);
+        var sitting = await CreateAndSaveTestMemberAsync();
+        await _context.SaveChangesAsync();
+        return (period, sitting, closes);
+    }
+
     [Test]
     [Category("FR-39")]
     public async Task Database_HoldsOneLiveElectionPerPeriod_ButAnArchivedOneDoesNotCount()
@@ -2120,14 +2177,17 @@ public sealed class ElectionServiceTests : TestBase
 
     // Another request changes the row after this one read it. The tracked copy stays stale, so the
     // save meets the concurrency tokens, as it would on a real race.
-    [TestCase("PhotoPath = '/uploads/newer.jpg'")]
-    [TestCase("PhotoStatus = 2")]
+    [TestCase(true)]
+    [TestCase(false)]
     [Category("FR-39")]
-    public async Task DecidePhoto_RowChangedBetweenReadAndSave_RefusedWithoutAuditEntry(string change)
+    public async Task DecidePhoto_RowChangedBetweenReadAndSave_RefusedWithoutAuditEntry(bool pathChanged)
     {
         var (service, election, n, m) = await SubmittedNominationAsync();
         var photo = (await service.SetNominationPhotoAsync(election.Id, n.Id, m[0].Id, PhotoFile())).Result!;
-        await _context.Database.ExecuteSqlRawAsync($"UPDATE Nominations SET {change} WHERE Id = {n.Id}");
+        if (pathChanged)
+            await _context.Database.ExecuteSqlAsync($"UPDATE Nominations SET PhotoPath = {"/uploads/newer.jpg"} WHERE Id = {n.Id}");
+        else
+            await _context.Database.ExecuteSqlAsync($"UPDATE Nominations SET PhotoStatus = {(int)NominationPhotoStatus.Approved} WHERE Id = {n.Id}");
 
         (await service.DecideNominationPhotoAsync(n.Id, true, photo.PhotoPath, null, 7)).Should().Be("photo-changed");
 
@@ -2143,7 +2203,7 @@ public sealed class ElectionServiceTests : TestBase
         var service = new ElectionService(_context, fileStorage: store);
         var view = await service.SubmitNominationAsync(election.Id, Nominate(seat, m[0].Id, m[1].Id, m[2].Id));
         await service.SetNominationPhotoAsync(election.Id, view.Id, m[0].Id, PhotoFile());
-        await _context.Database.ExecuteSqlRawAsync($"UPDATE Nominations SET PhotoStatus = 2 WHERE Id = {view.Id}");
+        await _context.Database.ExecuteSqlAsync($"UPDATE Nominations SET PhotoStatus = {(int)NominationPhotoStatus.Approved} WHERE Id = {view.Id}");
 
         var (result, error) = await service.SetNominationPhotoAsync(election.Id, view.Id, m[0].Id, PhotoFile());
 

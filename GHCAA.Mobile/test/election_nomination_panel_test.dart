@@ -1,12 +1,15 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:ghcaa_mobile/core/theme/app_theme.dart';
 import 'package:ghcaa_mobile/features/auth/auth_service.dart';
 import 'package:ghcaa_mobile/features/elections/election_service.dart';
+import 'package:ghcaa_mobile/features/files/file_service.dart';
 import 'package:ghcaa_mobile/features/networking/networking_service.dart';
 import 'package:ghcaa_mobile/features/theme/dynamic_theme_service.dart';
 import 'package:ghcaa_mobile/screens/member/election_nomination_panel.dart';
@@ -18,6 +21,7 @@ class _FakeElectionService extends ElectionService {
   Map<String, dynamic>? filed;
   int? withdrawn;
   bool refuse = false;
+  int? uploadedFor;
 
   @override
   Future<List<ElectionSeatView>> getSeats(int id) async => const [
@@ -44,6 +48,13 @@ class _FakeElectionService extends ElectionService {
   }
 
   @override
+  Future<({String photoPath, String photoStatus})> uploadNominationPhoto(
+      int electionId, int nominationId, File file) async {
+    uploadedFor = nominationId;
+    return (photoPath: '/uploads/me.png', photoStatus: 'Pending');
+  }
+
+  @override
   Future<bool> withdrawNomination(int nominationId) async {
     withdrawn = nominationId;
     nominations = [
@@ -54,6 +65,15 @@ class _FakeElectionService extends ElectionService {
     ];
     return true;
   }
+}
+
+class _FakeFileService extends FileService {
+  _FakeFileService(this.picked) : super(Dio());
+
+  final File? picked;
+
+  @override
+  Future<File?> pickImage({ImageSource source = ImageSource.gallery}) async => picked;
 }
 
 class _FakeNetworkingService extends NetworkingService {
@@ -94,6 +114,7 @@ void main() {
 
   late _FakeElectionService elections;
   late _FakeNetworkingService networking;
+  File? picked;
 
   Future<void> pump(WidgetTester tester, String phase, [List<Nomination> nominations = const []]) async {
     tester.view.physicalSize = const Size(390, 2400);
@@ -101,10 +122,12 @@ void main() {
     addTearDown(tester.view.reset);
     elections = _FakeElectionService(nominations);
     networking = _FakeNetworkingService();
+    final fileService = _FakeFileService(picked);
     await tester.pumpWidget(ProviderScope(
       overrides: [
         electionServiceProvider.overrideWith((ref) => elections),
         networkingServiceProvider.overrideWith((ref) => networking),
+        fileServiceProvider.overrideWith((ref) => fileService),
         userProfileProvider.overrideWith((ref) async => {'id': 7}),
         activeSpecialThemeProvider.overrideWith((ref) async => null),
       ],
@@ -240,5 +263,29 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(elections.withdrawn, isNull);
+  });
+
+  // FR-37.16h. The nominee adds a photo during nominations; an official approves it.
+  testWidgets('upload calls the service for the nominee\'s own nomination', (tester) async {
+    picked = File('${Directory.systemTemp.path}/nominee_photo_test.png')..writeAsBytesSync([1, 2, 3]);
+    addTearDown(() => picked!.deleteSync());
+    await pump(tester, 'Nomination', [_nomination(1, 7, 'Accepted')]);
+
+    await tester.tap(find.byKey(const ValueKey('upload-photo-1')));
+    await tester.pump();
+    await tester.pump();
+
+    expect(elections.uploadedFor, 1);
+    expect(find.textContaining('Photo uploaded'), findsOneWidget);
+    expect(find.text('Photo: Waiting for an official'), findsOneWidget);
+  });
+
+  testWidgets('status label shows and no upload once nominations close', (tester) async {
+    await pump(tester, 'Scrutiny', [
+      const Nomination(id: 1, electionSeatId: 10, candidateMemberId: 7, status: 'Accepted', statement: '', photoStatus: 'Approved'),
+    ]);
+
+    expect(find.text('Photo: Approved'), findsOneWidget);
+    expect(find.byKey(const ValueKey('upload-photo-1')), findsNothing);
   });
 }

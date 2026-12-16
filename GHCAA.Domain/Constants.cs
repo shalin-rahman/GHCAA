@@ -286,6 +286,8 @@ namespace GHCAA.Domain
                 public const string RecountWindowOpen = "recount-window-open";
                 public const string WrongPhase = "wrong-phase";
                 public const string Invalid = "invalid";
+                // 37.14d. A per-election limit is above the OrgConfig default.
+                public const string LimitAboveDefault = "limit-above-default";
                 // 37.12w. Polling was asked for while a readiness item is unmet.
                 public const string PollingNotReady = "polling-not-ready";
             }

@@ -212,6 +212,10 @@
     "UnfreezeCutoffDaysBeforeNominationClose": 2,
     "DefaultPrintMode": "Blank",
     "PrintVerifyLimit": 60,
-    "PrintVerifyWindowMinutes": 15
+    "PrintVerifyWindowMinutes": 15,
+    "KeyCopyCount": 2,
+    "MaxExtensionHours": 24,
+    "MaxPollingExtensions": 2,
+    "NominationReopenDays": 3
   }
 }

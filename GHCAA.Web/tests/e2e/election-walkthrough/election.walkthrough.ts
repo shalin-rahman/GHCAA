@@ -463,6 +463,30 @@ test('election walkthrough', async ({ browser, baseURL }) => {
       Statement: 'Self proposal check.', PhotoPath: null,
     }, [400, 409], false);
 
+    // 37.16h: the nominee adds a photo, an official approves it, and a stale or reasonless decision is refused.
+    const photoSeat = S.seats[0].candidates[0];
+    const photoId = nominations[photoSeat.member];
+    const photoWeb = await open(P(photoSeat.member), 'Candidate');
+    await photoWeb.goto('/portal/election');
+    const photoInput = photoWeb.page.locator(`#nomination-photo-${photoId}`);
+    if (await shows(photoInput, 30_000)) {
+      const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+      await photoInput.setInputFiles({ name: 'candidate.png', mimeType: 'image/png', buffer: png });
+      await shows(photoWeb.page.locator(`[data-photo="${photoId}"] [data-photo-status]`).getByText('Waiting for an official'), 30_000);
+      await photoWeb.shot(`${P(photoSeat.member).name} uploads a photo`, 'The nominee sees the photo wait for an official.');
+    } else {
+      report.gap(`${P(photoSeat.member).name} had no photo input on the election page.`);
+    }
+    await closeActor(photoWeb);
+    const photoRow = async () => (await call<any[]>('GET', `/admin/elections/${eid}/nominations`, await token(admin))).body.find(x => field(x, 'Id') === photoId);
+    const pendingPath = field<string>(await photoRow(), 'PhotoPath');
+    note('check', admin.name, 'Photo waits for an official', undefined, { ok: field(await photoRow(), 'PhotoStatus') === 'Pending' && !!pendingPath });
+    await probe(admin, 'A photo decision on a path an official did not review is refused', 'POST', `/elections/nominations/${photoId}/photo/approve`, { PhotoPath: '/uploads/other.png' }, [409]);
+    await probe(admin, 'A photo cannot be rejected without a reason', 'POST', `/elections/nominations/${photoId}/photo/reject`, { PhotoPath: pendingPath, Reason: '' }, [400]);
+    const photoBy = await firstAllowed([ro, cc, admin], p => call('POST', `/elections/nominations/${photoId}/photo/approve`, p, { PhotoPath: pendingPath }));
+    note('api', photoBy.name, 'Photo approved', `${photoBy.name} approved the photo for ${P(photoSeat.member).name}.`);
+    note('check', admin.name, 'Photo shows as approved', undefined, { ok: field(await photoRow(), 'PhotoStatus') === 'Approved' });
+
     // The input has no seconds, so a time this minute could land after the server's "now".
     const consentAt = new Date(Date.now() - 120_000);
     await openScrutiny(adminWeb, '/admin/elections', title);

@@ -25,7 +25,8 @@ describe('ElectionNomination', () => {
             getSeats: vi.fn().mockReturnValue(of(SEATS)),
             getNominations: vi.fn().mockReturnValue(of(nominations)),
             nominate: vi.fn().mockReturnValue(of({})),
-            withdrawNomination: vi.fn().mockReturnValue(of(undefined))
+            withdrawNomination: vi.fn().mockReturnValue(of(undefined)),
+            uploadNominationPhoto: vi.fn().mockReturnValue(of({ photoPath: '/uploads/new.png', photoStatus: 'Pending' }))
         };
         networking = { searchMembers: vi.fn().mockReturnValue(of({ items: [hit(3, 'Chitra Das')] })) };
         notify = { success: vi.fn(), error: vi.fn() };
@@ -175,6 +176,54 @@ describe('ElectionNomination', () => {
         expect(elections.withdrawNomination).toHaveBeenCalledWith(1);
         expect(component.mine()[0].status).toBe('Withdrawn');
         expect(el.querySelector('[data-nomination="1"] button')).toBeNull();
+    });
+
+    describe('candidate photo (37.16h)', () => {
+        const input = (file: File | null) => ({ files: file ? [file] : [], value: 'x' }) as unknown as HTMLInputElement;
+        const image = (bytes = 10) => new File([new Uint8Array(bytes)], 'me.png', { type: 'image/png' });
+
+        it('uploads the photo after save', () => {
+            const { component, fixture, el } = create('Nomination', [nomination(1, 7, 'Submitted')]);
+
+            component.uploadPhoto(component.mine()[0], input(image()));
+            fixture.detectChanges();
+
+            expect(elections.uploadNominationPhoto).toHaveBeenCalledWith(5, 1, expect.any(File));
+            expect(component.mine()[0].photoStatus).toBe('Pending');
+            expect(el.querySelector('[data-photo="1"] [data-photo-status]')?.textContent).toContain('Waiting for an official');
+        });
+
+        it('refuses a file over 5 MB before the call', () => {
+            const { component } = create('Nomination', [nomination(1, 7, 'Submitted')]);
+
+            component.uploadPhoto(component.mine()[0], input(image(5 * 1024 * 1024 + 1)));
+
+            expect(elections.uploadNominationPhoto).not.toHaveBeenCalled();
+            expect(notify.error).toHaveBeenCalled();
+        });
+
+        it('refuses a file that is not an image', () => {
+            const { component } = create('Nomination', [nomination(1, 7, 'Submitted')]);
+
+            component.uploadPhoto(component.mine()[0], input(new File(['x'], 'a.pdf', { type: 'application/pdf' })));
+
+            expect(elections.uploadNominationPhoto).not.toHaveBeenCalled();
+        });
+
+        it('shows the photo status', () => {
+            const rejected = { ...nomination(1, 7, 'Accepted'), photoStatus: 'Rejected' as const };
+            const { el } = create('Nomination', [rejected]);
+
+            expect(el.querySelector('[data-photo="1"] [data-photo-status]')?.textContent).toContain('Rejected');
+            expect(el.querySelector('#nomination-photo-1')).not.toBeNull();
+        });
+
+        it('offers no upload once nominations close', () => {
+            const { el } = create('Scrutiny', [nomination(1, 7, 'Accepted')]);
+
+            expect(el.querySelector('#nomination-photo-1')).toBeNull();
+            expect(el.querySelector('[data-photo="1"] [data-photo-status]')?.textContent).toContain('No photo');
+        });
     });
 
     it('does not withdraw when the member cancels', async () => {

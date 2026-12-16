@@ -41,6 +41,32 @@ public sealed class ElectionAuditWriterTests : TestBase
     }
 
     [Test]
+    [Category("FR-39")]
+    public async Task DeleteElection_WithAuditEntries_Fails()
+    {
+        await AppendThreeAsync();
+        _context.ChangeTracker.Clear();
+        _context.Elections.Remove(await _context.Elections.SingleAsync(x => x.Id == _electionId));
+
+        var act = () => _context.SaveChangesAsync();
+
+        await act.Should().ThrowAsync<DbUpdateException>();
+    }
+
+    [Test]
+    [Category("FR-39")]
+    public async Task Chain_LastEntryRemoved_NoLongerMatchesPrintedHead()
+    {
+        await AppendThreeAsync();
+        var printed = (await _context.ElectionAuditEntries.OrderBy(x => x.Seq).LastAsync()).Hash;
+        _context.ElectionAuditEntries.Remove(await _context.ElectionAuditEntries.OrderBy(x => x.Seq).LastAsync());
+        await _context.SaveChangesAsync();
+
+        (await _writer.VerifyAsync(_electionId)).Ok.Should().BeTrue();
+        (await _context.ElectionAuditEntries.OrderBy(x => x.Seq).LastAsync()).Hash.Should().NotBe(printed);
+    }
+
+    [Test]
     public async Task Verify_EmptyChain_IsOk()
     {
         var r = await _writer.VerifyAsync(_electionId);

@@ -36,6 +36,13 @@ public class Election
     // Which BallotSeal format this election's ballots use. Elections that existed before the
     // version 2 format were set to 1 by the migration, so their ballots still open.
     public int BallotSealVersion { get; set; } = Constants.Elections.BallotSealVersion;
+    // 37.14d. How many times polling has been extended. Counted against MaxPollingExtensions.
+    public int PollingExtensionCount { get; set; }
+    // Limits for this election alone. Null means the OrgConfig default applies. A value above the
+    // default is refused when it is saved.
+    public int? MaxPollingExtensions { get; set; }
+    public int? MaxExtensionHours { get; set; }
+    public int? NominationReopenDays { get; set; }
     public bool IsActive { get; set; } = true;
     public int CreatedBy { get; set; }
     public ECPeriod? ECPeriod { get; set; }
@@ -51,6 +58,8 @@ public class ElectionSeat
     // 95.2: EcPosition.Id.
     public int Position { get; set; }
     public int SeatCount { get; set; } = 1;
+    // Nominations for this seat stay open until this time after the election reopened them.
+    public DateTime? NominationsReopenedUntil { get; set; }
     public Election? Election { get; set; }
     public EcPosition? EcPosition { get; set; }
     public ICollection<Nomination> Nominations { get; set; } = new List<Nomination>();
@@ -338,4 +347,56 @@ public class ElectionAuditEntry
     public string DetailJson { get; set; } = "{}";
     public string PrevHash { get; set; } = string.Empty;
     public string Hash { get; set; } = string.Empty;
+}
+
+// 37.14d. A commissioner's declared relation to a candidate or to the people who backed one. Written
+// before the commissioner acts on that nomination.
+public class ElectionConflictDeclaration
+{
+    public int Id { get; set; }
+    public int AppointmentId { get; set; }
+    public int NominationId { get; set; }
+    public ElectionConflictRelation Relation { get; set; }
+    public int DeclaredByUserId { get; set; }
+    public DateTime DeclaredAt { get; set; }
+}
+
+// 37.14d. One holder of a copy of the ballot key. The key itself is never stored; the row records
+// that a copy was handed over, confirmed and later destroyed.
+public class ElectionKeyCopy
+{
+    public int Id { get; set; }
+    public int ElectionId { get; set; }
+    public int HolderAppointmentId { get; set; }
+    public DateTime RecordedAt { get; set; }
+    public DateTime? ConfirmedAt { get; set; }
+    public DateTime? DestroyedAt { get; set; }
+}
+
+// 37.14d. The paper ballot figures entered at the count, held for a second person to approve.
+public class ElectionPaperCount
+{
+    public int Id { get; set; }
+    public int ElectionId { get; set; }
+    public int Issued { get; set; }
+    public int Unused { get; set; }
+    public int Spoiled { get; set; }
+    public int EnteredByUserId { get; set; }
+    public DateTime EnteredAt { get; set; }
+    public int? ApprovedByUserId { get; set; }
+    public DateTime? ApprovedAt { get; set; }
+}
+
+// 37.14f. Kept after an election's rows are purged. The foreign key restricts deletion, so the
+// election row itself cannot be removed while this record exists.
+public class ElectionPurgeRecord
+{
+    public int Id { get; set; }
+    public int ElectionId { get; set; }
+    public string Title { get; set; } = string.Empty;
+    public DateTime? DeclaredOn { get; set; }
+    public int RequestedByUserId { get; set; }
+    public int ApprovedByUserId { get; set; }
+    public DateTime PurgedAt { get; set; }
+    public string SummaryJson { get; set; } = "{}";
 }

@@ -10,9 +10,18 @@ import '../../core/widgets/confirm_dialog.dart';
 import '../../core/widgets/glass_container.dart';
 import '../../features/auth/auth_service.dart';
 import '../../features/elections/election_service.dart';
+import '../../features/files/file_service.dart';
 import '../../features/networking/networking_service.dart';
 
 const nominationStatementMax = 4000;
+const nominationPhotoMaxBytes = 5 * 1024 * 1024;
+
+const nominationPhotoLabels = <String, String>{
+  'None': 'No photo',
+  'Pending': 'Waiting for an official',
+  'Approved': 'Approved',
+  'Rejected': 'Rejected',
+};
 
 // FR-37.1b. A member files a nomination as its proposer, and a candidate withdraws their own.
 class ElectionNominationPanel extends ConsumerStatefulWidget {
@@ -39,6 +48,7 @@ class _ElectionNominationPanelState extends ConsumerState<ElectionNominationPane
   List<dynamic> _seconderHits = const [];
   bool _submitting = false;
   int? _withdrawingId;
+  int? _uploadingId;
 
   bool get _nominationOpen => widget.phase == ElectionPhases.nomination;
 
@@ -138,6 +148,49 @@ class _ElectionNominationPanelState extends ConsumerState<ElectionNominationPane
     }
   }
 
+  bool _canUploadPhoto(Nomination n) =>
+      _nominationOpen && const {'Submitted', 'UnderScrutiny', 'Accepted'}.contains(n.status);
+
+  Future<void> _uploadPhoto(Nomination nomination) async {
+    if (_uploadingId != null) return;
+    final file = await ref.read(fileServiceProvider).pickImage();
+    if (file == null || !mounted) return;
+    if (file.lengthSync() > nominationPhotoMaxBytes) {
+      _tell('The photo must be 5 MB or smaller.');
+      return;
+    }
+    setState(() => _uploadingId = nomination.id);
+    try {
+      await ref.read(electionServiceProvider).uploadNominationPhoto(widget.electionId, nomination.id, file);
+      _tell('Photo uploaded. An official will check it.');
+      await _loadNominations();
+      _markPending(nomination.id);
+    } on DioException catch (e) {
+      _tell(ApiException.serverMessage(e.response?.data) ?? e.message ?? 'The photo could not be uploaded.');
+    } finally {
+      if (mounted) setState(() => _uploadingId = null);
+    }
+  }
+
+  // The public list hides a photo until it is approved, so the reload would show "No photo".
+  void _markPending(int id) {
+    if (!mounted) return;
+    setState(() {
+      _nominations = [
+        for (final n in _nominations)
+          n.id == id && n.photoStatus == 'None'
+              ? Nomination(
+                  id: n.id,
+                  electionSeatId: n.electionSeatId,
+                  candidateMemberId: n.candidateMemberId,
+                  status: n.status,
+                  statement: n.statement,
+                  photoStatus: 'Pending')
+              : n
+      ];
+    });
+  }
+
   Future<void> _withdraw(Nomination nomination) async {
     if (_withdrawingId != null) return;
     final confirmed = await showConfirmDialog(context,
@@ -184,13 +237,23 @@ class _ElectionNominationPanelState extends ConsumerState<ElectionNominationPane
                 key: ValueKey('nomination-${n.id}'),
                 contentPadding: EdgeInsets.zero,
                 title: Text(_seatTitle(n.electionSeatId), style: const TextStyle(color: AppTheme.textMain)),
-                subtitle: Text(nominationStatusLabel(n.status), style: const TextStyle(color: AppTheme.textMuted)),
+                subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(nominationStatusLabel(n.status), style: const TextStyle(color: AppTheme.textMuted)),
+                  Text('Photo: ${nominationPhotoLabels[n.photoStatus] ?? n.photoStatus}',
+                      key: ValueKey('photo-status-${n.id}'),
+                      style: const TextStyle(color: AppTheme.textMuted)),
+                ]),
                 trailing: widget.phase == ElectionPhases.withdrawal && n.status == 'Accepted'
                     ? TextButton(
                         onPressed: _withdrawingId == null ? () => _withdraw(n) : null,
                         style: TextButton.styleFrom(foregroundColor: Colors.redAccent),
                         child: const Text('WITHDRAW'))
-                    : null,
+                    : _canUploadPhoto(n)
+                        ? TextButton(
+                            key: ValueKey('upload-photo-${n.id}'),
+                            onPressed: _uploadingId == null ? () => _uploadPhoto(n) : null,
+                            child: Text(_uploadingId == n.id ? 'UPLOADING...' : 'UPLOAD PHOTO'))
+                        : null,
               ),
           if (mine.isNotEmpty && widget.phase == ElectionPhases.withdrawal)
             const Text('Withdrawing takes your name off the ballot for that seat. It cannot be undone.',

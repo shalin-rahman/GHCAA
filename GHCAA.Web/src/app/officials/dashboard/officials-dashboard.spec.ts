@@ -30,7 +30,12 @@ describe('OfficialsDashboard', () => {
         elections = {
             getAdminElections: vi.fn().mockReturnValue(of([election(myPermissions, phase)])),
             getBoard: vi.fn().mockReturnValue(of(board)),
-            getNominations: vi.fn().mockReturnValue(of([{ id: 1, status: 'Submitted' }, { id: 2, status: 'Accepted' }])),
+            getAdminNominations: vi.fn().mockReturnValue(of([
+                { id: 1, status: 'Submitted' }, { id: 2, status: 'Accepted' },
+                { id: 3, status: 'Accepted', candidateName: 'Chitra Das', photoPath: '/uploads/p3.png', photoStatus: 'Pending' }
+            ])),
+            approveNominationPhoto: vi.fn().mockReturnValue(of(undefined)),
+            rejectNominationPhoto: vi.fn().mockReturnValue(of(undefined)),
             getAudit: vi.fn().mockReturnValue(of([{ seq: 1 }, { seq: 2 }])),
             getAppointments: vi.fn().mockReturnValue(of([])),
             getApprovals: vi.fn().mockReturnValue(of([])),
@@ -56,7 +61,7 @@ describe('OfficialsDashboard', () => {
     it('loads nothing the caller has no permission for', () => {
         const page = create(['ChangePhase']);
 
-        expect(elections.getNominations).not.toHaveBeenCalled();
+        expect(elections.getAdminNominations).not.toHaveBeenCalled();
         expect(elections.getAudit).not.toHaveBeenCalled();
         expect(elections.getAppointments).not.toHaveBeenCalled();
         expect(page.can('ViewDashboard')).toBe(false);
@@ -69,6 +74,49 @@ describe('OfficialsDashboard', () => {
         expect(page.waitingNominations()).toBe(1);
         expect(page.audit().map(a => a.seq)).toEqual([2, 1]);
         expect(elections.getAppointments).not.toHaveBeenCalled();
+    });
+
+    describe('candidate photos (37.16h)', () => {
+        it('approve calls the service after step-up', () => {
+            const page = create(['DecideNominations']);
+            const pending = page.pendingPhotos()[0];
+
+            page.approvePhoto(pending);
+
+            expect(elections.approveNominationPhoto).toHaveBeenCalledWith(3, '/uploads/p3.png');
+            expect(notify.success).toHaveBeenCalledWith('Photo approved.');
+            expect(elections.getAdminNominations).toHaveBeenCalledTimes(2);
+        });
+
+        it('reject needs a reason', () => {
+            const page = create(['DecideNominations']);
+            const pending = page.pendingPhotos()[0];
+
+            page.rejectPhoto(pending);
+            expect(elections.rejectNominationPhoto).not.toHaveBeenCalled();
+
+            page.setPhotoReason(pending, '  Face not visible  ');
+            page.rejectPhoto(pending);
+            expect(elections.rejectNominationPhoto).toHaveBeenCalledWith(3, '/uploads/p3.png', 'Face not visible');
+        });
+
+        it('no photo actions without the permission', () => {
+            const page = create(['ViewDashboard']);
+
+            expect(page.pendingPhotos()).toEqual([]);
+            page.approvePhoto({ id: 3, photoPath: '/uploads/p3.png', photoStatus: 'Pending' } as any);
+            expect(elections.approveNominationPhoto).not.toHaveBeenCalled();
+        });
+
+        it('reloads the list when another decision won (409)', () => {
+            const page = create(['DecideNominations']);
+            elections.approveNominationPhoto.mockReturnValue(throwError(() => ({ status: 409 })));
+
+            page.approvePhoto(page.pendingPhotos()[0]);
+
+            expect(page.photoDecisionId()).toBeNull();
+            expect(elections.getAdminNominations).toHaveBeenCalledTimes(2);
+        });
     });
 
     it('warns when a role has fewer people than its minimum', () => {

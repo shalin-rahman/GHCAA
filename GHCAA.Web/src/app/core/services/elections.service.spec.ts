@@ -278,3 +278,48 @@ describe('ElectionsService', () => {
         request.flush(new Blob());
     });
 });
+
+describe('ElectionsService candidate photo (37.16h)', () => {
+    let service: ElectionsService;
+    let httpMock: HttpTestingController;
+
+    beforeEach(() => {
+        TestBed.configureTestingModule({
+            imports: [HttpClientTestingModule],
+            providers: [ElectionsService]
+        });
+        service = TestBed.inject(ElectionsService);
+        httpMock = TestBed.inject(HttpTestingController);
+    });
+
+    afterEach(() => httpMock.verify());
+
+    it('uploads the file as form field "photo"', () => {
+        const file = new File(['x'], 'me.png', { type: 'image/png' });
+
+        service.uploadNominationPhoto(5, 9, file).subscribe();
+
+        const req = httpMock.expectOne('/api/elections/5/nominations/9/photo');
+        expect(req.request.method).toBe('POST');
+        expect((req.request.body as FormData).get('photo')).toBeInstanceOf(File);
+        req.flush({ photoPath: '/uploads/me.png', photoStatus: 'Pending' });
+    });
+
+    it('approves with the reviewed path', () => {
+        service.approveNominationPhoto(9, '/uploads/me.png').subscribe();
+
+        const req = httpMock.expectOne('/api/elections/nominations/9/photo/approve');
+        expect(req.request.method).toBe('POST');
+        expect(req.request.body).toEqual({ photoPath: '/uploads/me.png' });
+        req.flush(null);
+    });
+
+    it('rejects with the reviewed path and a reason', () => {
+        service.rejectNominationPhoto(9, '/uploads/me.png', 'Face not visible').subscribe();
+
+        const req = httpMock.expectOne('/api/elections/nominations/9/photo/reject');
+        expect(req.request.method).toBe('POST');
+        expect(req.request.body).toEqual({ photoPath: '/uploads/me.png', reason: 'Face not visible' });
+        req.flush(null);
+    });
+});

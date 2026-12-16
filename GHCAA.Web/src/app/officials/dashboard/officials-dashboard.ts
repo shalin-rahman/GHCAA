@@ -2,6 +2,8 @@ import { CommonModule } from '@angular/common';
 import { AppDatePipe } from '../../core/pipes/app-date.pipe';
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { Observable } from 'rxjs';
+import { safeImageUrl } from '../../core/utils/image.util';
 import { ElectionsService } from '../../core/services/elections.service';
 import { ElectionPersonasService } from '../../core/services/election-personas.service';
 import { NotificationService } from '../../core/services/notification.service';
@@ -61,6 +63,12 @@ export class OfficialsDashboard {
     showDestroyKey = computed(() =>
         this.selected()?.phase === 'Declared' && this.can('SetBallotKey') && !this.keyDestroyedSaved());
 
+    // 37.16h. Photos wait for a decision from anyone holding DecideNominations.
+    photoDecisionId = signal<number | null>(null);
+    photoReasons = signal<Record<number, string>>({});
+    pendingPhotos = computed(() => this.nominations().filter(n => n.photoStatus === 'Pending' && !!n.photoPath));
+    readonly safeImageUrl = safeImageUrl;
+
     // 37.12w. The list matters only until polling opens.
     showReadiness = computed(() => {
         const phase = this.selected()?.phase;
@@ -99,9 +107,7 @@ export class OfficialsDashboard {
         this.readiness.set(null);
         if (this.showReadiness()) this.loadReadiness();
         this.elections.getBoard(id).subscribe({ next: b => this.board.set(b), error: () => this.board.set(null) });
-        if (this.can('DecideNominations')) {
-            this.elections.getNominations(id).subscribe({ next: n => this.nominations.set(n), error: () => this.nominations.set([]) });
-        }
+        if (this.can('DecideNominations')) this.loadNominations(id);
         if (this.can('ViewAudit')) {
             this.elections.getAudit(id).subscribe({ next: a => this.audit.set(a.slice(-5).reverse()), error: () => this.audit.set([]) });
         }
@@ -114,6 +120,11 @@ export class OfficialsDashboard {
                 error: () => this.warnings.set([])
             });
         }
+    }
+
+    // The officials' list carries pending photo paths. The public list hides them until approval.
+    private loadNominations(id: number): void {
+        this.elections.getAdminNominations(id).subscribe({ next: n => this.nominations.set(n), error: () => this.nominations.set([]) });
     }
 
     private buildWarnings(appointments: ElectionAppointmentDto[], personas: ElectionPersonaDto[]): PersonaWarning[] {
@@ -201,6 +212,44 @@ export class OfficialsDashboard {
                 this.notify.success('Request rejected.');
             },
             error: () => this.decidingId.set(null)
+        });
+    }
+
+    photoReason(nomination: NominationViewDto): string {
+        return this.photoReasons()[nomination.id] ?? '';
+    }
+
+    setPhotoReason(nomination: NominationViewDto, value: string): void {
+        this.photoReasons.set({ ...this.photoReasons(), [nomination.id]: value });
+    }
+
+    // The step-up dialog opens from the HTTP interceptor and replays the call once confirmed.
+    approvePhoto(nomination: NominationViewDto): void {
+        if (!this.can('DecideNominations') || this.photoDecisionId() !== null || !nomination.photoPath) return;
+        this.decidePhoto(nomination, this.elections.approveNominationPhoto(nomination.id, nomination.photoPath), 'Photo approved.');
+    }
+
+    rejectPhoto(nomination: NominationViewDto): void {
+        const reason = this.photoReason(nomination).trim();
+        if (!this.can('DecideNominations') || this.photoDecisionId() !== null || !nomination.photoPath || !reason) return;
+        this.decidePhoto(nomination, this.elections.rejectNominationPhoto(nomination.id, nomination.photoPath, reason), 'Photo rejected.');
+    }
+
+    private decidePhoto(nomination: NominationViewDto, call: Observable<void>, message: string): void {
+        this.photoDecisionId.set(nomination.id);
+        call.subscribe({
+            next: () => {
+                this.photoDecisionId.set(null);
+                this.notify.success(message);
+                const id = this.selectedId();
+                if (id !== null) this.loadNominations(id);
+            },
+            // A 409 means the nominee uploaded again or another official decided first, so the list reloads.
+            error: (err: { status?: number }) => {
+                this.photoDecisionId.set(null);
+                const id = this.selectedId();
+                if (err.status === 409 && id !== null) this.loadNominations(id);
+            }
         });
     }
 

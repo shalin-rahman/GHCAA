@@ -55,6 +55,15 @@ namespace GHCAA.Application.DTOs
         public int PrintVerifyLimit { get; init; } = 60;
         [System.ComponentModel.DataAnnotations.Range(1, 1440)]
         public int PrintVerifyWindowMinutes { get; init; } = 15;
+        // 37.14d. Copies of the ballot key, and the ceilings for what one election may set for itself.
+        [System.ComponentModel.DataAnnotations.Range(1, 10)]
+        public int KeyCopyCount { get; init; } = 2;
+        [System.ComponentModel.DataAnnotations.Range(1, 168)]
+        public int MaxExtensionHours { get; init; } = 24;
+        [System.ComponentModel.DataAnnotations.Range(0, 10)]
+        public int MaxPollingExtensions { get; init; } = 2;
+        [System.ComponentModel.DataAnnotations.Range(1, 30)]
+        public int NominationReopenDays { get; init; } = 3;
     }
 
     public record DocumentEntryDto

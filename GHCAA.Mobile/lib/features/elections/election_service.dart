@@ -1,10 +1,12 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api/api_client.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/utils/app_utils.dart';
+import '../../core/utils/upload_file_naming.dart';
 
 typedef CastBallotResult = ({String trackingCode, Uint8List? receiptPdf});
 
@@ -212,6 +214,8 @@ class Nomination {
   final String status;
   final String statement;
   final String? photoPath;
+  // None, Pending, Approved or Rejected. The public list shows it only once approved.
+  final String photoStatus;
   // 37.14m. When the candidate signed the consent form, in local time.
   final DateTime? consentAt;
   // Sent on the admin list only. The public list leaves them null.
@@ -225,6 +229,7 @@ class Nomination {
     required this.status,
     required this.statement,
     this.photoPath,
+    this.photoStatus = 'None',
     this.consentAt,
     this.candidateName,
     this.positionTitle,
@@ -237,6 +242,7 @@ class Nomination {
         status: json['status']?.toString() ?? 'Submitted',
         statement: json['statement'] as String? ?? '',
         photoPath: json['photoPath'] as String?,
+        photoStatus: json['photoStatus']?.toString() ?? 'None',
         consentAt: AppUtils.parseUtc(json['consentAt'] as String?),
         candidateName: json['candidateName'] as String?,
         positionTitle: json['positionTitle'] as String?,
@@ -1250,6 +1256,22 @@ class ElectionService {
       if (e.response?.statusCode == 404) return null;
       rethrow;
     }
+  }
+
+  // 37.16h. Only the nominee may upload; the server sets the photo to Pending.
+  Future<({String photoPath, String photoStatus})> uploadNominationPhoto(
+      int electionId, int nominationId, File file) async {
+    final form = FormData.fromMap({
+      'photo': await MultipartFile.fromFile(file.path,
+          filename: UploadFileNaming.forType('photo', file.path)),
+    });
+    final response =
+        await _dio.post('/elections/$electionId/nominations/$nominationId/photo', data: form);
+    final data = response.data as Map<String, dynamic>;
+    return (
+      photoPath: data['photoPath'] as String? ?? '',
+      photoStatus: data['photoStatus']?.toString() ?? 'Pending',
+    );
   }
 
   Future<bool> withdrawNomination(int nominationId) async {

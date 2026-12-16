@@ -42,6 +42,7 @@ public sealed class ElectionsController(
         "period-starts-early" => "The EC period must start on or after the day polling closes.",
         "period-has-members" => "That EC period already has committee members. Choose a new period.",
         "period-in-use" => "Another election already fills that EC period. Choose a new period.",
+        Elections.Replies.LimitAboveDefault => "A polling or nomination limit is above the default in the organisation settings.",
         _ => "The election could not be created.",
     };
 

@@ -1046,11 +1046,20 @@ namespace GHCAA.Infrastructure.Data.Migrations.PgSql
                         .HasColumnType("boolean")
                         .HasDefaultValue(false);
 
+                    b.Property<int?>("MaxExtensionHours")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("MaxPollingExtensions")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime>("NominationClosesOn")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTime>("NominationOpensOn")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("NominationReopenDays")
+                        .HasColumnType("integer");
 
                     b.Property<string>("NoticeReference")
                         .HasMaxLength(100)
@@ -1061,6 +1070,9 @@ namespace GHCAA.Infrastructure.Data.Migrations.PgSql
 
                     b.Property<DateTime>("PollingClosesOn")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("PollingExtensionCount")
+                        .HasColumnType("integer");
 
                     b.Property<DateTime>("PollingOpensOn")
                         .HasColumnType("timestamp with time zone");
@@ -1317,6 +1329,41 @@ namespace GHCAA.Infrastructure.Data.Migrations.PgSql
                     b.ToTable("ElectionAuditEntries");
                 });
 
+            modelBuilder.Entity("GHCAA.Domain.Models.ElectionConflictDeclaration", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AppointmentId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("DeclaredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("DeclaredByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("NominationId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Relation")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DeclaredByUserId");
+
+                    b.HasIndex("NominationId");
+
+                    b.HasIndex("AppointmentId", "NominationId", "Relation")
+                        .IsUnique();
+
+                    b.ToTable("ElectionConflictDeclarations");
+                });
+
             modelBuilder.Entity("GHCAA.Domain.Models.ElectionContent", b =>
                 {
                     b.Property<int>("Id")
@@ -1427,6 +1474,84 @@ namespace GHCAA.Infrastructure.Data.Migrations.PgSql
                     b.ToTable("ElectionFormPrints");
                 });
 
+            modelBuilder.Entity("GHCAA.Domain.Models.ElectionKeyCopy", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime?>("ConfirmedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DestroyedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("ElectionId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("HolderAppointmentId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("RecordedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("HolderAppointmentId");
+
+                    b.HasIndex("ElectionId");
+
+                    b.HasIndex("ElectionId", "HolderAppointmentId")
+                        .IsUnique();
+
+                    b.ToTable("ElectionKeyCopies");
+                });
+
+            modelBuilder.Entity("GHCAA.Domain.Models.ElectionPaperCount", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime?>("ApprovedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("ApprovedByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ElectionId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("EnteredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("EnteredByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Issued")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Spoiled")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Unused")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApprovedByUserId");
+
+                    b.HasIndex("ElectionId");
+
+                    b.HasIndex("EnteredByUserId");
+
+                    b.ToTable("ElectionPaperCounts");
+                });
+
             modelBuilder.Entity("GHCAA.Domain.Models.ElectionPersona", b =>
                 {
                     b.Property<int>("Id")
@@ -1488,6 +1613,49 @@ namespace GHCAA.Infrastructure.Data.Migrations.PgSql
                         .IsUnique();
 
                     b.ToTable("ElectionPersonas");
+                });
+
+            modelBuilder.Entity("GHCAA.Domain.Models.ElectionPurgeRecord", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ApprovedByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("DeclaredOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("ElectionId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("PurgedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("RequestedByUserId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("SummaryJson")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApprovedByUserId");
+
+                    b.HasIndex("ElectionId");
+
+                    b.HasIndex("RequestedByUserId");
+
+                    b.ToTable("ElectionPurgeRecords");
                 });
 
             modelBuilder.Entity("GHCAA.Domain.Models.ElectionRecountFigure", b =>
@@ -1673,6 +1841,9 @@ namespace GHCAA.Infrastructure.Data.Migrations.PgSql
 
                     b.Property<int>("ElectionId")
                         .HasColumnType("integer");
+
+                    b.Property<DateTime?>("NominationsReopenedUntil")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<int>("Position")
                         .HasColumnType("integer");
@@ -6174,6 +6345,27 @@ namespace GHCAA.Infrastructure.Data.Migrations.PgSql
                     b.HasOne("GHCAA.Domain.Models.Election", null)
                         .WithMany()
                         .HasForeignKey("ElectionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("GHCAA.Domain.Models.ElectionConflictDeclaration", b =>
+                {
+                    b.HasOne("GHCAA.Domain.Models.ElectionAppointment", null)
+                        .WithMany()
+                        .HasForeignKey("AppointmentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("GHCAA.Domain.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("DeclaredByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GHCAA.Domain.Models.Nomination", null)
+                        .WithMany()
+                        .HasForeignKey("NominationId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
@@ -6197,6 +6389,62 @@ namespace GHCAA.Infrastructure.Data.Migrations.PgSql
                         .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("Election");
+                });
+
+            modelBuilder.Entity("GHCAA.Domain.Models.ElectionKeyCopy", b =>
+                {
+                    b.HasOne("GHCAA.Domain.Models.Election", null)
+                        .WithMany()
+                        .HasForeignKey("ElectionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("GHCAA.Domain.Models.ElectionAppointment", null)
+                        .WithMany()
+                        .HasForeignKey("HolderAppointmentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("GHCAA.Domain.Models.ElectionPaperCount", b =>
+                {
+                    b.HasOne("GHCAA.Domain.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("ApprovedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("GHCAA.Domain.Models.Election", null)
+                        .WithMany()
+                        .HasForeignKey("ElectionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("GHCAA.Domain.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("EnteredByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("GHCAA.Domain.Models.ElectionPurgeRecord", b =>
+                {
+                    b.HasOne("GHCAA.Domain.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("ApprovedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GHCAA.Domain.Models.Election", null)
+                        .WithMany()
+                        .HasForeignKey("ElectionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("GHCAA.Domain.Models.User", null)
+                        .WithMany()
+                        .HasForeignKey("RequestedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("GHCAA.Domain.Models.ElectionRecountFigure", b =>

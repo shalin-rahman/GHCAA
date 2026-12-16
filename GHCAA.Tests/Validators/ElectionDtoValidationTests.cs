@@ -32,6 +32,20 @@ public class ElectionDtoValidationTests
         Validate(Election()).Should().BeEmpty();
     }
 
+    [TestCase(-1, null, null)]
+    [TestCase(null, 0, null)]
+    [TestCase(null, null, 0)]
+    public void Limits_NegativeValue_Invalid(int? extensions, int? hours, int? days)
+    {
+        var dto = Election() with { MaxPollingExtensions = extensions, MaxExtensionHours = hours, NominationReopenDays = days };
+
+        Validate(dto).Should().NotBeEmpty();
+        Validate(new CreateAdminElectionRequest("EC 2027", 1, Opens, Opens.AddDays(10), Opens.AddDays(20), Opens.AddDays(21), null, null, MaxPollingExtensions: extensions, MaxExtensionHours: hours, NominationReopenDays: days))
+            .Should().NotBeEmpty();
+        Validate(new UpdateElectionFormDetailsRequest { MaxPollingExtensions = extensions, MaxExtensionHours = hours, NominationReopenDays = days })
+            .Should().NotBeEmpty();
+    }
+
     [TestCase("")]
     [TestCase("   ")]
     public void CreateElection_BlankTitle_IsRejected(string title)

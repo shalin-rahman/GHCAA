@@ -80,6 +80,28 @@
                         <h2>Nominations waiting</h2>
                         <p>{{ waitingNominations() }}</p>
                     </div>
+
+                    @if (pendingPhotos().length > 0) {
+                        <div class="glass-card stack gap-2" data-card="nomination-photos">
+                            <h2>Candidate photos waiting</h2>
+                            @for (n of pendingPhotos(); track n.id) {
+                                <div class="stack gap-1" [attr.data-photo-row]="n.id">
+                                    <strong>{{ n.candidateName || 'Candidate' }}</strong>
+                                    <span class="text-muted">{{ n.positionTitle }}</span>
+                                    <img [src]="safeImageUrl(n.photoPath)" [alt]="'Photo of ' + (n.candidateName || 'the candidate')" width="120">
+                                    <label [attr.for]="'photo-reason-' + n.id">Reason (needed to reject)</label>
+                                    <input class="form-control" maxlength="500" [id]="'photo-reason-' + n.id"
+                                           [value]="photoReason(n)" (input)="setPhotoReason(n, $any($event.target).value)">
+                                    <div class="flex gap-2">
+                                        <button type="button" class="btn btn-primary btn-sm" data-action="approve-photo"
+                                                [disabled]="photoDecisionId() !== null" (click)="approvePhoto(n)">Approve</button>
+                                        <button type="button" class="btn btn-danger btn-sm" data-action="reject-photo"
+                                                [disabled]="photoDecisionId() !== null || !photoReason(n).trim()" (click)="rejectPhoto(n)">Reject</button>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
                 }
 
                 @if (showKeyCard()) {

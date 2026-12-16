@@ -5,10 +5,12 @@ namespace GHCAA.Application.DTOs;
 
 // 84.36. These rules used to sit in FluentValidation validators that nothing ran. Positional records
 // cannot carry property attributes that MVC will read, so the rules live in Validate.
-public record CreateElectionDto(string Title, int ECPeriodId, DateTime NominationOpensOn, DateTime NominationClosesOn, DateTime PollingOpensOn, DateTime PollingClosesOn, int CreatedBy, ElectionTieRule TieRule = ElectionTieRule.DrawingLots, bool IsTest = false, DateTime? ScrutinyOn = null, DateTime? WithdrawalClosesOn = null) : IValidatableObject
+public record CreateElectionDto(string Title, int ECPeriodId, DateTime NominationOpensOn, DateTime NominationClosesOn, DateTime PollingOpensOn, DateTime PollingClosesOn, int CreatedBy, ElectionTieRule TieRule = ElectionTieRule.DrawingLots, bool IsTest = false, DateTime? ScrutinyOn = null, DateTime? WithdrawalClosesOn = null, int? MaxPollingExtensions = null, int? MaxExtensionHours = null, int? NominationReopenDays = null) : IValidatableObject
 {
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
+        foreach (var problem in ElectionLimitRules.Check(MaxPollingExtensions, MaxExtensionHours, NominationReopenDays))
+            yield return problem;
         if (string.IsNullOrWhiteSpace(Title) || Title.Length > 200)
             yield return new ValidationResult("Title is required and must be 200 characters or fewer.", [nameof(Title)]);
         if (ECPeriodId <= 0)
@@ -23,7 +25,38 @@ public record CreateElectionDto(string Title, int ECPeriodId, DateTime Nominatio
             yield return new ValidationResult("Polling must close after it opens.", [nameof(PollingClosesOn)]);
     }
 }
-public record CreateAdminElectionRequest(string Title, int ECPeriodId, DateTime NominationOpensOn, DateTime NominationClosesOn, DateTime PollingOpensOn, DateTime PollingClosesOn, string? Description, IReadOnlyList<AdminElectionPositionRequest>? Positions, ElectionTieRule TieRule = ElectionTieRule.DrawingLots, bool IsTest = false, DateTime? ScrutinyOn = null, DateTime? WithdrawalClosesOn = null);
+// 37.14d. The three limits are optional. Null keeps the OrgConfig default; a value above it is refused by the service.
+public record CreateAdminElectionRequest(string Title, int ECPeriodId, DateTime NominationOpensOn, DateTime NominationClosesOn, DateTime PollingOpensOn, DateTime PollingClosesOn, string? Description, IReadOnlyList<AdminElectionPositionRequest>? Positions, ElectionTieRule TieRule = ElectionTieRule.DrawingLots, bool IsTest = false, DateTime? ScrutinyOn = null, DateTime? WithdrawalClosesOn = null, int? MaxPollingExtensions = null, int? MaxExtensionHours = null, int? NominationReopenDays = null) : IValidatableObject
+{
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+        => ElectionLimitRules.Check(MaxPollingExtensions, MaxExtensionHours, NominationReopenDays);
+}
+
+// 37.14d. Floors are checked in Check. The ceiling is the OrgConfig default, checked by Exceeded.
+public static class ElectionLimitRules
+{
+    // Returns the message for the first limit above its default, or null when all are within it.
+    public static string? Exceeded(ElectionSettingsDto defaults, int? maxPollingExtensions, int? maxExtensionHours, int? nominationReopenDays)
+    {
+        if (maxPollingExtensions > defaults.MaxPollingExtensions)
+            return $"Polling extensions cannot be above {defaults.MaxPollingExtensions}, the default in the organisation settings.";
+        if (maxExtensionHours > defaults.MaxExtensionHours)
+            return $"An extension cannot be longer than {defaults.MaxExtensionHours} hours, the default in the organisation settings.";
+        if (nominationReopenDays > defaults.NominationReopenDays)
+            return $"Nominations cannot reopen for more than {defaults.NominationReopenDays} days, the default in the organisation settings.";
+        return null;
+    }
+
+    public static IEnumerable<ValidationResult> Check(int? maxPollingExtensions, int? maxExtensionHours, int? nominationReopenDays)
+    {
+        if (maxPollingExtensions is < 0)
+            yield return new ValidationResult("Polling extensions cannot be below 0.", [nameof(maxPollingExtensions)]);
+        if (maxExtensionHours is < 1)
+            yield return new ValidationResult("An extension must be at least 1 hour.", [nameof(maxExtensionHours)]);
+        if (nominationReopenDays is < 1)
+            yield return new ValidationResult("Nominations must reopen for at least 1 day.", [nameof(nominationReopenDays)]);
+    }
+}
 // Spec 023 FR-001. The returning officer's public key, base64 SPKI. The private half never reaches the server until the count.
 public record SetBallotKeyRequest(string PublicKey);
 // The private key, base64 PKCS#8. It is used for the count and not stored. Left out once the count has run, to read the stored results.
@@ -66,8 +99,8 @@ public record ScrutinyDto(bool Accepted, string? Reason);
 // 37.16h. PhotoPath is the photo the official looked at, so a newer upload is never decided by
 // mistake. The reason is required on reject and ignored on approve.
 public record NominationPhotoDecisionDto(
-    [property: System.ComponentModel.DataAnnotations.Required] string PhotoPath,
-    [property: System.ComponentModel.DataAnnotations.StringLength(500)] string? Reason = null);
+    [System.ComponentModel.DataAnnotations.Required] string PhotoPath,
+    [System.ComponentModel.DataAnnotations.StringLength(500)] string? Reason = null);
 public record NominationPhotoResultDto(string PhotoPath, NominationPhotoStatus PhotoStatus);
 // Spec 023 FR-005: the whole paper in one request. Every seat appears once. An empty
 // NominationIds list is an abstention for that seat.
@@ -266,6 +299,14 @@ public class UpdateElectionFormDetailsRequest : IValidatableObject
     public string? NoticeReference { get; set; }
 
     public DateTime? RecountWindowEndsOn { get; set; }
+
+    // 37.14d. Null leaves the OrgConfig default in force.
+    [Range(0, int.MaxValue)]
+    public int? MaxPollingExtensions { get; set; }
+    [Range(1, int.MaxValue)]
+    public int? MaxExtensionHours { get; set; }
+    [Range(1, int.MaxValue)]
+    public int? NominationReopenDays { get; set; }
 
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {

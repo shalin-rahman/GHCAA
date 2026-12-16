@@ -3,7 +3,9 @@ import { Component, Input, OnDestroy, OnInit, computed, inject, signal } from '@
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { SEARCH_DEBOUNCE_MS } from '../../../core/constants/app.constants';
-import { ElectionPhase, ElectionSeatViewDto, NOMINATION_STATUS_LABELS, NominationViewDto } from '../../../core/models/election.models';
+import {
+    ElectionPhase, ElectionSeatViewDto, NOMINATION_PHOTO_MAX_BYTES, NOMINATION_PHOTO_STATUS_LABELS, NOMINATION_STATUS_LABELS, NominationViewDto
+} from '../../../core/models/election.models';
 import { AuthService } from '../../../core/services/auth.service';
 import { ConfirmDialogService } from '../../../core/services/confirm-dialog.service';
 import { ElectionsService } from '../../../core/services/elections.service';
@@ -48,6 +50,8 @@ export class ElectionNomination implements OnInit, OnDestroy {
     hits = signal<Record<PickRole, MemberHit[]>>({ candidate: [], seconder: [] });
     submitting = signal(false);
     withdrawingId = signal<number | null>(null);
+    uploadingId = signal<number | null>(null);
+    readonly photoStatusLabels = NOMINATION_PHOTO_STATUS_LABELS;
 
     private readonly memberId = computed(() => this.auth.currentUser()?.memberId ?? null);
     // The public list carries no names, so each row is named by its seat.
@@ -110,6 +114,40 @@ export class ElectionNomination implements OnInit, OnDestroy {
             },
             // The HTTP interceptor shows the rule the nomination broke.
             error: () => this.submitting.set(false)
+        });
+    }
+
+    // Only the nominee can upload, and only while nominations are open.
+    canUploadPhoto(nomination: NominationViewDto): boolean {
+        return this.phase === 'Nomination' && (nomination.status === 'Submitted' || nomination.status === 'UnderScrutiny' || nomination.status === 'Accepted');
+    }
+
+    photoLabel(nomination: NominationViewDto): string {
+        return this.photoStatusLabels[nomination.photoStatus ?? 'None'];
+    }
+
+    uploadPhoto(nomination: NominationViewDto, input: HTMLInputElement): void {
+        const file = input.files?.[0];
+        input.value = '';
+        if (!file || this.uploadingId() !== null) return;
+        if (!file.type.startsWith('image/')) {
+            this.notify.error('Choose an image file.');
+            return;
+        }
+        if (file.size > NOMINATION_PHOTO_MAX_BYTES) {
+            this.notify.error('The photo must be 5 MB or smaller.');
+            return;
+        }
+        this.uploadingId.set(nomination.id);
+        this.elections.uploadNominationPhoto(this.electionId, nomination.id, file).subscribe({
+            next: result => {
+                this.uploadingId.set(null);
+                this.nominations.set(this.nominations().map(n => n.id === nomination.id
+                    ? { ...n, photoPath: result.photoPath, photoStatus: result.photoStatus } : n));
+                this.notify.success('Photo uploaded. An official will check it.');
+            },
+            // The HTTP interceptor shows the server's reason.
+            error: () => this.uploadingId.set(null)
         });
     }
 

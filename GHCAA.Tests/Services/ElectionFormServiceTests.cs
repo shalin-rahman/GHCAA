@@ -147,6 +147,22 @@ public sealed class ElectionFormServiceTests : TestBase
         ReceivedAt = receivedAt
     };
 
+    [TestCase(3, null, null)]
+    [TestCase(null, 25, null)]
+    [TestCase(null, null, 4)]
+    [Category("FR-39")]
+    public async Task UpdateFormDetails_LimitAboveOrgDefault_Refused(int? extensions, int? hours, int? days)
+    {
+        var request = new UpdateElectionFormDetailsRequest { MaxPollingExtensions = extensions, MaxExtensionHours = hours, NominationReopenDays = days };
+
+        var (error, detail) = await _service.UpdateFormDetailsAsync(_election.Id, request, _user);
+
+        error.Should().Be(Constants.Elections.Replies.LimitAboveDefault);
+        detail.Should().NotBeNullOrEmpty();
+        var saved = await _context.Elections.AsNoTracking().SingleAsync();
+        (saved.MaxPollingExtensions, saved.MaxExtensionHours, saved.NominationReopenDays).Should().Be((null, null, null));
+    }
+
     [Test]
     public async Task UpdateFormDetails_SavesTrimmedValues_AndAudits()
     {

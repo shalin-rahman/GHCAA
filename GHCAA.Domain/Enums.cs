@@ -63,6 +63,8 @@ namespace GHCAA.Domain
         // 37.16h. Voters see a nomination photo only after an official approves it.
         public enum NominationPhotoStatus { None, Pending, Approved, Rejected }
         public enum ElectionTieRule { DrawingLots, RunOff, ChairCastingVote }
+        // 37.14d. Stored as a number, so new values go at the end.
+        public enum ElectionConflictRelation { Spouse, Parent, Child, Sibling, Proposer, Seconder }
         // 37.14m. The seven checks on the scrutiny sheet (ER-17) and the 15 items on the handover
         // checklist (ER-34). The columns store the number, so new values go at the end.
         public enum ScrutinyCheckItem { MembershipVerified, VotingMember, MinimumMembershipPeriod, FoundingMemberRequirement, DocumentsComplete, NominationFeePaid, DeclarationSigned }

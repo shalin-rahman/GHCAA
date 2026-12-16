@@ -47,12 +47,23 @@
         <p class="text-muted">Nobody has nominated you in this election.</p>
     } @else {
         @for (n of mine(); track n.id) {
-            <div class="flex gap-2" [attr.data-nomination]="n.id">
-                <span>{{ seatTitle(n.electionSeatId) }}</span>
-                <span class="status-badge">{{ statusLabels[n.status] }}</span>
-                @if (phase === 'Withdrawal' && n.status === 'Accepted') {
-                    <button type="button" class="btn btn-danger btn-sm" [disabled]="withdrawingId() !== null" (click)="withdraw(n)">Withdraw</button>
-                }
+            <div class="stack gap-1" [attr.data-nomination]="n.id">
+                <div class="flex gap-2">
+                    <span>{{ seatTitle(n.electionSeatId) }}</span>
+                    <span class="status-badge">{{ statusLabels[n.status] }}</span>
+                    @if (phase === 'Withdrawal' && n.status === 'Accepted') {
+                        <button type="button" class="btn btn-danger btn-sm" [disabled]="withdrawingId() !== null" (click)="withdraw(n)">Withdraw</button>
+                    }
+                </div>
+                <div class="flex gap-2" [attr.data-photo]="n.id">
+                    <span>Photo:</span>
+                    <span class="status-badge" data-photo-status>{{ photoLabel(n) }}</span>
+                    @if (canUploadPhoto(n)) {
+                        <label [attr.for]="'nomination-photo-' + n.id">{{ uploadingId() === n.id ? 'Uploading...' : 'Choose a photo (5 MB or smaller)' }}</label>
+                        <input type="file" accept="image/*" [id]="'nomination-photo-' + n.id"
+                               [disabled]="uploadingId() !== null" (change)="uploadPhoto(n, photoInput)" #photoInput>
+                    }
+                </div>
             </div>
         }
         @if (phase === 'Withdrawal') {

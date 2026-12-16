@@ -80,7 +80,10 @@ public sealed class AdminElectionsController(IElectionService service, IElection
             request.TieRule,
             request.IsTest,
             request.ScrutinyOn,
-            request.WithdrawalClosesOn), ct);
+            request.WithdrawalClosesOn,
+            request.MaxPollingExtensions,
+            request.MaxExtensionHours,
+            request.NominationReopenDays), ct);
         if (created is null)
             return Problem(detail: ElectionsController.CreateErrorDetail(error), statusCode: StatusCodes.Status400BadRequest);
 

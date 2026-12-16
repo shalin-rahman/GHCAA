@@ -9,7 +9,7 @@ using static GHCAA.Domain.Enums;
 namespace GHCAA.Infrastructure.Services;
 
 // 37.14m. Every change here is written to the election's audit chain in the same save.
-public sealed class ElectionFormService(ApplicationDbContext db, IElectionAuditWriter? audit = null) : IElectionFormService
+public sealed class ElectionFormService(ApplicationDbContext db, IElectionAuditWriter? audit = null, IOrgConfigService? orgConfig = null) : IElectionFormService
 {
     private readonly IElectionAuditWriter _audit = audit ?? new ElectionAuditWriter(db);
 
@@ -37,6 +37,10 @@ public sealed class ElectionFormService(ApplicationDbContext db, IElectionAuditW
             return (Elections.Replies.Invalid, "Silence must start before polling closes.");
         if (recountEnds is { } ends && ends < e.PollingClosesOn)
             return (Elections.Replies.Invalid, "The recount window cannot end before polling closes.");
+        // 37.14d. Without OrgConfig (tests) the DTO defaults apply.
+        var defaults = orgConfig == null ? new ElectionSettingsDto() : (await orgConfig.GetConfigAsync()).Elections;
+        if (ElectionLimitRules.Exceeded(defaults, request.MaxPollingExtensions, request.MaxExtensionHours, request.NominationReopenDays) is { } tooHigh)
+            return (Elections.Replies.LimitAboveDefault, tooHigh);
 
         var from = FormDetails(e);
         e.FinalListOn = finalList;
@@ -46,6 +50,9 @@ public sealed class ElectionFormService(ApplicationDbContext db, IElectionAuditW
         e.Venue = Blank(request.Venue);
         e.NoticeReference = Blank(request.NoticeReference);
         e.RecountWindowEndsOn = recountEnds;
+        e.MaxPollingExtensions = request.MaxPollingExtensions;
+        e.MaxExtensionHours = request.MaxExtensionHours;
+        e.NominationReopenDays = request.NominationReopenDays;
         await _audit.AppendAsync(electionId, Elections.AuditActions.FormDetailsChanged, actorUserId, new { from, to = FormDetails(e) }, ct);
         await _audit.SaveAsync(ct);
         return (null, null);
@@ -208,7 +215,10 @@ public sealed class ElectionFormService(ApplicationDbContext db, IElectionAuditW
         silenceStartsAt = e.SilenceStartsAt,
         venue = e.Venue,
         noticeReference = e.NoticeReference,
-        recountWindowEndsOn = e.RecountWindowEndsOn
+        recountWindowEndsOn = e.RecountWindowEndsOn,
+        maxPollingExtensions = e.MaxPollingExtensions,
+        maxExtensionHours = e.MaxExtensionHours,
+        nominationReopenDays = e.NominationReopenDays
     };
 
     private Task<Dictionary<int, string>> SeatNamesAsync(int electionId, CancellationToken ct) =>

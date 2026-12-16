@@ -281,7 +281,60 @@ public sealed class ElectionAuditEntryConfiguration : IEntityTypeConfiguration<E
         b.HasIndex(x => new { x.ElectionId, x.Action }).IsUnique()
             .HasFilter($"\"Action\" = '{Constants.Elections.AuditActions.KeyDestroyed}'")
             .HasDatabaseName("IX_ElectionAuditEntries_KeyDestroyed_Once");
+        // 37.14d. Restrict, so deleting an election cannot take its chain with it.
+        b.HasOne<Election>().WithMany().HasForeignKey(x => x.ElectionId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+public sealed class ElectionConflictDeclarationConfiguration : IEntityTypeConfiguration<ElectionConflictDeclaration>
+{
+    public void Configure(EntityTypeBuilder<ElectionConflictDeclaration> b)
+    {
+        b.HasKey(x => x.Id);
+        b.HasIndex(x => x.NominationId);
+        b.HasIndex(x => new { x.AppointmentId, x.NominationId, x.Relation }).IsUnique();
+        b.HasOne<ElectionAppointment>().WithMany().HasForeignKey(x => x.AppointmentId).OnDelete(DeleteBehavior.Cascade);
+        b.HasOne<Nomination>().WithMany().HasForeignKey(x => x.NominationId).OnDelete(DeleteBehavior.Cascade);
+        b.HasOne<User>().WithMany().HasForeignKey(x => x.DeclaredByUserId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+public sealed class ElectionKeyCopyConfiguration : IEntityTypeConfiguration<ElectionKeyCopy>
+{
+    public void Configure(EntityTypeBuilder<ElectionKeyCopy> b)
+    {
+        b.HasKey(x => x.Id);
+        b.HasIndex(x => x.ElectionId);
+        // One copy per holder per election.
+        b.HasIndex(x => new { x.ElectionId, x.HolderAppointmentId }).IsUnique();
         b.HasOne<Election>().WithMany().HasForeignKey(x => x.ElectionId).OnDelete(DeleteBehavior.Cascade);
+        b.HasOne<ElectionAppointment>().WithMany().HasForeignKey(x => x.HolderAppointmentId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+public sealed class ElectionPaperCountConfiguration : IEntityTypeConfiguration<ElectionPaperCount>
+{
+    public void Configure(EntityTypeBuilder<ElectionPaperCount> b)
+    {
+        b.HasKey(x => x.Id);
+        b.HasIndex(x => x.ElectionId);
+        b.HasOne<Election>().WithMany().HasForeignKey(x => x.ElectionId).OnDelete(DeleteBehavior.Cascade);
+        b.HasOne<User>().WithMany().HasForeignKey(x => x.EnteredByUserId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<User>().WithMany().HasForeignKey(x => x.ApprovedByUserId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+public sealed class ElectionPurgeRecordConfiguration : IEntityTypeConfiguration<ElectionPurgeRecord>
+{
+    public void Configure(EntityTypeBuilder<ElectionPurgeRecord> b)
+    {
+        b.HasKey(x => x.Id);
+        b.Property(x => x.Title).HasMaxLength(200).IsRequired();
+        b.Property(x => x.SummaryJson).IsRequired();
+        b.HasIndex(x => x.ElectionId);
+        b.HasOne<Election>().WithMany().HasForeignKey(x => x.ElectionId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<User>().WithMany().HasForeignKey(x => x.RequestedByUserId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne<User>().WithMany().HasForeignKey(x => x.ApprovedByUserId).OnDelete(DeleteBehavior.Restrict);
     }
 }
 
