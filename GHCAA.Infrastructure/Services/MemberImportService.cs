@@ -240,6 +240,7 @@ namespace GHCAA.Infrastructure.Services
 
             foreach (var row in rows)
             {
+                Member? rowMember = null;
                 try
                 {
                     string rowNID = string.Empty;
@@ -294,6 +295,7 @@ namespace GHCAA.Infrastructure.Services
                             Email = ""
                         };
                     }
+                    rowMember = member;
 
                     string? externalId = null;
                     string? originalEmail = isUpdate ? member.Email : null;
@@ -396,6 +398,7 @@ namespace GHCAA.Infrastructure.Services
                         // Match by NID found but wasn't caught earlier? (Shouldn't happen with current logic, but safety first)
                         member = existingMembersByNID[member.NID];
                         isUpdate = true;
+                        rowMember = member;
                     }
 
                     // Spec 008 FR-2: a number held by another member would break the unique index and the whole batch save.
@@ -452,70 +455,77 @@ namespace GHCAA.Infrastructure.Services
 
                     batchMembers.Add((member, externalId, row.RowNumber(), isUpdate, payment));
                 }
-                catch (Exception ex)
+                catch (Exception ex) when (ex is not OperationCanceledException)
                 {
                     result.Errors.Add($"Row {row.RowNumber()}: Data error - {ex.Message}");
                     result.FailureCount++;
+
+                    // Only a matched member is tracked, and its edits would otherwise ride along with the batch save.
+                    if (rowMember is { Id: > 0 } && !await TryDiscardRowChangesAsync(rowMember, cancellationToken))
+                        return StopBeforeSaving(result, batchMembers.Count, $"Row {row.RowNumber()}: its changes could not be undone, so the import stopped. Nothing was saved. Run the import again.");
                 }
             }
 
+            // A username held by another account would fail the user insert and roll back the whole run.
+            var batchUsernames = batchMembers.Select(b => b.Member.NID).ToList();
+            var takenUsernames = await _db.Users
+                .Where(u => batchUsernames.Contains(u.Username))
+                .Select(u => new { u.Username, u.MemberId })
+                .ToListAsync(cancellationToken);
+            foreach (var item in batchMembers.ToList())
+            {
+                if (!takenUsernames.Any(u => string.Equals(u.Username, item.Member.NID, StringComparison.Ordinal) && u.MemberId != item.Member.Id))
+                    continue;
+                batchMembers.Remove(item);
+                result.Errors.Add($"Row {item.RowNum}: username '{item.Member.NID}' belongs to another account. Row skipped.");
+                result.FailureCount++;
+                if (item.IsUpdate && !await TryDiscardRowChangesAsync(item.Member, cancellationToken))
+                    return StopBeforeSaving(result, batchMembers.Count, $"Row {item.RowNum}: its changes could not be undone, so the import stopped. Nothing was saved. Run the import again.");
+            }
+
+            var counts = new ImportCounts();
+            counts.Members.Skipped = result.FailureCount;
+            result.Tables = counts.ToDtos();
             if (!batchMembers.Any()) return result;
 
-            // Step 1: Bulk Save Members to generate IDs
-            foreach (var item in batchMembers)
-            {
-                if (!item.IsUpdate)
-                {
-                    _db.Members.Add(item.Member);
-                }
-            }
+            var memberRole = await _db.Roles.FirstOrDefaultAsync(r => r.Name == Constants.Roles.Member, cancellationToken);
+            if (memberRole == null)
+                return StopBeforeSaving(result, batchMembers.Count, "The Member role is missing, so nothing was imported.");
 
+            // Spec 008 FR-4: every write of the run is one transaction. A failed write rolls all of it back.
+            // CreateUserAccountAsync saves on this same context, so its writes join the transaction.
+            int? currentRow = null;
+            await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
             try
             {
-                await _db.SaveChangesAsync(cancellationToken);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Failed to save member batch");
-                result.Errors.Add("Database Error: Failed to save member records. Please check for unique constraints.");
-                return result;
-            }
-
-            // Step 2: Handle related entities and per-member operations sequentially
-            // (EF Core DbContext is not thread-safe — cannot use Task.WhenAll here)
-            var passingYearCounts = new Dictionary<int, int>();
-            var batchTransactionIds = new HashSet<string>(StringComparer.Ordinal);
-
-            foreach (var item in batchMembers)
-            {
-                try
+                foreach (var item in batchMembers)
                 {
-                    // Handle Photo: match by ExternalId (Registration ID), NID, or MobileNo
-                    var validPhotoNames = new[] { item.ExternalId, item.Member.NID, item.Member.MobileNo }
-                        .Where(n => !string.IsNullOrWhiteSpace(n))
-                        .ToArray();
-
-                    if (validPhotoNames.Any())
+                    if (item.IsUpdate) counts.Members.Updated++;
+                    else
                     {
-                        var photoFile = request.Photos.FirstOrDefault(p =>
-                        {
-                            var nameWithoutExt = Path.GetFileNameWithoutExtension(p.FileName);
-                            return validPhotoNames.Contains(nameWithoutExt, StringComparer.OrdinalIgnoreCase);
-                        });
-
-                        if (photoFile != null)
-                        {
-                            try
-                            {
-                                var path = await _storage.SaveFileAsync(photoFile.OpenReadStream(), photoFile.FileName, item.Member.Id, Enums.FileUploadType.Photo, cancellationToken);
-                                item.Member.PhotoPath = path;
-                            }
-                            catch (Exception ex)
-                            {
-                                _logger.LogWarning(ex, "Failed to save photo for member {MemberId}", item.Member.Id);
-                            }
-                        }
+                        _db.Members.Add(item.Member);
+                        counts.Members.Inserted++;
                     }
+                }
+
+                // Entry states tell new, changed and untouched records apart, but only until the save below.
+                _db.ChangeTracker.DetectChanges();
+                foreach (var item in batchMembers)
+                {
+                    foreach (var record in item.Member.AcademicHistory)
+                        counts.AcademicRecords.Count(_db.Entry(record).State);
+                    foreach (var record in item.Member.ProfessionalHistory)
+                        counts.ProfessionalRecords.Count(_db.Entry(record).State);
+                }
+
+                await _db.SaveChangesAsync(cancellationToken);
+
+                // EF Core DbContext is not thread-safe, so members are handled one at a time.
+                var batchTransactionIds = new HashSet<string>(StringComparer.Ordinal);
+
+                foreach (var item in batchMembers)
+                {
+                    currentRow = item.RowNum;
 
                     // Create or Update User Account using NID as both Username and default Password
                     var username = item.Member.NID;
@@ -532,6 +542,7 @@ namespace GHCAA.Infrastructure.Services
                             username,
                             defaultPassword,
                             cancellationToken);
+                        counts.Users.Inserted++;
 
                         existingUser = await _db.Users
                             .Include(u => u.Roles)
@@ -542,45 +553,121 @@ namespace GHCAA.Infrastructure.Services
                         existingUser.Username = username;
                         existingUser.PasswordHash = BCrypt.Net.BCrypt.HashPassword(defaultPassword);
                         _db.Users.Update(existingUser);
+                        counts.Users.Updated++;
                     }
 
-                    // Add default Member Role if missing
-                    if (existingUser != null && !existingUser.Roles.Any(r => r.Name == Constants.Roles.Member))
+                    if (existingUser != null)
                     {
-                        var memberRole = await _db.Roles.FirstOrDefaultAsync(r => r.Name == Constants.Roles.Member, cancellationToken);
-                        if (memberRole != null)
+                        if (existingUser.Roles.Any(r => r.Name == Constants.Roles.Member))
+                            counts.UserRoles.Skipped++;
+                        else
                         {
                             existingUser.Roles.Add(memberRole);
-                            _db.Users.Update(existingUser);
+                            counts.UserRoles.Inserted++;
                         }
                     }
 
                     if (item.Payment != null)
-                        await AddImportedPaymentAsync(item.Member, item.Payment, item.RowNum, batchTransactionIds, result, cancellationToken);
+                    {
+                        var outcome = await AddImportedPaymentAsync(item.Member, item.Payment, item.RowNum, batchTransactionIds, result, cancellationToken);
+                        if (outcome == PaymentOutcome.Added) counts.PaymentHistories.Inserted++;
+                        else counts.PaymentHistories.Skipped++;
+                    }
 
+                    // Saved per row so a failed write names the row that caused it.
+                    await _db.SaveChangesAsync(cancellationToken);
                     result.SuccessCount++;
                 }
-                catch (Exception ex)
-                {
-                    _logger.LogError(ex, "Error processing post-import step for row {RowNum}", item.RowNum);
-                    // Member was already batch-saved; count it as a partial success
-                    // to avoid confusion but log the secondary error
-                }
+
+                currentRow = null;
+                await transaction.CommitAsync(cancellationToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogError(ex, "Member import rolled back at row {RowNum}", currentRow);
+                try { await transaction.RollbackAsync(CancellationToken.None); }
+                catch (Exception rollbackEx) { _logger.LogWarning(rollbackEx, "Rollback of a failed member import threw; disposal ends the transaction"); }
+                _db.ChangeTracker.Clear();
+
+                result.FailureCount += batchMembers.Count;
+                result.SuccessCount = 0;
+                var skipped = counts.Members.Skipped;
+                counts = new ImportCounts();
+                counts.Members.Skipped = skipped;
+                var where = currentRow == null ? "Saving the batch" : $"Row {currentRow}";
+                result.Errors.Add($"{where}: a record could not be written, so the import stopped. Nothing was saved. Check for duplicate transaction IDs or usernames and run the import again.");
+                result.Tables = counts.ToDtos();
+                return result;
             }
 
-            // Final save: persist PhotoPath updates, roles and imported payments
+            result.Tables = counts.ToDtos();
+            await SavePhotosAsync(request.Photos, batchMembers.Select(b => (b.Member, b.ExternalId)), result, cancellationToken);
+            return result;
+        }
+
+        // Photos are stored only after the commit, so a rolled-back run leaves no files behind.
+        private async Task SavePhotosAsync(List<Microsoft.AspNetCore.Http.IFormFile> photos, IEnumerable<(Member Member, string? ExternalId)> members, MemberImportResultDto result, CancellationToken cancellationToken)
+        {
+            if (photos.Count == 0) return;
+            var savedPhotos = new List<string>();
             try
             {
-                await _db.SaveChangesAsync(cancellationToken);
+                foreach (var (member, externalId) in members)
+                {
+                    // Matched by registration ID, NID or mobile number.
+                    var names = new[] { externalId, member.NID, member.MobileNo }.Where(n => !string.IsNullOrWhiteSpace(n)).ToArray();
+                    var photoFile = photos.FirstOrDefault(p => names.Contains(Path.GetFileNameWithoutExtension(p.FileName), StringComparer.OrdinalIgnoreCase));
+                    if (photoFile == null) continue;
+                    try
+                    {
+                        var path = await _storage.SaveFileAsync(photoFile.OpenReadStream(), photoFile.FileName, member.Id, Enums.FileUploadType.Photo, cancellationToken);
+                        member.PhotoPath = path;
+                        savedPhotos.Add(path);
+                    }
+                    catch (Exception ex) when (ex is not OperationCanceledException)
+                    {
+                        _logger.LogWarning(ex, "Failed to save photo for member {MemberId}", member.Id);
+                    }
+                }
+                if (savedPhotos.Count > 0) await _db.SaveChangesAsync(cancellationToken);
             }
-            catch (DbUpdateException ex)
+            catch (Exception ex)
             {
-                // Members are already saved by step 1; a payment or account clash here must not turn into a 500.
-                _logger.LogError(ex, "Failed to save the related rows of a member import");
-                result.Errors.Add("Database Error: Members were saved, but their accounts, roles or payments could not be saved. Check for duplicate transaction IDs and run the import again.");
+                _logger.LogError(ex, "Imported members were saved, but their photo paths were not");
+                foreach (var path in savedPhotos)
+                {
+                    try { await _storage.DeleteFileAsync(path, CancellationToken.None); }
+                    catch (Exception deleteEx) { _logger.LogWarning(deleteEx, "Could not remove photo {Path} after a failed import", path); }
+                }
+                result.Errors.Add("Members were saved, but their photos could not be stored.");
+                if (ex is OperationCanceledException) throw;
             }
+        }
 
+        private static MemberImportResultDto StopBeforeSaving(MemberImportResultDto result, int pendingRows, string error)
+        {
+            result.FailureCount += pendingRows;
+            result.SuccessCount = 0;
+            result.Errors.Add(error);
+            var counts = new ImportCounts();
+            counts.Members.Skipped = result.FailureCount;
+            result.Tables = counts.ToDtos();
             return result;
+        }
+
+        private async Task<bool> TryDiscardRowChangesAsync(Member member, CancellationToken cancellationToken)
+        {
+            try
+            {
+                await DiscardRowChangesAsync(member, cancellationToken);
+                return true;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogError(ex, "Could not undo the changes of member {MemberId}; the import stops", member.Id);
+                _db.ChangeTracker.Clear();
+                return false;
+            }
         }
 
         // A rejected update row must leave the member as it was. Reload alone keeps new child records in the collections.
@@ -612,6 +699,45 @@ namespace GHCAA.Infrastructure.Services
         };
 
         private sealed record ImportPaymentRow(string Amount, string? TransactionId, string? Date, string? Category);
+
+        private enum PaymentOutcome { Added, AlreadyPresent, Rejected }
+
+        private sealed class TableCount
+        {
+            public int Inserted;
+            public int Updated;
+            public int Skipped;
+
+            public void Count(EntityState state)
+            {
+                if (state == EntityState.Added) Inserted++;
+                else if (state == EntityState.Modified) Updated++;
+                else if (state == EntityState.Unchanged) Skipped++;
+            }
+        }
+
+        private sealed class ImportCounts
+        {
+            public TableCount Members { get; } = new();
+            public TableCount AcademicRecords { get; } = new();
+            public TableCount ProfessionalRecords { get; } = new();
+            public TableCount PaymentHistories { get; } = new();
+            public TableCount Users { get; } = new();
+            public TableCount UserRoles { get; } = new();
+
+            public List<MemberImportTableCountDto> ToDtos() =>
+            [
+                Dto(nameof(ApplicationDbContext.Members), Members),
+                Dto(nameof(ApplicationDbContext.AcademicRecords), AcademicRecords),
+                Dto(nameof(ApplicationDbContext.ProfessionalRecords), ProfessionalRecords),
+                Dto(nameof(ApplicationDbContext.PaymentHistories), PaymentHistories),
+                Dto(nameof(ApplicationDbContext.Users), Users),
+                Dto(Constants.MemberImport.UserRolesTable, UserRoles),
+            ];
+
+            private static MemberImportTableCountDto Dto(string table, TableCount count) =>
+                new() { Table = table, Inserted = count.Inserted, Updated = count.Updated, Skipped = count.Skipped };
+        }
 
         private static XLWorkbook OpenWorkbook(Microsoft.AspNetCore.Http.IFormFile file)
         {
@@ -685,7 +811,7 @@ namespace GHCAA.Infrastructure.Services
         }
 
         // Spec 008 FR-3: a rerun matches on (MemberId, TransactionId), else on (MemberId, category, amount, date).
-        private async Task AddImportedPaymentAsync(
+        private async Task<PaymentOutcome> AddImportedPaymentAsync(
             Member member, ImportPaymentRow payment, int rowNum, HashSet<string> batchTransactionIds,
             MemberImportResultDto result, CancellationToken cancellationToken)
         {
@@ -694,7 +820,7 @@ namespace GHCAA.Infrastructure.Services
             if (!decimal.TryParse(payment.Amount, System.Globalization.NumberStyles.Number, culture, out var amount) || amount <= 0)
             {
                 result.Errors.Add($"{rowTag}: Payment amount '{payment.Amount}' is not a positive number. Payment not imported.");
-                return;
+                return PaymentOutcome.Rejected;
             }
 
             var category = Enums.FinancialCategory.MembershipFee;
@@ -702,7 +828,7 @@ namespace GHCAA.Infrastructure.Services
                 && (!Enum.TryParse(payment.Category, ignoreCase: true, out category) || !Enum.IsDefined(category)))
             {
                 result.Errors.Add($"{rowTag}: Payment category '{payment.Category}' is not known. Payment not imported.");
-                return;
+                return PaymentOutcome.Rejected;
             }
 
             DateTime? paidOn = null;
@@ -713,7 +839,7 @@ namespace GHCAA.Infrastructure.Services
                 else
                 {
                     result.Errors.Add($"{rowTag}: Payment date '{payment.Date}' is not a date. Payment not imported.");
-                    return;
+                    return PaymentOutcome.Rejected;
                 }
             }
 
@@ -726,9 +852,9 @@ namespace GHCAA.Infrastructure.Services
                 if (owner != null || batchTransactionIds.Contains(transactionId))
                 {
                     // Same member and same ID means this row was imported before, so skip it quietly.
-                    if (owner == null || owner.MemberId != member.Id)
-                        result.Errors.Add($"{rowTag}: Transaction ID '{transactionId}' is already used by another payment. Payment not imported.");
-                    return;
+                    if (owner != null && owner.MemberId == member.Id) return PaymentOutcome.AlreadyPresent;
+                    result.Errors.Add($"{rowTag}: Transaction ID '{transactionId}' is already used by another payment. Payment not imported.");
+                    return PaymentOutcome.Rejected;
                 }
             }
             else
@@ -736,12 +862,12 @@ namespace GHCAA.Infrastructure.Services
                 if (paidOn == null)
                 {
                     result.Errors.Add($"{rowTag}: Payment has neither a transaction ID nor a date. Payment not imported.");
-                    return;
+                    return PaymentOutcome.Rejected;
                 }
                 var dayEnd = paidOn.Value.AddDays(1);
                 var alreadyImported = await payments.AnyAsync(p => p.MemberId == member.Id && p.FinancialCategory == category
                     && p.Amount == amount && p.PaidAt >= paidOn.Value && p.PaidAt < dayEnd, cancellationToken);
-                if (alreadyImported) return;
+                if (alreadyImported) return PaymentOutcome.AlreadyPresent;
 
                 var baseId = $"{Constants.Defaults.ImportPrefix}-{member.NID}-{paidOn.Value:yyyyMMdd}";
                 transactionId = baseId;
@@ -762,6 +888,7 @@ namespace GHCAA.Infrastructure.Services
                 PaymentMethod = Enums.PaymentMethod.ManualReceipt,
                 Notes = Constants.MemberImport.ImportedPaymentNote,
             });
+            return PaymentOutcome.Added;
         }
 
         private string? GetPropertyValue(Member member, string propName)

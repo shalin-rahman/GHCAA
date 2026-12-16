@@ -525,6 +525,7 @@ public class MemberImportServiceTests : TestBase
 
         (await _context.PaymentHistories.CountAsync(p => p.TransactionId == "BK-778")).Should().Be(1);
         second.Errors.Should().NotContain(e => e.Contains("BK-778"), "the same member rerunning its own transaction is not an error");
+        second.Tables.Single(t => t.Table == "PaymentHistories").Skipped.Should().Be(1);
     }
 
     [Test]
@@ -580,6 +581,7 @@ public class MemberImportServiceTests : TestBase
 
         result.SuccessCount.Should().Be(1);
         result.Errors.Should().Contain(e => e.Contains("BK-1") && e.Contains("another payment"));
+        result.Tables.Single(t => t.Table == "PaymentHistories").Skipped.Should().Be(1);
         (await _context.PaymentHistories.CountAsync()).Should().Be(1);
     }
 
@@ -670,6 +672,158 @@ public class MemberImportServiceTests : TestBase
 
         var payment = await _context.PaymentHistories.AsNoTracking().SingleAsync();
         payment.PaidAt.Date.Should().Be(new DateTime(2026, 4, 3));
+    }
+
+    // ---- spec 008 FR-4 and FR-5: one transaction, counts per table -----------------
+
+    private void UsersCreatedForReal()
+    {
+        _userService.Setup(x => x.CreateUserAccountAsync(It.IsAny<int>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Returns(async (int memberId, string username, string _, CancellationToken ct) =>
+            {
+                var user = new User { MemberId = memberId, Username = username, PasswordHash = "hash" };
+                _context.Users.Add(user);
+                await _context.SaveChangesAsync(ct);
+                return user;
+            });
+    }
+
+    private static Dictionary<string, string> FullMapping() => new(PaymentMapping())
+    {
+        ["Cert"] = "GHCLastCertificate",
+        ["Year"] = "GHCLastCertificatePassingYear",
+        ["Job"] = "Designation",
+    };
+
+    private static IFormFile FullWorkbook() => BuildWorkbook(
+        ["Name", "NationalId", "Mail", "Mobile", "Amount", "PaidOn", "Cert", "Year", "Job"],
+        ["Ayesha Rahman", "1990111222", "ayesha@example.com", "01711000111", "500", "15-12-2026", "HSC", "2010", "Engineer"],
+        ["Karim Uddin", "1990333444", "karim@example.com", "01711000222", "700", "14-12-2026", "HSC", "2011", "Doctor"]);
+
+    private async Task<Dictionary<string, int>> RowCountsAsync() => new()
+    {
+        ["Members"] = await _context.Members.IgnoreQueryFilters().CountAsync(),
+        ["AcademicRecords"] = await _context.AcademicRecords.CountAsync(),
+        ["ProfessionalRecords"] = await _context.ProfessionalRecords.CountAsync(),
+        ["PaymentHistories"] = await _context.PaymentHistories.IgnoreQueryFilters().CountAsync(),
+        ["Users"] = await _context.Users.CountAsync(),
+        ["UserRoles"] = await _context.Users.SelectMany(u => u.Roles).CountAsync(),
+    };
+
+    [Test]
+    [Category("FR-4")]
+    [Category("FR-5")]
+    public async Task ImportTwice_SecondRunInsertsNothing_AndRowCountsMatch()
+    {
+        UsersCreatedForReal();
+        var before = await RowCountsAsync();
+
+        await _service.ImportMembersAsync(Request(FullWorkbook(), FullMapping()));
+        DetachAll();
+        var afterFirst = await RowCountsAsync();
+        var second = await _service.ImportMembersAsync(Request(FullWorkbook(), FullMapping()));
+        DetachAll();
+        var afterSecond = await RowCountsAsync();
+
+        afterFirst["Members"].Should().Be(before["Members"] + 2);
+        afterFirst.Keys.Should().OnlyContain(table => afterFirst[table] > before[table], "the first run adds a row to every table");
+        afterSecond.Should().Equal(afterFirst);
+        second.Tables.Select(t => t.Table).Should().BeEquivalentTo(afterFirst.Keys);
+        second.Tables.Should().OnlyContain(t => t.Inserted == 0);
+        second.Tables.Single(t => t.Table == "Members").Updated.Should().Be(2);
+        second.Tables.Single(t => t.Table == "PaymentHistories").Skipped.Should().Be(2);
+        second.Tables.Single(t => t.Table == "UserRoles").Skipped.Should().Be(2);
+    }
+
+    [Test]
+    [Category("FR-5")]
+    public async Task Result_ReportsCountsPerTable()
+    {
+        UsersCreatedForReal();
+        await CreateAndSaveTestMemberAsync("Old Name", "old@example.com", "01711000111", "1990111222");
+        DetachAll();
+
+        var result = await _service.ImportMembersAsync(Request(BuildWorkbook(
+            ["Name", "NationalId", "Mail", "Mobile", "Amount", "PaidOn", "Cert", "Year", "Job"],
+            ["Ayesha Rahman", "1990111222", "old@example.com", "01711000111", "500", "15-12-2026", "HSC", "2010", "Engineer"],
+            ["Karim Uddin", "1990333444", "karim@example.com", "01711000222", "700", "14-12-2026", "HSC", "2011", "Doctor"],
+            ["", "1990555666", "noname@example.com", "01711000333", "", "", "", "", ""]), FullMapping()));
+
+        var tables = result.Tables.ToDictionary(t => t.Table);
+        tables.Should().HaveCount(6);
+        tables["Members"].Should().BeEquivalentTo(new { Inserted = 1, Updated = 1, Skipped = 1 });
+        tables["ProfessionalRecords"].Inserted.Should().Be(2);
+        tables["PaymentHistories"].Should().BeEquivalentTo(new { Inserted = 2, Updated = 0, Skipped = 0 });
+        tables["Users"].Should().BeEquivalentTo(new { Inserted = 2, Updated = 0, Skipped = 0 });
+        tables["UserRoles"].Inserted.Should().Be(2);
+    }
+
+    [Test]
+    [Category("FR-4")]
+    [Category("NFR-R5")]
+    public async Task FailureMidBatch_LeavesNoRows()
+    {
+        // The second account write breaks the unique username index, a real database failure.
+        _userService.Setup(x => x.CreateUserAccountAsync(It.IsAny<int>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Returns(async (int memberId, string _, string _, CancellationToken ct) =>
+            {
+                var user = new User { MemberId = memberId, Username = "same-name", PasswordHash = "hash" };
+                _context.Users.Add(user);
+                await _context.SaveChangesAsync(ct);
+                return user;
+            });
+        _storage.Setup(x => x.SaveFileAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<int>(), It.IsAny<Enums.FileUploadType>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync("uploads/photo-1.jpg");
+        var before = await RowCountsAsync();
+
+        var request = Request(FullWorkbook(), FullMapping());
+        var photoBytes = new MemoryStream([1, 2, 3]);
+        request.Photos.Add(new FormFile(photoBytes, 0, photoBytes.Length, "Photos", "1990111222.jpg"));
+        var result = await _service.ImportMembersAsync(request);
+
+        DetachAll();
+        (await RowCountsAsync()).Should().Equal(before);
+        result.SuccessCount.Should().Be(0);
+        result.Tables.Should().OnlyContain(t => t.Inserted == 0 && t.Updated == 0);
+        result.Errors.Should().Contain(e => e.Contains("Row 3") && e.Contains("Nothing was saved"));
+        _storage.Verify(x => x.SaveFileAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<int>(), It.IsAny<Enums.FileUploadType>(), It.IsAny<CancellationToken>()),
+            Times.Never, "photos are stored only after the commit");
+    }
+
+    [Test]
+    [Category("FR-4")]
+    public async Task UsernameHeldByAnotherAccount_SkipsThatRowOnly()
+    {
+        UsersCreatedForReal();
+        _context.Users.Add(new User { Username = "1990333444", PasswordHash = "hash", MemberId = null });
+        await _context.SaveChangesAsync();
+        DetachAll();
+
+        var result = await _service.ImportMembersAsync(Request(FullWorkbook(), FullMapping()));
+
+        result.SuccessCount.Should().Be(1);
+        result.FailureCount.Should().Be(1);
+        result.Errors.Should().Contain(e => e.Contains("Row 3") && e.Contains("belongs to another account"));
+        result.Tables.Single(t => t.Table == "Members").Should().BeEquivalentTo(new { Inserted = 1, Updated = 0, Skipped = 1 });
+        (await _context.Members.AsNoTracking().Select(m => m.NID).ToListAsync()).Should().Equal("1990111222");
+    }
+
+    [Test]
+    [Category("FR-4")]
+    public async Task Photo_IsStoredAfterTheCommit()
+    {
+        UsersCreatedForReal();
+        _storage.Setup(x => x.SaveFileAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<int>(), It.IsAny<Enums.FileUploadType>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync("uploads/photo-1.jpg");
+
+        var request = Request(FullWorkbook(), FullMapping());
+        var photoBytes = new MemoryStream([1, 2, 3]);
+        request.Photos.Add(new FormFile(photoBytes, 0, photoBytes.Length, "Photos", "1990111222.jpg"));
+        var result = await _service.ImportMembersAsync(request);
+
+        result.SuccessCount.Should().Be(2);
+        var member = await _context.Members.AsNoTracking().SingleAsync(m => m.NID == "1990111222");
+        member.PhotoPath.Should().Be("uploads/photo-1.jpg");
     }
 
     // ---- export --------------------------------------------------------------------

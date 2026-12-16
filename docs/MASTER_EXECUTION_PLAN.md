@@ -39,7 +39,7 @@ IDs out of the active text (rule 9 in section 2).
   against the code; track H landed 2026-11-21. A new card uses the same form.
   `python scripts/backlog_inventory.py --card <session or item id>` prints a card skeleton and
   the tracker entry.
-- **Next session:** S16 (88.2 and 88.3, one transaction per import run and row counts). S15 closed 2026-12-16; S14, S113, S112, S20 and S21 closed 2026-12-15 and S110 and S111 closed 2026-12-14, not committed yet; S13 closed 2026-12-08. Run the sequence in section 3 top to bottom. Do not skip ahead
+- **Next session:** S17 (88.5 backend, import preview and cell errors). S16 and S15 closed 2026-12-16; S14, S113, S112, S20 and S21 closed 2026-12-15 and S110 and S111 closed 2026-12-14, not committed yet; S13 closed 2026-12-08. Run the sequence in section 3 top to bottom. Do not skip ahead
   unless a card's "After" column is met and the owner asks.
 - **Owner answers 2026-11-13:** plan as session cards in this file; ER-17 stays gated at Scrutiny
   (closed the same day, see the log); the book is one batch at the end (track H), never inside a feature session; owner-gated
@@ -146,7 +146,7 @@ summary text and link in sync with that card. Run top to bottom.
 | S113 | done 2026-12-15, see log | [Completed; see progress log](#12-progress-log) | | | | |
 | S14 | done 2026-12-15, see log | [Completed; see progress log](#12-progress-log) | | | | |
 | S15 | done 2026-12-16, see log | [Completed; see progress log](#12-progress-log) | | | | |
-| S16 | 88.2, 88.3 | [Make batch imports transactional and report row counts](#s16) | M | API | | S15 |
+| S16 | done 2026-12-16, see log | [Completed; see progress log](#12-progress-log) | | | | |
 | S17 | 88.5 (backend) | [Preview member imports and report cell errors](#s17) | M | API | | S16 |
 | S18 | 88.5 (grid) | [Build the shared editable import data grid](#s18) | M | web | | S17 |
 | S19 | 88.4 | [Verify member import counts on PostgreSQL](#s19) | S | local PostgreSQL | | S16 |
@@ -305,39 +305,6 @@ Names on a card were checked against the code on 2026-11-14. A line number is a 
 by name. When a name on a card is not in the code, stop and ask; do not guess a replacement.
 
 ### Phase B. P1 items with no owner gate
-
-<a id="s16"></a>
-**S16 · 88.2, 88.3 · M**
-- Goal: one import run is one transaction, and the response reports insert, update and skip counts
-  for each table.
-- Before you start: S15 closed.
-- Read (only these): `MemberImportService.cs`; `MemberImportResultDto` in `MemberImportDtos.cs`;
-  the use of `CreateExecutionStrategy` in `GHCAA.Infrastructure/Services/EventService.cs` as the
-  pattern; spec 008 `spec.md` FR-4 and FR-5.
-- Change (only these files): `MemberImportService.cs`, `MemberImportDtos.cs`,
-  `GHCAA.Tests/Services/MemberImportServiceTests.cs`;
-  `GHCAA.Web/src/app/admin/members/member-import-modal/member-import-modal.component.ts` and its
-  template (show the counts); `docs/API_CONTRACT_REGISTRY.md`;
-  `docs/specs/008-idempotent-member-batch-import/tasks.md`; `docs/TODO.md`.
-- Do not touch: the natural keys from S15; the controller route; mobile (it has no import screen).
-- Steps:
-  1. Wrap the whole run in `CreateExecutionStrategy().ExecuteAsync` with one transaction; any
-     exception rolls everything back. No retry inside the transaction (memory
-     `gotcha_election_audit_writer_transactions`). -> check: the failure test.
-  2. Add `Tables` to `MemberImportResultDto`: a list of `{ table, inserted, updated, skipped }`,
-     one entry for each of the six tables. Keep the existing fields. -> check: tests.
-  3. The web modal shows the counts in a small table. -> check: `npm run type-check`; browser check.
-- Contract: `POST api/admin/members/import` response gains `tables: [{ table, inserted, updated,
-  skipped }]`. Existing fields stay.
-- Tests: `MemberImportServiceTests.cs` :: `ImportTwice_SecondRunInsertsNothing_AndRowCountsMatch`
-  (counts all six tables before and after), `FailureMidBatch_LeavesNoRows`,
-  `Result_ReportsCountsPerTable`. Tag FR-4 and FR-5.
-- Run: `dotnet test GHCAA.Tests/GHCAA.Tests.csproj --filter "FullyQualifiedName~MemberImport"`; in
-  `GHCAA.Web`: `npm run type-check`; then `python scripts/ci-local.py --only backend`, `--only web`,
-  `--only contract`.
-- Done when: the three tests pass; registry updated; 88.2 and 88.3 DONE.
-- Stop and ask if: the service calls another service that opens its own transaction. Default: move
-  that work behind a method that takes no transaction, and name it in the tracker.
 
 <a id="s17"></a>
 **S17 · 88.5 (backend) · M**
@@ -4863,7 +4830,7 @@ Each opens with a line that says so.
 | `docs/WHITE_LABEL_PLAN.md` | ADR-1 to ADR-5, phases A to F, verification | 62.2, 62.41, 62.42 |
 | `docs/specs/025-org-config-pack-export-import/plan.md` | Export and import shape | 62.56 |
 | `docs/specs/022-configurable-approval-workflows/plan.md` | Approval workflow steps | 92.1 to 92.5 |
-| `docs/specs/008-idempotent-member-batch-import/plan.md` | Import gaps and checks | 88.2 to 88.5 |
+| `docs/specs/008-idempotent-member-batch-import/plan.md` | Import gaps and checks | 88.4, 88.5 |
 | `docs/specs/004-pending-work-packages/plan.md` | Per-item slices and dependency reasons | Streams N2 to N8 |
 | `docs/specs/009-campaigns-scholarships-archive/plan.md` | WP37 history | 84.27 |
 | `docs/specs/024-performance/plan.md` | Performance phases | 98.7, 98.43 |
@@ -5134,6 +5101,7 @@ brief asks for it.
 | 2026-12-15 | 100.4 (S113) and 100.3, DONE | `POST send-batch/preview` returns recipient and opted-out counts from the send's own query. `send-batch` writes a batch row and one recipient row per member (migration `20261215120000_AddMailBatches`, ledger row 2a) and answers 202 with the batch id; `MailBatchWorker` recovers rows a stopped server left in Sending as Failed (never resent), then claims 50 Pending rows at a time with one update every 10 seconds. `GET batches/{id}` gives status and counts. Web: confirm dialog with the counts before anything is queued, then a progress bar polled every 3 seconds; the opted-out count closes 100.3. `send-type` and `send-custom` replies now say "sent", since they still send inline. Mobile has no batch screen, so no change. Render's single sleeping instance is fine: queued rows wait and resume on wake. Outside the card's file list: `ICommunicationService.cs`, `EmailDtos.cs`, `Constants.cs`, `app.constants.ts`. code-reviewer on the migration: no findings. Migration applied on local PostgreSQL. Browser check with a mocked API. Backend batch and communication tests, web type-check and the comm specs pass | `MailBatch.cs`, `MailBatchRecipient.cs`, `ApplicationDbContext.cs`, `20261215120000_AddMailBatches.cs` and Designer, snapshot, `Constants.cs`, `EmailDtos.cs`, `ICommunicationService.cs`, `CommunicationService.cs`, `CommunicationController.cs`, `MailBatchWorker.cs`, `Program.cs`, `MailBatchWorkerTests.cs`, `CommunicationServiceTests.cs`, `CommunicationControllerTests.cs`, `admin-comm.ts`, `admin-comm.html`, `admin-comm.spec.ts`, `admin-comm.service.ts`, `admin-comm.service.spec.ts`, `app.constants.ts`, `API_CONTRACT_REGISTRY.md`, `docs/TODO.md`, this file |
 | 2026-12-15 | 84.81 (S14), DONE | `ReminderSweep` runs at start and every 24 hours. It sends `FEE_REMINDER` once per unpaid due and one plain email per approved event registration inside the OrgConfig lead window (`dueReminderLeadDays` 14, `eventReminderLeadDays` 2, 0 turns one off), and saves `ReminderSentAt` only after a send that went out. Owner chose the generic email for events, no new template. Migration `20261215130000_AddReminderSentMarks` (ledger row 3) dry-run on a fresh DB and a GHCAADB_v2 copy: apply, re-apply, rollback, apply. Release API start check on a migrated scratch DB. code-reviewer: a failed event send was marked and a failed save blocked later items; both fixed with tests. `ReminderSweepTests` 13 of 13, `ci-local --only backend` 7 of 7, `--only contract` 4 of 4 | `MembershipDue.cs`, `EventRegistration.cs`, `OrgConfigDto.cs`, `Constants.cs`, `Program.cs`, `ReminderSweep.cs`, `ReminderSweepTests.cs`, `20261215130000_AddReminderSentMarks.cs` and Designer, snapshot, `org-config-ghc.golden.json`, `CONFIG_DRIVEN_FRAMEWORK.md`, `API_CONTRACT_REGISTRY.md`, `docs/TODO.md`, this file |
 | 2026-12-16 | 88.1 (S15), DONE | Import reads `.csv` (UTF-8, BOM, quoted fields) as well as `.xlsx`. Owner: on duplicate membership numbers the non-archived row keeps the number, else the highest Id; the rest are set to NULL. Pre-check found two groups across members 795 to 803; dry run kept 802 and 803 and cleared 795 to 801. Migration `20261216120000_AddMembershipNumberUniqueIndex` (ledger row 4, filtered unique index) dry-run on a fresh DB and a GHCAADB_v2 copy: apply, re-apply, rollback, apply; rollback cannot restore cleared numbers. Owner: imported payments are Pending `ManualReceipt` with note "Imported" for an admin to verify; no transaction ID gives `IMPORT-<NID>-<yyyyMMdd>`. A number held by another member skips the row (FR-2); reruns add no payment, academic, professional, user or role row (FR-3). code-reviewer: two majors fixed (two rows for one existing member shared a tracked entity; a rejected update row kept new child records), plus a guarded final save, fixed date formats, CSV lone CR and mid-field quote, a file-open guard and the empty-file 400. MemberImport tests 38 of 38, full backend 2260 passed, 1 skipped | `MemberImportService.cs`, `MemberImportController.cs`, `Constants.cs`, `MemberConfiguration.cs`, `20261216120000_AddMembershipNumberUniqueIndex.cs` and Designer, snapshot, `MemberImportServiceTests.cs`, `MemberImportControllerTests.cs`, `API_CONTRACT_REGISTRY.md`, spec 008 `tasks.md`, `docs/TODO.md`, this file |
+| 2026-12-16 | 88.2, 88.3 (S16), DONE | One import run is one transaction (`BeginTransactionAsync`, EventService pattern; the retry strategy does not retry inside a transaction, so `CreateExecutionStrategy` was not needed). Each row saves inside it, so a failure names its row; a rollback keeps nothing. The response gains `tables`, insert, update and skip counts for the six tables, and the web modal shows them. code-reviewer: a NID that is another account's username now skips the row instead of aborting the run; photos are stored after the commit; the row-catch discard is guarded; refused payments count as skipped; a missing Member role stops the run first. MemberImport tests 43 of 43, full backend 2265 passed, 1 skipped; modal spec 4 of 4; browser check light and dark. Left open: reruns count users as updated and reset passwords, members count as updated with no change, reruns overwrite applied and approved dates | `MemberImportService.cs`, `MemberImportDtos.cs`, `Constants.cs`, `MemberImportServiceTests.cs`, `member-import-modal.component.ts`, `.html` and `.spec.ts`, `API_CONTRACT_REGISTRY.md`, spec 008 `tasks.md`, `docs/TODO.md`, this file |
 <!-- backlog-check: on -->
 
 ## 13. History

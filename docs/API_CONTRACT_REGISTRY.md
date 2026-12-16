@@ -12,6 +12,12 @@ remove or rename). This file is the *record* of each time that rule was
 applied — one entry per change, so a client left behind is visible at a
 glance.
 
+### 2026-12-16 — POST /api/admin/members/import (row counts)
+- Change: additive. The response gains `tables`, a list of `{ table, inserted, updated, skipped }` with one entry for each of `Members`, `AcademicRecords`, `ProfessionalRecords`, `PaymentHistories`, `Users` and `UserRoles`, in that order. `successCount`, `failureCount` and `errors` stay. A run is now one database transaction. If a write fails, nothing from the run is kept, `successCount` is 0, every table shows 0 inserted and 0 updated, and `errors` names the row and says nothing was saved. Photos are stored only after the commit; if that step fails, the members stay and `errors` says their photos could not be stored. A row whose NID is already the username of another account is skipped with an error instead of failing the run. A missing Member role stops the run before any write. `Members.skipped` counts rows rejected before saving. An existing role link or payment counts as skipped, and so does a payment whose transaction ID belongs to another member.
+- Reason: TODO 88.2 and 88.3, plan session S16.
+- Web: the import modal stays open after the call and shows the counts in a table with the messages below it; Done closes it. Before, it closed on any reply.
+- Mobile: no change. The mobile app has no import screen.
+
 ### 2026-12-16 — POST /api/admin/members/import
 - Change: additive. The upload may be a `.csv` file as well as `.xlsx`, with the same headers and column map. CSV is read as UTF-8 with or without BOM and allows quoted fields. Any other extension answers 400, and an empty or missing file answers 400 "No file uploaded". A CSV one over 10 MB or one with NUL bytes (UTF-16 included) answers 400. Four new optional mapping targets add one payment row per member: `PaymentAmount`, `PaymentTransactionId`, `PaymentDate` (`dd-MM-yyyy`, `dd/MM/yyyy` or `yyyy-MM-dd`, read day first) and `PaymentCategory` (default `MembershipFee`). An imported payment is `Pending` with method `ManualReceipt` and note "Imported", so an admin verifies it. With no transaction ID the server makes `IMPORT-<NID>-<yyyyMMdd>`. A rerun adds no second payment, academic, professional, user or role row. A row whose membership number belongs to another member, or repeats one used earlier in the file, is skipped with an error. Response shape unchanged.
 - Reason: TODO 88.1, plan session S15.

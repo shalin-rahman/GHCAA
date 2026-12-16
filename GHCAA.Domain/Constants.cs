@@ -602,6 +602,9 @@ namespace GHCAA.Domain
             public const string XlsxExtension = ".xlsx";
             public const long MaxFileBytes = 10 * 1024 * 1024;
             public static readonly string[] PaymentDateFormats = { "dd-MM-yyyy", "dd/MM/yyyy", "yyyy-MM-dd" };
+
+            // Join table of User.Roles; it has no DbSet to take a name from (spec 008 FR-5).
+            public const string UserRolesTable = "UserRoles";
         }
 
         public static class Governance

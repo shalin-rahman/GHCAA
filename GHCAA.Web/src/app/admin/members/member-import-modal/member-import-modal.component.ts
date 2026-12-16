@@ -12,6 +12,30 @@ export interface SystemProperty {
   label: string;
 }
 
+export interface MemberImportTableCount {
+  table: string;
+  inserted: number;
+  updated: number;
+  skipped: number;
+}
+
+export interface MemberImportResult {
+  successCount: number;
+  failureCount: number;
+  errors: string[];
+  tables: MemberImportTableCount[];
+}
+
+// Keys are the table names the API reports (spec 008 FR-5).
+const TABLE_LABELS: Record<string, string> = {
+  Members: 'Members',
+  AcademicRecords: 'Academic records',
+  ProfessionalRecords: 'Professional records',
+  PaymentHistories: 'Payments',
+  Users: 'User accounts',
+  UserRoles: 'Member roles',
+};
+
 @Component({
   selector: 'app-member-import-modal',
   standalone: true,
@@ -31,6 +55,8 @@ export class MemberImportModalComponent {
   photoFiles = signal<File[]>([]);
   excelHeaders = signal<string[]>([]);
   isImporting = signal(false);
+  /** Set after the server answers; the modal then shows the counts instead of closing. */
+  result = signal<MemberImportResult | null>(null);
   columnMapping: Record<string, string> = {};
   defaultValues: Record<string, string> = {};
 
@@ -89,20 +115,25 @@ export class MemberImportModalComponent {
     formData.append('DefaultValuesJson', JSON.stringify(this.defaultValues));
 
     this.adminService.importMembers(formData).subscribe({
-      next: (res: any) => {
-        this.notify.success(`Import Complete! Successfully added ${res.successCount} members.`);
-        if (res.failureCount > 0) {
-          this.notify.warning(`${res.failureCount} rows had issues. Please review the import file.`);
+      next: (res: MemberImportResult) => {
+        if (res.successCount > 0) {
+          this.notify.success(`Import complete. ${res.successCount} members imported.`);
+        } else {
+          this.notify.warning('No members were imported. See the messages below.');
         }
         this.isImporting.set(false);
+        this.result.set({ ...res, errors: res.errors ?? [], tables: res.tables ?? [] });
         this.imported.emit();
-        this.closed.emit();
       },
       error: () => {
         this.notify.error('Import failed. Please check file format.');
         this.isImporting.set(false);
       }
     });
+  }
+
+  tableLabel(table: string): string {
+    return TABLE_LABELS[table] ?? table;
   }
 
   private _autoMap(headers: string[]) {
