@@ -21,6 +21,10 @@ public interface IElectionService
     Task<(bool Success, string? Error, int Removed)> UnfreezeVoterRollAsync(int id, int userId, string reason, CancellationToken ct = default);
     Task<NominationViewDto> SubmitNominationAsync(int id, NominationDto request, CancellationToken ct = default);
     Task<bool> DecideNominationAsync(int nominationId, int decidedByUserId, ScrutinyDto request, CancellationToken ct = default);
+    // 37.16h. Error is not-found, not-nominee, phase-closed, nomination-closed or no-storage.
+    Task<(NominationPhotoResultDto? Result, string? Error)> SetNominationPhotoAsync(int electionId, int nominationId, int memberId, UploadedFileDto file, CancellationToken ct = default);
+    // Returns null on success, else not-found, reason-required or no-pending.
+    Task<string?> DecideNominationPhotoAsync(int nominationId, bool approve, string reviewedPhotoPath, string? reason, int actorUserId, CancellationToken ct = default);
     Task<bool> WithdrawNominationAsync(int nominationId, int memberId, CancellationToken ct = default);
     Task<(bool Success, string? Error, string? TrackingCode)> CastBallotAsync(int id, int memberId, CastBallotDto request, CancellationToken ct = default);
     // Null when the election is not in Counting or ballots are still waiting to be moved.

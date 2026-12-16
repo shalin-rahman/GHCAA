@@ -4389,8 +4389,19 @@ namespace GHCAA.Infrastructure.Data.Migrations.PgSql
                     b.Property<int>("ElectionSeatId")
                         .HasColumnType("integer");
 
+                    b.Property<DateTime?>("PhotoApprovedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("PhotoApprovedByUserId")
+                        .HasColumnType("integer");
+
                     b.Property<string>("PhotoPath")
+                        .IsConcurrencyToken()
                         .HasColumnType("text");
+
+                    b.Property<int>("PhotoStatus")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
 
                     b.Property<int>("ProposerMemberId")
                         .HasColumnType("integer");

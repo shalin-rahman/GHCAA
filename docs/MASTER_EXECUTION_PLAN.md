@@ -39,7 +39,7 @@ IDs out of the active text (rule 9 in section 2).
   against the code; track H landed 2026-11-21. A new card uses the same form.
   `python scripts/backlog_inventory.py --card <session or item id>` prints a card skeleton and
   the tracker entry.
-- **Next session:** S17 (88.5 backend, import preview and cell errors). S16 and S15 closed 2026-12-16; S14, S113, S112, S20 and S21 closed 2026-12-15 and S110 and S111 closed 2026-12-14, not committed yet; S13 closed 2026-12-08. Run the sequence in section 3 top to bottom. Do not skip ahead
+- **Next session:** S17 (88.5 backend, import preview and cell errors). S22, S16 and S15 closed 2026-12-16 (S22 ahead of order at the owner's request; S23 is ready); S14, S113, S112, S20 and S21 closed 2026-12-15 and S110 and S111 closed 2026-12-14, not committed yet; S13 closed 2026-12-08. Run the sequence in section 3 top to bottom. Do not skip ahead
   unless a card's "After" column is met and the owner asks.
 - **Owner answers 2026-11-13:** plan as session cards in this file; ER-17 stays gated at Scrutiny
   (closed the same day, see the log); the book is one batch at the end (track H), never inside a feature session; owner-gated
@@ -153,7 +153,7 @@ summary text and link in sync with that card. Run top to bottom.
 | **C** | **Election sessions 3 to 6** | | | | | |
 | S20 | done 2026-12-15, see log | [Completed; see progress log](#12-progress-log) | | | | |
 | S21 | done 2026-12-15, see log | [Completed; see progress log](#12-progress-log) | | | | |
-| S22 | 37.16h (backend) | [Add nomination photo upload and approval APIs](#s22) | L | API | 5 | S21, S15 |
+| S22 | done 2026-12-16, see log | [Completed; see progress log](#12-progress-log) | | | | |
 | S23 | 37.16h (clients) | [Add approved nomination photos to both clients](#s23) | M | web, mobile | | S22 |
 | S24 | 37.14d and the F2 schema | [Add election safeguards and audit schema](#s24) | L | migration | 6 | S23 |
 | S25 | 37.16e | [Enforce election conflict declarations](#s25) | M | backend | | S24 |
@@ -412,76 +412,6 @@ name or marks the new one.
 
 Every backend card in this phase ends its run with `python scripts/verify-election.py --only backend`.
 Tests carry the FR or NFR category of the tracker item (for example `[Category("FR-39")]`).
-
-<a id="s22"></a>
-**S22 · 37.16h (backend) · L · migration 5**
-- Goal: a nominee uploads a candidate photo through the checked upload path, an official approves or
-  rejects it, and voters see a nomination photo only after approval.
-- Before you start: S21 closed. Migration 4 of the ledger (section 7, the migration ledger) is applied
-  locally. `grep -n "PhotoPath" GHCAA.Infrastructure/Services/ElectionService.cs` shows the copy in
-  `SubmitNominationAsync` and the fallback `n.PhotoPath ?? m.PhotoPath` in `GetBallotAsync` and
-  `GetPublicCandidateListAsync`.
-- Read (only these): `Nomination` in `GHCAA.Domain/Models/Election.cs`; `NominationDto` and
-  `NominationViewDto` in `ElectionDtos.cs`; `SubmitNominationAsync`, `GetBallotAsync`,
-  `GetPublicCandidateListAsync` in `ElectionService.cs`; `ProfileController.UploadPhoto` and the member
-  service method it calls (the upload pattern to copy); `FileValidationExtensions.cs`;
-  `ElectionsController.Scrutinise` (policy, step-up and permission to copy); `NominationConfiguration`
-  in `ElectionConfigurations.cs`; `Constants.Elections.AuditActions`; `IElectionAuditWriter.cs`.
-- Change (only these files): `GHCAA.Domain/Enums.cs`, `Election.cs`, `Constants.cs`, `ElectionDtos.cs`,
-  `IElectionService.cs`, `ElectionService.cs`, `ElectionConfigurations.cs`, `ElectionsController.cs`;
-  a new migration `AddNominationPhotoApproval` with its `.Designer.cs`, and
-  `PgSqlApplicationDbContextModelSnapshot.cs`; `ElectionServiceTests.cs`, `ElectionsControllerTests.cs`;
-  `docs/API_CONTRACT_REGISTRY.md`, `docs/TODO.md`, the ledger row in this plan.
-- Do not touch: the member profile photo and `ProfileController`; the scrutiny decision itself
-  (`DecideNominationAsync`); `Seed/*.json`; any client (S23).
-- Steps:
-  1. Model: enum `NominationPhotoStatus { None, Pending, Approved, Rejected }`; on `Nomination` add
-     `PhotoStatus` (default `None`), `PhotoApprovedByUserId` (nullable), `PhotoApprovedAt` (nullable).
-     -> check: the project builds.
-  2. Migration per rule 5 of section 2 (the migration rule). It adds the three columns and sets
-     `PhotoStatus` to Pending for every row that already has a `PhotoPath`. -> check: the dry run in
-     rule 5 on a fresh database and on a copy with nominations.
-  3. `SubmitNominationAsync` stops copying `PhotoPath` from the request. -> check: test "free path
-     ignored".
-  4. `SetNominationPhotoAsync(electionId, nominationId, memberId, file, ct)`: only the nominee, only
-     in the Nomination phase, only while the nomination is not rejected or withdrawn. It stores the
-     file the way the member photo is stored, sets `PhotoPath` and `PhotoStatus = Pending`, and clears
-     the approver fields. -> check: service tests.
-  5. `DecideNominationPhotoAsync(nominationId, approve, reason, actorUserId, ct)`: refuses when there
-     is no pending photo; reject needs a reason; sets the status and approver fields; writes one audit
-     entry (`NominationPhotoApproved` or `NominationPhotoRejected`, new in `AuditActions`) with the
-     nomination id and the reason. -> check: service tests.
-  6. `GetBallotAsync` and `GetPublicCandidateListAsync` show the nomination photo only when it is
-     Approved, and the member's profile photo otherwise. `NominationViewDto` gains `PhotoPath` and
-     `PhotoStatus` so the nominee and the officials see the state. -> check: read tests.
-  7. Routes (next part) with the same file check `UploadPhoto` uses (image, 5 MB). -> check:
-     controller tests.
-- Contract: `POST api/elections/{id}/nominations/{nominationId}/photo` (signed-in member, multipart
-  field `photo`): 200 `{ photoPath, photoStatus }`, 400 bad file or wrong phase, 403 not the nominee,
-  404 unknown. `POST api/elections/nominations/{nominationId}/photo/approve` and `.../photo/reject`
-  (body `{ reason }`, required on reject): `Policies.ElectionStaff`, `[RequireStepUp]`,
-  `ElectionPermission.DecideNominations`; 204, 400 no reason, 404 unknown, 409 no pending photo.
-  `NominationDto.PhotoPath` stays in the DTO and is ignored. Registry entry for all four changes.
-- Tests: `ElectionServiceTests.cs` :: `SubmitNomination_IgnoresPhotoPathInRequest`,
-  `SetNominationPhoto_NotTheNominee_Refused`, `SetNominationPhoto_OutsideNominationPhase_Refused`,
-  `SetNominationPhoto_NewUploadAfterApproval_GoesBackToPending`, `DecidePhoto_RejectWithoutReason_Refused`,
-  `DecidePhoto_WritesOneAuditEntry`, `Ballot_ShowsNominationPhotoOnlyWhenApproved` (pending and
-  rejected fall back to the profile photo), `PublicList_ShowsNominationPhotoOnlyWhenApproved`;
-  `ElectionsControllerTests.cs` :: `UploadNominationPhoto_BadFile_Returns400`,
-  `RejectNominationPhoto_WithoutReason_Returns400WithTheRule`.
-- Run: `dotnet test GHCAA.Tests/GHCAA.Tests.csproj --filter "FullyQualifiedName~ElectionServiceTests|FullyQualifiedName~ElectionsControllerTests"`;
-  then `python scripts/ci-local.py --only backend` and `--only contract`.
-- Done when: the tests pass; the migration dry run is recorded in the tracker; one `code-reviewer`
-  pass on the migration (idempotent, rollback, provider); ledger row 5 filled; 37.16h PARTIAL
-  (clients in S23).
-- Stop and ask if: (a) the owner wants no photo at all until approval. Default: fall back to the
-  member's profile photo, as the code does today. (b) `ElectionService` cannot store a file without a
-  new constructor dependency. Default: add `IFileStorageService? fileStorage = null` as the last
-  optional constructor parameter, so existing tests still build it with the context only.
-  (c) Existing nominations with a photo belong to a declared election. Default: set those to Approved
-  in the migration so published history does not change, and Pending for the rest.
-- Owner answers 2026-12-15: (a), (b) and (c) take their defaults. Migration 5 waits for ledger
-  rows 2a, 3 and 4 (S113, S14, S15), so this card runs after S15, not straight after S21.
 
 <a id="s23"></a>
 **S23 · 37.16h (clients) · M**
@@ -4769,7 +4699,7 @@ One at a time, in this order. Each takes a timestamp later than the row above.
 | 2a | `20261215120000_AddMailBatches` (batch and recipient rows) | built | Local PostgreSQL checked 2026-12-15; preprod at G-REL |
 | 3 | `20261215130000_AddReminderSentMarks` | built | Local PostgreSQL checked 2026-12-15; preprod at G-REL |
 | 4 | `20261216120000_AddMembershipNumberUniqueIndex` | built | Local PostgreSQL checked 2026-12-16; preprod at G-REL |
-| 5 | `AddNominationPhotoApproval` | S22 | |
+| 5 | `20261216130000_AddNominationPhotoApproval` | built | Local PostgreSQL checked 2026-12-16; preprod at G-REL |
 | 6 | `ElectionF2` | S24 | |
 | 7 | `AddMeetings` | S34 | |
 | 8 | `AddMemberLocation` | S43 | |
@@ -5102,6 +5032,7 @@ brief asks for it.
 | 2026-12-15 | 84.81 (S14), DONE | `ReminderSweep` runs at start and every 24 hours. It sends `FEE_REMINDER` once per unpaid due and one plain email per approved event registration inside the OrgConfig lead window (`dueReminderLeadDays` 14, `eventReminderLeadDays` 2, 0 turns one off), and saves `ReminderSentAt` only after a send that went out. Owner chose the generic email for events, no new template. Migration `20261215130000_AddReminderSentMarks` (ledger row 3) dry-run on a fresh DB and a GHCAADB_v2 copy: apply, re-apply, rollback, apply. Release API start check on a migrated scratch DB. code-reviewer: a failed event send was marked and a failed save blocked later items; both fixed with tests. `ReminderSweepTests` 13 of 13, `ci-local --only backend` 7 of 7, `--only contract` 4 of 4 | `MembershipDue.cs`, `EventRegistration.cs`, `OrgConfigDto.cs`, `Constants.cs`, `Program.cs`, `ReminderSweep.cs`, `ReminderSweepTests.cs`, `20261215130000_AddReminderSentMarks.cs` and Designer, snapshot, `org-config-ghc.golden.json`, `CONFIG_DRIVEN_FRAMEWORK.md`, `API_CONTRACT_REGISTRY.md`, `docs/TODO.md`, this file |
 | 2026-12-16 | 88.1 (S15), DONE | Import reads `.csv` (UTF-8, BOM, quoted fields) as well as `.xlsx`. Owner: on duplicate membership numbers the non-archived row keeps the number, else the highest Id; the rest are set to NULL. Pre-check found two groups across members 795 to 803; dry run kept 802 and 803 and cleared 795 to 801. Migration `20261216120000_AddMembershipNumberUniqueIndex` (ledger row 4, filtered unique index) dry-run on a fresh DB and a GHCAADB_v2 copy: apply, re-apply, rollback, apply; rollback cannot restore cleared numbers. Owner: imported payments are Pending `ManualReceipt` with note "Imported" for an admin to verify; no transaction ID gives `IMPORT-<NID>-<yyyyMMdd>`. A number held by another member skips the row (FR-2); reruns add no payment, academic, professional, user or role row (FR-3). code-reviewer: two majors fixed (two rows for one existing member shared a tracked entity; a rejected update row kept new child records), plus a guarded final save, fixed date formats, CSV lone CR and mid-field quote, a file-open guard and the empty-file 400. MemberImport tests 38 of 38, full backend 2260 passed, 1 skipped | `MemberImportService.cs`, `MemberImportController.cs`, `Constants.cs`, `MemberConfiguration.cs`, `20261216120000_AddMembershipNumberUniqueIndex.cs` and Designer, snapshot, `MemberImportServiceTests.cs`, `MemberImportControllerTests.cs`, `API_CONTRACT_REGISTRY.md`, spec 008 `tasks.md`, `docs/TODO.md`, this file |
 | 2026-12-16 | 88.2, 88.3 (S16), DONE | One import run is one transaction (`BeginTransactionAsync`, EventService pattern; the retry strategy does not retry inside a transaction, so `CreateExecutionStrategy` was not needed). Each row saves inside it, so a failure names its row; a rollback keeps nothing. The response gains `tables`, insert, update and skip counts for the six tables, and the web modal shows them. code-reviewer: a NID that is another account's username now skips the row instead of aborting the run; photos are stored after the commit; the row-catch discard is guarded; refused payments count as skipped; a missing Member role stops the run first. MemberImport tests 43 of 43, full backend 2265 passed, 1 skipped; modal spec 4 of 4; browser check light and dark. Left open: reruns count users as updated and reset passwords, members count as updated with no change, reruns overwrite applied and approved dates | `MemberImportService.cs`, `MemberImportDtos.cs`, `Constants.cs`, `MemberImportServiceTests.cs`, `member-import-modal.component.ts`, `.html` and `.spec.ts`, `API_CONTRACT_REGISTRY.md`, spec 008 `tasks.md`, `docs/TODO.md`, this file |
+| 2026-12-16 | 37.16h (S22), PARTIAL | Nominee photo upload through file validation, stored Pending; approve and reject with step-up, DecideNominations and one audit entry each; ballot and public list fall back to the profile photo until approved. Migration `20261216130000_AddNominationPhotoApproval` (ledger row 5) dry-run on a fresh DB and a GHCAADB_v2 copy: apply, rerun, rollback to `20261216120000`, apply; Declared or Archived photos Approved, the rest Pending. code-reviewer: decisions name the reviewed `photoPath` and 409 on a change; `PhotoPath` and `PhotoStatus` are concurrency tokens; reason capped at 500; public list hides an unapproved status. Election filter: 603 passed, 1 skipped. Follow-ups recorded in the 37.16h entry. Web and mobile wait for S23 | `Election.cs`, `Enums.cs`, `Constants.cs`, `ElectionDtos.cs`, `IElectionService.cs`, `ElectionService.cs`, `ElectionsController.cs`, `ElectionConfigurations.cs`, migration and snapshot, `ElectionServiceTests.cs`, `ElectionsControllerTests.cs`, `ElectionBoardTests.cs`, `AuthorizationPolicyReflectionTests.cs`, `API_CONTRACT_REGISTRY.md`, `authorization-catalog.md`, `docs/TODO.md` |
 <!-- backlog-check: on -->
 
 ## 13. History

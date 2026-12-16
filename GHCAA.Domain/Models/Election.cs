@@ -156,6 +156,11 @@ public class Nomination
     public int SeconderMemberId { get; set; }
     public string Statement { get; set; } = null!;
     public string? PhotoPath { get; set; }
+    // 37.16h. Set only through the photo upload route; the ballot falls back to the profile photo until Approved.
+    public NominationPhotoStatus PhotoStatus { get; set; } = NominationPhotoStatus.None;
+    // The official who approved or rejected the photo, and when.
+    public int? PhotoApprovedByUserId { get; set; }
+    public DateTime? PhotoApprovedAt { get; set; }
     public NominationStatus Status { get; set; } = NominationStatus.Submitted;
     public DateTime SubmittedAt { get; set; }
     public DateTime? WithdrawnAt { get; set; }

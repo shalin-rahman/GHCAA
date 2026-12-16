@@ -116,6 +116,9 @@ public sealed class NominationConfiguration : IEntityTypeConfiguration<Nominatio
     {
         b.HasKey(x => x.Id);
         b.Property(x => x.Statement).HasMaxLength(4000).IsRequired();
+        // 37.16h: a photo decision must not land on a photo uploaded after the official read it.
+        b.Property(x => x.PhotoPath).IsConcurrencyToken();
+        b.Property(x => x.PhotoStatus).IsConcurrencyToken();
         b.HasOne(x => x.Election).WithMany().HasForeignKey(x => x.ElectionId).OnDelete(DeleteBehavior.Cascade);
         b.HasOne(x => x.ElectionSeat).WithMany(x => x.Nominations).HasForeignKey(x => x.ElectionSeatId).OnDelete(DeleteBehavior.Restrict);
         b.HasIndex(x => new { x.ElectionSeatId, x.CandidateMemberId }).IsUnique();

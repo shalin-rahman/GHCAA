@@ -230,6 +230,8 @@ namespace GHCAA.Domain
             // Spec 023 FR-003. The count refuses to run on fewer ballots than this, so a result
             // never shows how one or two known voters voted.
             public const int MinimumBallotsToCount = 10;
+            // 37.16h. Same limit as the member profile photo.
+            public const long NominationPhotoMaxBytes = 5 * 1024 * 1024;
             // Item 84.53. How many times a vote runs its Serializable transaction before giving
             // up, when PostgreSQL drops it for clashing with another vote cast at the same time.
             // Ten ballots sent together on local PostgreSQL lost four of them at 4 tries with no pause.
@@ -318,6 +320,9 @@ namespace GHCAA.Domain
                 public const string ReadinessAttested = "ReadinessAttested";
                 // 37.14t. A printed form's record was marked revoked; its QR code now reads as revoked.
                 public const string FormPrintRevoked = "FormPrintRevoked";
+                // 37.16h. An official decided a nominee's uploaded photo.
+                public const string NominationPhotoApproved = "NominationPhotoApproved";
+                public const string NominationPhotoRejected = "NominationPhotoRejected";
             }
             // 37.12w. The items checked before polling opens (Regulations Article 11). Approvers is
             // the 37.13t warning and does not stop polling.

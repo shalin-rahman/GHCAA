@@ -290,6 +290,60 @@ public sealed class ElectionsController(
         }
     }
 
+    /// <summary>37.16h: the nominee uploads a candidate photo. It waits for an official before voters see it.</summary>
+    [HttpPost("{id:int}/nominations/{nominationId:int}/photo")]
+    public async Task<IActionResult> UploadNominationPhoto(int id, int nominationId, IFormFile? photo,
+        [FromServices] IFileValidationService fileValidation, CancellationToken ct)
+    {
+        if (!int.TryParse(this.CurrentMemberIdRaw(), out var memberId))
+            return Unauthorized();
+        var validation = fileValidation.ValidateFormFile(photo, FileCategory.Image, Elections.NominationPhotoMaxBytes);
+        if (!validation.IsValid) return Problem(detail: validation.ErrorMessage, statusCode: StatusCodes.Status400BadRequest);
+        await using var content = photo!.OpenReadStream();
+        var (result, error) = await service.SetNominationPhotoAsync(id, nominationId, memberId,
+            new UploadedFileDto { FileName = photo.FileName, ContentType = photo.ContentType, Length = photo.Length, Content = content }, ct);
+        return error switch
+        {
+            null => Ok(result),
+            "not-found" => NotFound(),
+            "not-nominee" => Problem(detail: "Only the nominee can upload the nomination photo.", statusCode: StatusCodes.Status403Forbidden),
+            "phase-closed" => Problem(detail: "The photo can be changed only while nominations are open.", statusCode: StatusCodes.Status400BadRequest),
+            "nomination-closed" => Problem(detail: "This nomination was rejected or withdrawn.", statusCode: StatusCodes.Status400BadRequest),
+            "photo-changed" => Problem(detail: "An official decided the photo while it was uploading. Try again.", statusCode: StatusCodes.Status409Conflict),
+            _ => Problem(detail: "The photo could not be stored.", statusCode: StatusCodes.Status500InternalServerError),
+        };
+    }
+
+    /// <summary>37.16h: an official approves the pending nomination photo.</summary>
+    [HttpPost("nominations/{nominationId:int}/photo/approve")]
+    [Authorize(Policy = Policies.ElectionStaff)]
+    [GHCAA.API.Filters.RequireStepUp]
+    [GHCAA.API.Filters.RequireElectionPermission(ElectionPermission.DecideNominations, ElectionIdLookup.Nomination)]
+    public Task<IActionResult> ApproveNominationPhoto(int nominationId, NominationPhotoDecisionDto request, CancellationToken ct)
+        => DecidePhoto(nominationId, true, request, ct);
+
+    /// <summary>37.16h: an official rejects the pending nomination photo, with a reason.</summary>
+    [HttpPost("nominations/{nominationId:int}/photo/reject")]
+    [Authorize(Policy = Policies.ElectionStaff)]
+    [GHCAA.API.Filters.RequireStepUp]
+    [GHCAA.API.Filters.RequireElectionPermission(ElectionPermission.DecideNominations, ElectionIdLookup.Nomination)]
+    public Task<IActionResult> RejectNominationPhoto(int nominationId, NominationPhotoDecisionDto request, CancellationToken ct)
+        => DecidePhoto(nominationId, false, request, ct);
+
+    private async Task<IActionResult> DecidePhoto(int nominationId, bool approve, NominationPhotoDecisionDto request, CancellationToken ct)
+    {
+        if (!int.TryParse(this.CurrentUserIdRaw(), out var userId))
+            return Unauthorized();
+        return await service.DecideNominationPhotoAsync(nominationId, approve, request.PhotoPath, request.Reason, userId, ct) switch
+        {
+            null => NoContent(),
+            "not-found" => NotFound(),
+            "reason-required" => Problem(detail: "Give a reason for rejecting the photo.", statusCode: StatusCodes.Status400BadRequest),
+            "photo-changed" => Problem(detail: "The nominee changed the photo or another official decided it. Reload and check again.", statusCode: StatusCodes.Status409Conflict),
+            _ => Problem(detail: "There is no photo waiting for a decision.", statusCode: StatusCodes.Status409Conflict),
+        };
+    }
+
     /// <summary>FR-37.1b: withdraws an accepted nomination.</summary>
     [HttpPost("nominations/{nominationId:int}/withdraw")]
     public async Task<IActionResult> Withdraw(int nominationId, CancellationToken ct)

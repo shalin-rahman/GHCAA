@@ -287,7 +287,7 @@ public sealed class ElectionBoardTests : TestBase
         alpha.PhotoPath = "/uploads/members/alpha.jpg";
         await _context.SaveChangesAsync();
         _context.Nominations.AddRange(
-            new Nomination { ElectionId = _election.Id, ElectionSeatId = filled.Id, CandidateMemberId = alpha.Id, ProposerMemberId = beta.Id, SeconderMemberId = zed.Id, Statement = "", Status = NominationStatus.Accepted, BallotOrder = 2, PhotoPath = "/uploads/nominations/alpha.jpg" },
+            new Nomination { ElectionId = _election.Id, ElectionSeatId = filled.Id, CandidateMemberId = alpha.Id, ProposerMemberId = beta.Id, SeconderMemberId = zed.Id, Statement = "", Status = NominationStatus.Accepted, BallotOrder = 2, PhotoPath = "/uploads/nominations/alpha.jpg", PhotoStatus = NominationPhotoStatus.Approved },
             new Nomination { ElectionId = _election.Id, ElectionSeatId = filled.Id, CandidateMemberId = zed.Id, ProposerMemberId = beta.Id, SeconderMemberId = alpha.Id, Statement = "", Status = NominationStatus.Accepted, BallotOrder = 1 },
             new Nomination { ElectionId = _election.Id, ElectionSeatId = filled.Id, CandidateMemberId = beta.Id, ProposerMemberId = zed.Id, SeconderMemberId = alpha.Id, Statement = "", Status = NominationStatus.Accepted });
         await SetPhaseAsync(ElectionPhase.Campaign);

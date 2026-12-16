@@ -63,6 +63,12 @@ public record NominationDto(int ElectionSeatId, int CandidateMemberId, int Propo
     }
 }
 public record ScrutinyDto(bool Accepted, string? Reason);
+// 37.16h. PhotoPath is the photo the official looked at, so a newer upload is never decided by
+// mistake. The reason is required on reject and ignored on approve.
+public record NominationPhotoDecisionDto(
+    [property: System.ComponentModel.DataAnnotations.Required] string PhotoPath,
+    [property: System.ComponentModel.DataAnnotations.StringLength(500)] string? Reason = null);
+public record NominationPhotoResultDto(string PhotoPath, NominationPhotoStatus PhotoStatus);
 // Spec 023 FR-005: the whole paper in one request. Every seat appears once. An empty
 // NominationIds list is an abstention for that seat.
 public record CastBallotDto(IReadOnlyList<BallotSeatChoiceDto> Seats);
@@ -78,7 +84,7 @@ public record AdminElectionDto(int Id, string Title, string? Description, Electi
 // ConsentAt is the ER-10 time the candidate signed consent. It is null until recorded, and always null on the public list.
 // CandidateName and PositionTitle also go out on the admin list only, so officials scrutinise by name, not by row ids.
 public record NominationViewDto(int Id, int ElectionSeatId, int CandidateMemberId, NominationStatus Status, string Statement, DateTime? ConsentAt = null,
-    string? CandidateName = null, string? PositionTitle = null);
+    string? CandidateName = null, string? PositionTitle = null, string? PhotoPath = null, NominationPhotoStatus PhotoStatus = NominationPhotoStatus.None);
 public record ElectionResultDto(int ElectionSeatId, int NominationId, int VoteCount, bool IsElected, bool IsTie);
 
 // Spec 023 FR-011 to FR-014: the member's ballot paper. HasVoted comes from SeatVote, so a

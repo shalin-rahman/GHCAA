@@ -175,6 +175,7 @@ namespace GHCAA.Tests.Controllers
             [("ElectionsController", "AddSeat")] = new(Constants.Policies.ElectionStaff, false, true),
             [("ElectionsController", "Approvals")] = new(Constants.Policies.ElectionStaff, false, true),
             [("ElectionsController", "Approve")] = new(Constants.Policies.ElectionStaff, false, true),
+            [("ElectionsController", "ApproveNominationPhoto")] = new(Constants.Policies.ElectionStaff, false, true),
             [("ElectionsController", "Ballot")] = new(null, false, false),
             [("ElectionsController", "Board")] = new(null, true, false),
             [("ElectionsController", "EmergencyRevoke")] = new(Constants.Policies.SuperAdminOnly, false, true),
@@ -204,9 +205,11 @@ namespace GHCAA.Tests.Controllers
             [("ElectionsController", "VerifyAudit")] = new(null, true, false),
             [("ElectionsController", "Audit")] = new(Constants.Policies.ElectionStaff, false, false),
             [("ElectionsController", "Reject")] = new(Constants.Policies.ElectionStaff, false, true),
+            [("ElectionsController", "RejectNominationPhoto")] = new(Constants.Policies.ElectionStaff, false, true),
             [("ElectionsController", "Scrutinise")] = new(Constants.Policies.ElectionStaff, false, true),
             [("ElectionsController", "SetPhase")] = new(Constants.Policies.ElectionStaff, false, true),
             [("ElectionsController", "TrackingCodes")] = new(null, true, false),
+            [("ElectionsController", "UploadNominationPhoto")] = new(null, false, false),
             [("ElectionsController", "Vote")] = new(null, false, true),
             [("ElectionsController", "Withdraw")] = new(null, false, false),
             [("EventsController", "AddExpense")] = new(Constants.Policies.AdminOnly, false, false),
@@ -497,7 +500,7 @@ namespace GHCAA.Tests.Controllers
         // Spec 023 (37.12e): ElectionStaff alone lets any official in, so an election write must also
         // carry the per-election filter, unless it is AdminOnly. Member actions check the member instead.
         // Actions a member or appointee takes on their own row, not on the election.
-        private static readonly HashSet<string> ElectionMemberActions = ["Nominate", "Withdraw", "Vote", "Accept", "Decline"];
+        private static readonly HashSet<string> ElectionMemberActions = ["Nominate", "Withdraw", "UploadNominationPhoto", "Vote", "Accept", "Decline"];
 
         [Test]
         public void EveryElectionWriteAction_HasThePermissionFilterOrAdminOnly()

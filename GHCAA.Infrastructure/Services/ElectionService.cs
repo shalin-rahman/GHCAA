@@ -14,9 +14,11 @@ using static GHCAA.Domain.Enums;
 namespace GHCAA.Infrastructure.Services;
 
 // orgConfig is optional so tests can build the service from a context alone. Without it the
-// ballot order falls back to the CandidateOrder default, Random.
-public sealed class ElectionService(ApplicationDbContext db, ILogger<ElectionService>? logger = null, IOrgConfigService? orgConfig = null, IElectionAuditWriter? audit = null) : IElectionService
+// ballot order falls back to the CandidateOrder default, Random. Without fileStorage a nominee
+// cannot upload a photo.
+public sealed class ElectionService(ApplicationDbContext db, ILogger<ElectionService>? logger = null, IOrgConfigService? orgConfig = null, IElectionAuditWriter? audit = null, IFileStorageService? fileStorage = null) : IElectionService
 {
+    private readonly IFileStorageService? _fileStorage = fileStorage;
     private readonly ApplicationDbContext _db = db;
     private readonly IElectionAuditWriter _audit = audit ?? new ElectionAuditWriter(db);
     private readonly ILogger<ElectionService>? _logger = logger;
@@ -367,7 +369,7 @@ public sealed class ElectionService(ApplicationDbContext db, ILogger<ElectionSer
         if (request.CandidateMemberId == request.ProposerMemberId || request.CandidateMemberId == request.SeconderMemberId) throw new InvalidOperationException("Candidate cannot propose or second their own nomination.");
         // Spec 018: three different people. AddCandidateAsync already holds the staff path to this.
         if (request.ProposerMemberId == request.SeconderMemberId) throw new InvalidOperationException("The proposer and the seconder must be different members.");
-        var n = new Nomination { ElectionId = id, ElectionSeatId = request.ElectionSeatId, CandidateMemberId = request.CandidateMemberId, ProposerMemberId = request.ProposerMemberId, SeconderMemberId = request.SeconderMemberId, Statement = request.Statement, PhotoPath = request.PhotoPath, SubmittedAt = DateTime.UtcNow };
+        var n = new Nomination { ElectionId = id, ElectionSeatId = request.ElectionSeatId, CandidateMemberId = request.CandidateMemberId, ProposerMemberId = request.ProposerMemberId, SeconderMemberId = request.SeconderMemberId, Statement = request.Statement, SubmittedAt = DateTime.UtcNow };
         _db.Nominations.Add(n);
         await _db.SaveChangesAsync(ct);
         return ToNomination(n);
@@ -386,6 +388,60 @@ public sealed class ElectionService(ApplicationDbContext db, ILogger<ElectionSer
         _db.ScrutinyDecisions.Add(new ScrutinyDecision { NominationId = nominationId, DecidedByUserId = decidedByUserId, Accepted = request.Accepted, Reason = string.IsNullOrEmpty(reason) ? null : reason, DecidedAt = DateTime.UtcNow });
         await _db.SaveChangesAsync(ct);
         return true;
+    }
+
+    public async Task<(NominationPhotoResultDto? Result, string? Error)> SetNominationPhotoAsync(int electionId, int nominationId, int memberId, UploadedFileDto file, CancellationToken ct = default)
+    {
+        var n = await _db.Nominations.Include(x => x.Election).FirstOrDefaultAsync(x => x.Id == nominationId && x.ElectionId == electionId, ct);
+        if (n == null) return (null, "not-found");
+        if (n.CandidateMemberId != memberId) return (null, "not-nominee");
+        if (n.Election?.Phase != ElectionPhase.Nomination) return (null, "phase-closed");
+        if (n.Status is NominationStatus.Rejected or NominationStatus.Withdrawn) return (null, "nomination-closed");
+        if (_fileStorage == null) return (null, "no-storage");
+
+        // The old file is kept: a path set before 37.16h could point at the member's profile photo.
+        var path = await _fileStorage.SaveFileAsync(file.Content, file.FileName, memberId, FileUploadType.Photo, ct);
+        n.PhotoPath = path;
+        n.PhotoStatus = NominationPhotoStatus.Pending;
+        n.PhotoApprovedByUserId = null;
+        n.PhotoApprovedAt = null;
+        try
+        {
+            await _db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            _db.ChangeTracker.Clear();
+            await _fileStorage.DeleteFileAsync(path, ct);
+            return (null, "photo-changed");
+        }
+        return (new NominationPhotoResultDto(path, n.PhotoStatus), null);
+    }
+
+    public async Task<string?> DecideNominationPhotoAsync(int nominationId, bool approve, string reviewedPhotoPath, string? reason, int actorUserId, CancellationToken ct = default)
+    {
+        var n = await _db.Nominations.FirstOrDefaultAsync(x => x.Id == nominationId, ct);
+        if (n == null) return "not-found";
+        reason = reason?.Trim();
+        if (!approve && string.IsNullOrEmpty(reason)) return "reason-required";
+        if (n.PhotoStatus != NominationPhotoStatus.Pending) return "no-pending";
+        if (!string.Equals(n.PhotoPath, reviewedPhotoPath, StringComparison.Ordinal)) return "photo-changed";
+        n.PhotoStatus = approve ? NominationPhotoStatus.Approved : NominationPhotoStatus.Rejected;
+        n.PhotoApprovedByUserId = actorUserId;
+        n.PhotoApprovedAt = DateTime.UtcNow;
+        await _audit.AppendAsync(n.ElectionId, approve ? Elections.AuditActions.NominationPhotoApproved : Elections.AuditActions.NominationPhotoRejected,
+            actorUserId, new { nominationId, photoPath = n.PhotoPath, reason = string.IsNullOrEmpty(reason) ? null : reason }, ct);
+        try
+        {
+            await _audit.SaveAsync(ct);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // PhotoPath and PhotoStatus are concurrency tokens: an upload or another decision won.
+            _db.ChangeTracker.Clear();
+            return "photo-changed";
+        }
+        return null;
     }
 
     public async Task<bool> WithdrawNominationAsync(int nominationId, int memberId, CancellationToken ct = default)
@@ -804,7 +860,7 @@ public sealed class ElectionService(ApplicationDbContext db, ILogger<ElectionSer
         var candidates = await (from n in _db.Nominations.AsNoTracking()
                                 join m in _db.Members.AsNoTracking() on n.CandidateMemberId equals m.Id
                                 where n.ElectionId == id && n.Status == NominationStatus.Accepted
-                                select new { n.Id, n.ElectionSeatId, n.BallotOrder, m.FullName, Photo = n.PhotoPath ?? m.PhotoPath, n.Statement })
+                                select new { n.Id, n.ElectionSeatId, n.BallotOrder, m.FullName, Photo = n.PhotoStatus == NominationPhotoStatus.Approved ? n.PhotoPath : m.PhotoPath, n.Statement })
                                .ToListAsync(ct);
         // FR-046. Rows with no BallotOrder come from elections that reached CandidateList before
         // the order existed. They sort after any ordered row, by name.
@@ -835,7 +891,7 @@ public sealed class ElectionService(ApplicationDbContext db, ILogger<ElectionSer
         var candidates = await (from n in _db.Nominations.AsNoTracking()
                                 join m in _db.Members.AsNoTracking() on n.CandidateMemberId equals m.Id
                                 where n.ElectionId == id && n.Status == NominationStatus.Accepted
-                                select new { n.Id, n.ElectionSeatId, n.BallotOrder, m.FullName, Photo = n.PhotoPath ?? m.PhotoPath, n.Statement })
+                                select new { n.Id, n.ElectionSeatId, n.BallotOrder, m.FullName, Photo = n.PhotoStatus == NominationPhotoStatus.Approved ? n.PhotoPath : m.PhotoPath, n.Statement })
             .ToListAsync(ct);
         var bySeat = candidates.OrderBy(x => x.BallotOrder ?? int.MaxValue)
             .ThenBy(x => x.FullName, StringComparer.OrdinalIgnoreCase).ToLookup(x => x.ElectionSeatId);
@@ -1035,6 +1091,10 @@ public sealed class ElectionService(ApplicationDbContext db, ILogger<ElectionSer
 
     private static ElectionSummaryDto ToSummary(Election e, int count, int eligible) => new(e.Id, e.Title, e.Phase, e.ECPeriodId, count, eligible, e.BallotKeyFingerprint);
     // The public nominations list is anonymous, so the consent time only goes out on the admin read.
+    // The nomination list is public, so a photo path and its status show there only once approved.
+    // The officials' list (withConsent) shows every path so they can judge the pending one.
     private static NominationViewDto ToNomination(Nomination n, bool withConsent = false) =>
-        new(n.Id, n.ElectionSeatId, n.CandidateMemberId, n.Status, n.Statement, withConsent ? n.ConsentAt : null);
+        new(n.Id, n.ElectionSeatId, n.CandidateMemberId, n.Status, n.Statement, withConsent ? n.ConsentAt : null,
+            PhotoPath: withConsent || n.PhotoStatus == NominationPhotoStatus.Approved ? n.PhotoPath : null,
+            PhotoStatus: withConsent || n.PhotoStatus == NominationPhotoStatus.Approved ? n.PhotoStatus : NominationPhotoStatus.None);
 }

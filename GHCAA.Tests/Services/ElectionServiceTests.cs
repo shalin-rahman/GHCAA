@@ -1,5 +1,6 @@
 using FluentAssertions;
 using GHCAA.Application.DTOs;
+using GHCAA.Application.Interfaces;
 using GHCAA.Domain;
 using GHCAA.Domain.Models;
 using GHCAA.Infrastructure.Data;
@@ -1923,6 +1924,313 @@ public sealed class ElectionServiceTests : TestBase
 
         results.Where(x => x.ElectionSeatId == poll.Seats[1].Id).Select(x => x.VoteCount)
             .Should().Equal(Constants.Elections.MinimumBallotsToCount, Constants.Elections.MinimumBallotsToCount);
+    }
+
+    // 37.16h. A nominee uploads the photo voters see. An official approves or rejects it first.
+    private sealed class FakePhotoStore : IFileStorageService
+    {
+        public int Saved { get; private set; }
+        public List<string> Deleted { get; } = [];
+
+        public Task<string> SaveFileAsync(Stream fileStream, string fileName, int memberId, FileUploadType uploadType, CancellationToken cancellationToken = default)
+        {
+            Saved++;
+            return Task.FromResult($"/uploads/members/{memberId}/photo/{Saved}-{fileName}");
+        }
+
+        public Task DeleteFileAsync(string relativePath, CancellationToken cancellationToken = default)
+        {
+            Deleted.Add(relativePath);
+            return Task.CompletedTask;
+        }
+
+        public string GetRelativeFilePath(int memberId, FileUploadType uploadType, string fileName) => fileName;
+        public string? GetThumbnailPath(string relativePath) => null;
+        public Task<StoredFile?> OpenReadAsync(string relativePath, CancellationToken cancellationToken = default) => Task.FromResult<StoredFile?>(null);
+        public Task<bool> IsAvailableAsync(CancellationToken cancellationToken = default) => Task.FromResult(true);
+    }
+
+    private static UploadedFileDto PhotoFile() => new()
+    {
+        Content = new MemoryStream([1, 2, 3]),
+        FileName = "me.jpg",
+        ContentType = "image/jpeg",
+        Length = 3,
+    };
+
+    private async Task<(ElectionService Service, Election Election, Nomination Nomination, Member[] Members)> SubmittedNominationAsync()
+    {
+        var (election, seat, m) = await CreateNominationElectionAsync();
+        var service = new ElectionService(_context, fileStorage: new FakePhotoStore());
+        var view = await service.SubmitNominationAsync(election.Id, Nominate(seat, m[0].Id, m[1].Id, m[2].Id));
+        return (service, election, _context.Nominations.Single(x => x.Id == view.Id), m);
+    }
+
+    [Test]
+    [Category("FR-39")]
+    public async Task SubmitNomination_IgnoresPhotoPathInRequest()
+    {
+        var (election, seat, m) = await CreateNominationElectionAsync();
+
+        await new ElectionService(_context).SubmitNominationAsync(election.Id,
+            new NominationDto(seat.Id, m[0].Id, m[1].Id, m[2].Id, "Run", "https://elsewhere.example/photo.jpg"));
+
+        var saved = _context.Nominations.Single();
+        saved.PhotoPath.Should().BeNull();
+        saved.PhotoStatus.Should().Be(NominationPhotoStatus.None);
+    }
+
+    [Test]
+    [Category("FR-39")]
+    public async Task SetNominationPhoto_ByTheNominee_IsSavedAsPending()
+    {
+        var (service, election, n, m) = await SubmittedNominationAsync();
+
+        var (result, error) = await service.SetNominationPhotoAsync(election.Id, n.Id, m[0].Id, PhotoFile());
+
+        error.Should().BeNull();
+        result!.PhotoStatus.Should().Be(NominationPhotoStatus.Pending);
+        n.PhotoPath.Should().Be(result.PhotoPath);
+        n.PhotoStatus.Should().Be(NominationPhotoStatus.Pending);
+    }
+
+    [Test]
+    [Category("FR-39")]
+    public async Task SetNominationPhoto_NotTheNominee_Refused()
+    {
+        var (service, election, n, m) = await SubmittedNominationAsync();
+
+        var (result, error) = await service.SetNominationPhotoAsync(election.Id, n.Id, m[1].Id, PhotoFile());
+
+        result.Should().BeNull();
+        error.Should().Be("not-nominee");
+        n.PhotoStatus.Should().Be(NominationPhotoStatus.None);
+    }
+
+    [Test]
+    [Category("FR-39")]
+    public async Task SetNominationPhoto_OutsideNominationPhase_Refused()
+    {
+        var (service, election, n, m) = await SubmittedNominationAsync();
+        election.Phase = ElectionPhase.Scrutiny;
+        await _context.SaveChangesAsync();
+
+        var (_, error) = await service.SetNominationPhotoAsync(election.Id, n.Id, m[0].Id, PhotoFile());
+
+        error.Should().Be("phase-closed");
+    }
+
+    [Test]
+    [Category("FR-39")]
+    public async Task SetNominationPhoto_WrongElectionOrNoStore_Refused()
+    {
+        var (service, election, n, m) = await SubmittedNominationAsync();
+
+        (await service.SetNominationPhotoAsync(election.Id + 100, n.Id, m[0].Id, PhotoFile())).Error.Should().Be("not-found");
+        (await new ElectionService(_context).SetNominationPhotoAsync(election.Id, n.Id, m[0].Id, PhotoFile())).Error.Should().Be("no-storage");
+    }
+
+    [Test]
+    [Category("FR-39")]
+    public async Task SetNominationPhoto_NewUploadAfterApproval_GoesBackToPending()
+    {
+        var (service, election, n, m) = await SubmittedNominationAsync();
+        var first = (await service.SetNominationPhotoAsync(election.Id, n.Id, m[0].Id, PhotoFile())).Result!;
+        (await service.DecideNominationPhotoAsync(n.Id, true, first.PhotoPath, null, 7)).Should().BeNull();
+
+        var second = (await service.SetNominationPhotoAsync(election.Id, n.Id, m[0].Id, PhotoFile())).Result!;
+
+        second.PhotoPath.Should().NotBe(first.PhotoPath);
+        n.PhotoStatus.Should().Be(NominationPhotoStatus.Pending);
+        n.PhotoApprovedByUserId.Should().BeNull();
+        n.PhotoApprovedAt.Should().BeNull();
+    }
+
+    [Test]
+    [Category("FR-39")]
+    public async Task DecidePhoto_RejectWithoutReason_Refused()
+    {
+        var (service, election, n, m) = await SubmittedNominationAsync();
+        var photo = (await service.SetNominationPhotoAsync(election.Id, n.Id, m[0].Id, PhotoFile())).Result!;
+
+        (await service.DecideNominationPhotoAsync(n.Id, false, photo.PhotoPath, "   ", 7)).Should().Be("reason-required");
+
+        n.PhotoStatus.Should().Be(NominationPhotoStatus.Pending);
+        _context.ElectionAuditEntries.Any(x => x.Action == Constants.Elections.AuditActions.NominationPhotoRejected).Should().BeFalse();
+    }
+
+    [Test]
+    [Category("FR-39")]
+    public async Task DecidePhoto_NothingPending_Refused()
+    {
+        var (service, _, n, _) = await SubmittedNominationAsync();
+
+        (await service.DecideNominationPhotoAsync(n.Id, true, "/uploads/any.jpg", null, 7)).Should().Be("no-pending");
+        (await service.DecideNominationPhotoAsync(n.Id + 100, true, "/uploads/any.jpg", null, 7)).Should().Be("not-found");
+    }
+
+    [Test]
+    [Category("FR-39")]
+    public async Task DecidePhoto_WritesOneAuditEntry()
+    {
+        var (service, election, n, m) = await SubmittedNominationAsync();
+        var photo = (await service.SetNominationPhotoAsync(election.Id, n.Id, m[0].Id, PhotoFile())).Result!;
+
+        (await service.DecideNominationPhotoAsync(n.Id, false, photo.PhotoPath, " Not a clear face ", 7)).Should().BeNull();
+
+        n.PhotoStatus.Should().Be(NominationPhotoStatus.Rejected);
+        n.PhotoApprovedByUserId.Should().Be(7);
+        var entry = _context.ElectionAuditEntries.Single(x => x.ElectionId == election.Id
+            && (x.Action == Constants.Elections.AuditActions.NominationPhotoApproved || x.Action == Constants.Elections.AuditActions.NominationPhotoRejected));
+        entry.Action.Should().Be(Constants.Elections.AuditActions.NominationPhotoRejected);
+        entry.DetailJson.Should().Contain("Not a clear face").And.Contain(photo.PhotoPath);
+        (await new ElectionAuditWriter(_context).VerifyAsync(election.Id)).Ok.Should().BeTrue();
+    }
+
+    [Test]
+    [Category("FR-39")]
+    public async Task DecidePhoto_Approve_WritesOneAuditEntryWithActorAndPhoto()
+    {
+        var (service, election, n, m) = await SubmittedNominationAsync();
+        var photo = (await service.SetNominationPhotoAsync(election.Id, n.Id, m[0].Id, PhotoFile())).Result!;
+
+        (await service.DecideNominationPhotoAsync(n.Id, true, photo.PhotoPath, null, 7)).Should().BeNull();
+
+        n.PhotoStatus.Should().Be(NominationPhotoStatus.Approved);
+        n.PhotoApprovedAt.Should().NotBeNull();
+        var entry = _context.ElectionAuditEntries.Single(x => x.ElectionId == election.Id && x.Action == Constants.Elections.AuditActions.NominationPhotoApproved);
+        entry.ActorUserId.Should().Be(7);
+        entry.DetailJson.Should().Contain($"\"nominationId\":{n.Id}").And.Contain(photo.PhotoPath);
+    }
+
+    // The official reviewed the first photo, then the nominee uploaded a second one.
+    [Test]
+    [Category("FR-39")]
+    public async Task DecidePhoto_PhotoReplacedSinceReview_RefusedAndNothingDecided()
+    {
+        var (service, election, n, m) = await SubmittedNominationAsync();
+        var reviewed = (await service.SetNominationPhotoAsync(election.Id, n.Id, m[0].Id, PhotoFile())).Result!;
+        await service.SetNominationPhotoAsync(election.Id, n.Id, m[0].Id, PhotoFile());
+
+        (await service.DecideNominationPhotoAsync(n.Id, true, reviewed.PhotoPath, null, 7)).Should().Be("photo-changed");
+
+        n.PhotoStatus.Should().Be(NominationPhotoStatus.Pending);
+        _context.ElectionAuditEntries.Any(x => x.Action == Constants.Elections.AuditActions.NominationPhotoApproved).Should().BeFalse();
+    }
+
+    // Another request changes the row after this one read it. The tracked copy stays stale, so the
+    // save meets the concurrency tokens, as it would on a real race.
+    [TestCase("PhotoPath = '/uploads/newer.jpg'")]
+    [TestCase("PhotoStatus = 2")]
+    [Category("FR-39")]
+    public async Task DecidePhoto_RowChangedBetweenReadAndSave_RefusedWithoutAuditEntry(string change)
+    {
+        var (service, election, n, m) = await SubmittedNominationAsync();
+        var photo = (await service.SetNominationPhotoAsync(election.Id, n.Id, m[0].Id, PhotoFile())).Result!;
+        await _context.Database.ExecuteSqlRawAsync($"UPDATE Nominations SET {change} WHERE Id = {n.Id}");
+
+        (await service.DecideNominationPhotoAsync(n.Id, true, photo.PhotoPath, null, 7)).Should().Be("photo-changed");
+
+        _context.ElectionAuditEntries.AsNoTracking().Any(x => x.Action == Constants.Elections.AuditActions.NominationPhotoApproved).Should().BeFalse();
+    }
+
+    [Test]
+    [Category("FR-39")]
+    public async Task SetNominationPhoto_DecidedWhileUploading_RefusedAndFileRemoved()
+    {
+        var (election, seat, m) = await CreateNominationElectionAsync();
+        var store = new FakePhotoStore();
+        var service = new ElectionService(_context, fileStorage: store);
+        var view = await service.SubmitNominationAsync(election.Id, Nominate(seat, m[0].Id, m[1].Id, m[2].Id));
+        await service.SetNominationPhotoAsync(election.Id, view.Id, m[0].Id, PhotoFile());
+        await _context.Database.ExecuteSqlRawAsync($"UPDATE Nominations SET PhotoStatus = 2 WHERE Id = {view.Id}");
+
+        var (result, error) = await service.SetNominationPhotoAsync(election.Id, view.Id, m[0].Id, PhotoFile());
+
+        result.Should().BeNull();
+        error.Should().Be("photo-changed");
+        store.Deleted.Should().ContainSingle().Which.Should().EndWith("/2-me.jpg");
+    }
+
+    [TestCase(NominationStatus.Rejected)]
+    [TestCase(NominationStatus.Withdrawn)]
+    [Category("FR-39")]
+    public async Task SetNominationPhoto_RejectedOrWithdrawnNomination_Refused(NominationStatus status)
+    {
+        var (service, election, n, m) = await SubmittedNominationAsync();
+        n.Status = status;
+        await _context.SaveChangesAsync();
+
+        (await service.SetNominationPhotoAsync(election.Id, n.Id, m[0].Id, PhotoFile())).Error.Should().Be("nomination-closed");
+        n.PhotoPath.Should().BeNull();
+    }
+
+    // Voters must not learn that a photo is waiting or was refused.
+    [TestCase(NominationPhotoStatus.Pending)]
+    [TestCase(NominationPhotoStatus.Rejected)]
+    [Category("FR-39")]
+    public async Task NominationLists_PublicHidesUnapprovedPhoto_OfficialsSeeIt(NominationPhotoStatus status)
+    {
+        var (service, election, n, _) = await SubmittedNominationAsync();
+        n.PhotoPath = "/uploads/nomination.jpg";
+        n.PhotoStatus = status;
+        await _context.SaveChangesAsync();
+
+        var shown = (await service.GetNominationsAsync(election.Id)).Single(x => x.Id == n.Id);
+        var official = (await service.GetNominationsWithConsentAsync(election.Id)).Single(x => x.Id == n.Id);
+
+        shown.PhotoPath.Should().BeNull();
+        shown.PhotoStatus.Should().Be(NominationPhotoStatus.None);
+        official.PhotoPath.Should().Be("/uploads/nomination.jpg");
+        official.PhotoStatus.Should().Be(status);
+    }
+
+    [Test]
+    [Category("FR-39")]
+    public async Task NominationModel_PhotoPathAndStatusAreConcurrencyTokens()
+    {
+        var entity = _context.Model.FindEntityType(typeof(Nomination))!;
+
+        entity.FindProperty(nameof(Nomination.PhotoPath))!.IsConcurrencyToken.Should().BeTrue();
+        entity.FindProperty(nameof(Nomination.PhotoStatus))!.IsConcurrencyToken.Should().BeTrue();
+        await Task.CompletedTask;
+    }
+
+    // The candidate's profile photo stands in until the nomination photo is approved.
+    private async Task<PollingElection> PollWithPhotosAsync(NominationPhotoStatus status)
+    {
+        var poll = await CreatePollingElectionAsync(voters: 1);
+        var candidate = _context.Members.Single(x => x.Id == poll.Nominations[0].CandidateMemberId);
+        candidate.PhotoPath = "/uploads/profile.jpg";
+        poll.Nominations[0].PhotoPath = "/uploads/nomination.jpg";
+        poll.Nominations[0].PhotoStatus = status;
+        await _context.SaveChangesAsync();
+        return poll;
+    }
+
+    [TestCase(NominationPhotoStatus.Pending, "/uploads/profile.jpg")]
+    [TestCase(NominationPhotoStatus.Rejected, "/uploads/profile.jpg")]
+    [TestCase(NominationPhotoStatus.Approved, "/uploads/nomination.jpg")]
+    [Category("FR-39")]
+    public async Task Ballot_ShowsNominationPhotoOnlyWhenApproved(NominationPhotoStatus status, string expected)
+    {
+        var poll = await PollWithPhotosAsync(status);
+
+        var ballot = await new ElectionService(_context).GetBallotAsync(poll.Election.Id, poll.Voters[0].Id);
+
+        ballot!.Seats.SelectMany(s => s.Candidates).Single(c => c.NominationId == poll.Nominations[0].Id).PhotoUrl.Should().Be(expected);
+    }
+
+    [TestCase(NominationPhotoStatus.Pending, "/uploads/profile.jpg")]
+    [TestCase(NominationPhotoStatus.Approved, "/uploads/nomination.jpg")]
+    [Category("FR-39")]
+    public async Task PublicList_ShowsNominationPhotoOnlyWhenApproved(NominationPhotoStatus status, string expected)
+    {
+        var poll = await PollWithPhotosAsync(status);
+
+        var list = await new ElectionService(_context).GetPublicCandidateListAsync(poll.Election.Id);
+
+        list!.SelectMany(s => s.Candidates).Single(c => c.NominationId == poll.Nominations[0].Id).PhotoUrl.Should().Be(expected);
     }
 
     // Nomination phase, one President seat, and three eligible members: candidate, proposer, seconder.

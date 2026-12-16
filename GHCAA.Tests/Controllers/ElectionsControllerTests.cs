@@ -34,6 +34,99 @@ namespace GHCAA.Tests.Controllers
 
         [Test]
         [Category("FR-39")]
+        public async Task UploadNominationPhoto_BadFile_Returns400()
+        {
+            var validation = new Mock<IFileValidationService>();
+            validation.Setup(x => x.Validate(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<long>(), FileCategory.Image, Constants.Elections.NominationPhotoMaxBytes))
+                      .Returns(FileValidationResult.Fail("Only image files are allowed."));
+            using var stream = new MemoryStream([1, 2, 3]);
+            var file = new Microsoft.AspNetCore.Http.FormFile(stream, 0, stream.Length, "photo", "notes.txt") { Headers = new Microsoft.AspNetCore.Http.HeaderDictionary(), ContentType = "text/plain" };
+
+            var result = await _controller.UploadNominationPhoto(1, 2, file, validation.Object, CancellationToken.None);
+
+            var obj = result as ObjectResult;
+            Assert.That(obj!.StatusCode, Is.EqualTo(400));
+            Assert.That(((ProblemDetails)obj.Value!).Detail, Is.EqualTo("Only image files are allowed."));
+            _electionServiceMock.Verify(x => x.SetNominationPhotoAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<UploadedFileDto>(), It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        private static Mock<IFileValidationService> ImageAccepted()
+        {
+            var validation = new Mock<IFileValidationService>();
+            validation.Setup(x => x.Validate(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<string?>(), It.IsAny<long>(), FileCategory.Image, Constants.Elections.NominationPhotoMaxBytes))
+                      .Returns(FileValidationResult.Ok());
+            return validation;
+        }
+
+        private static Microsoft.AspNetCore.Http.FormFile JpegFile(Stream stream)
+            => new(stream, 0, stream.Length, "photo", "me.jpg") { Headers = new Microsoft.AspNetCore.Http.HeaderDictionary(), ContentType = "image/jpeg" };
+
+        [TestCase(null, 200)]
+        [TestCase("not-nominee", 403)]
+        [TestCase("phase-closed", 400)]
+        [TestCase("nomination-closed", 400)]
+        [TestCase("photo-changed", 409)]
+        [TestCase("not-found", 404)]
+        [Category("FR-39")]
+        public async Task UploadNominationPhoto_MapsServiceResult(string? error, int status)
+        {
+            var stored = error is null ? new NominationPhotoResultDto("/uploads/p.jpg", NominationPhotoStatus.Pending) : null;
+            _electionServiceMock.Setup(x => x.SetNominationPhotoAsync(1, 2, 10, It.IsAny<UploadedFileDto>(), It.IsAny<CancellationToken>()))
+                                .ReturnsAsync((stored, error));
+            using var stream = new MemoryStream([1, 2, 3]);
+
+            var result = await _controller.UploadNominationPhoto(1, 2, JpegFile(stream), ImageAccepted().Object, CancellationToken.None);
+
+            var code = result switch { ObjectResult o => o.StatusCode, StatusCodeResult s => s.StatusCode, _ => null };
+            Assert.That(code ?? 200, Is.EqualTo(status));
+            if (error is null) Assert.That(((OkObjectResult)result).Value, Is.EqualTo(stored));
+        }
+
+        [Test]
+        [Category("FR-39")]
+        public async Task RejectNominationPhoto_WithoutReason_Returns400WithTheRule()
+        {
+            SetUserContext(_controller, memberId: null, role: "Admin", userId: 5);
+            _electionServiceMock.Setup(x => x.DecideNominationPhotoAsync(2, false, "/uploads/p.jpg", null, 5, It.IsAny<CancellationToken>()))
+                                .ReturnsAsync("reason-required");
+
+            var result = await _controller.RejectNominationPhoto(2, new NominationPhotoDecisionDto("/uploads/p.jpg"), CancellationToken.None);
+
+            var obj = result as ObjectResult;
+            Assert.That(obj!.StatusCode, Is.EqualTo(400));
+            Assert.That(((ProblemDetails)obj.Value!).Detail, Is.EqualTo("Give a reason for rejecting the photo."));
+        }
+
+        [Test]
+        [Category("FR-39")]
+        public async Task ApproveNominationPhoto_NothingPending_Returns409()
+        {
+            SetUserContext(_controller, memberId: null, role: "Admin", userId: 5);
+            _electionServiceMock.Setup(x => x.DecideNominationPhotoAsync(2, true, "/uploads/p.jpg", null, 5, It.IsAny<CancellationToken>()))
+                                .ReturnsAsync("no-pending");
+
+            var result = await _controller.ApproveNominationPhoto(2, new NominationPhotoDecisionDto("/uploads/p.jpg"), CancellationToken.None);
+
+            Assert.That((result as ObjectResult)!.StatusCode, Is.EqualTo(409));
+        }
+
+        [Test]
+        [Category("FR-39")]
+        public async Task ApproveNominationPhoto_PhotoChanged_Returns409AskingToReload()
+        {
+            SetUserContext(_controller, memberId: null, role: "Admin", userId: 5);
+            _electionServiceMock.Setup(x => x.DecideNominationPhotoAsync(2, true, "/uploads/old.jpg", null, 5, It.IsAny<CancellationToken>()))
+                                .ReturnsAsync("photo-changed");
+
+            var result = await _controller.ApproveNominationPhoto(2, new NominationPhotoDecisionDto("/uploads/old.jpg"), CancellationToken.None);
+
+            var obj = result as ObjectResult;
+            Assert.That(obj!.StatusCode, Is.EqualTo(409));
+            Assert.That(((ProblemDetails)obj.Value!).Detail, Does.Contain("Reload"));
+        }
+
+        [Test]
+        [Category("FR-39")]
         public async Task Vote_ServiceFails_Returns400Problem()
         {
             _electionServiceMock.Setup(x => x.CastBallotAsync(1, 10, Ballot, It.IsAny<CancellationToken>()))
