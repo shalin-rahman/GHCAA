@@ -128,7 +128,8 @@ public record BallotViewDto(int ElectionId, string Title, ElectionPhase Phase, b
 public record BallotSeatViewDto(int SeatId, string PositionTitle, int Places, IReadOnlyList<BallotCandidateDto> Candidates);
 public record BallotCandidateDto(int NominationId, string Name, string? PhotoUrl, string Statement);
 // 84.52. The seats a member can be nominated for. The ballot has none until CandidateList.
-public record ElectionSeatViewDto(int SeatId, string PositionTitle, int Places);
+public record ElectionSeatViewDto(int SeatId, string PositionTitle, int Places, DateTime? NominationsReopenedUntil = null);
+public record ReopenNominationsResultDto(DateTime NominationsReopenedUntil);
 // Public after the candidate list is finalized; proposer, seconder and consent data stay private.
 public record PublicCandidateSeatDto(int SeatId, string PositionTitle, int Places, IReadOnlyList<BallotCandidateDto> Candidates);
 
@@ -234,6 +235,20 @@ public class AppointDto : IValidatableObject
             yield return new ValidationResult("A name and email are required when no member is chosen.", new[] { nameof(Email) });
     }
 }
+
+// 37.16e. An official's declared tie to a nomination. The relation is the enum's name or number.
+public class DeclareConflictDto
+{
+    [Range(1, int.MaxValue)]
+    public int AppointmentId { get; set; }
+
+    [Range(1, int.MaxValue)]
+    public int NominationId { get; set; }
+
+    public ElectionConflictRelation Relation { get; set; }
+}
+
+public record ElectionConflictDto(int Id, int AppointmentId, string OfficialName, int NominationId, ElectionConflictRelation Relation, DateTime DeclaredAt);
 
 public class AcceptAppointmentDto
 {

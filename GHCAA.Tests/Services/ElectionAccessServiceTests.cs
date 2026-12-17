@@ -202,4 +202,79 @@ public sealed class ElectionAccessServiceTests : TestBase
         (await _service.ElectionIdForAsync(ElectionIdLookup.Approval, approval.Id)).Should().Be(_election.Id);
         (await _service.ElectionIdForAsync(ElectionIdLookup.Approval, 999_999)).Should().BeNull();
     }
+
+    private async Task<(Member[] M, Nomination N)> NominationAsync()
+    {
+        var m = new[]
+        {
+            await CreateAndSaveTestMemberAsync("Cand", "c@example.com", "01700000001", "7000000001"),
+            await CreateAndSaveTestMemberAsync("Prop", "p@example.com", "01700000002", "7000000002"),
+            await CreateAndSaveTestMemberAsync("Sec", "s@example.com", "01700000003", "7000000003"),
+            await CreateAndSaveTestMemberAsync("Other", "o@example.com", "01700000004", "7000000004"),
+        };
+        var seat = new ElectionSeat { ElectionId = _election.Id, Position = EcPositionIds.President };
+        _context.ElectionSeats.Add(seat);
+        await _context.SaveChangesAsync();
+        var n = new Nomination { ElectionId = _election.Id, ElectionSeatId = seat.Id, CandidateMemberId = m[0].Id, ProposerMemberId = m[1].Id, SeconderMemberId = m[2].Id, Statement = "s", SubmittedAt = DateTime.UtcNow };
+        _context.Nominations.Add(n);
+        await _context.SaveChangesAsync();
+        return (m, n);
+    }
+
+    private async Task<int> OfficialForMemberAsync(int key, int memberId)
+    {
+        var userId = await UserAsync(key);
+        (await _context.Users.FindAsync(userId))!.MemberId = memberId;
+        await _context.SaveChangesAsync();
+        return userId;
+    }
+
+    [Test]
+    public async Task CheckConflict_Candidate()
+    {
+        var (m, n) = await NominationAsync();
+        var user = await OfficialForMemberAsync(1, m[0].Id);
+
+        (await _service.CheckConflictAsync(_election.Id, user, n.Id)).Should().Be(Constants.Elections.ConflictErrors.ActorIsCandidate);
+    }
+
+    [Test]
+    public async Task CheckConflict_Proposer()
+    {
+        var (m, n) = await NominationAsync();
+        var user = await OfficialForMemberAsync(1, m[1].Id);
+
+        (await _service.CheckConflictAsync(_election.Id, user, n.Id)).Should().Be(Constants.Elections.ConflictErrors.ActorIsProposer);
+    }
+
+    [Test]
+    public async Task CheckConflict_Seconder()
+    {
+        var (m, n) = await NominationAsync();
+        var user = await OfficialForMemberAsync(1, m[2].Id);
+
+        (await _service.CheckConflictAsync(_election.Id, user, n.Id)).Should().Be(Constants.Elections.ConflictErrors.ActorIsSeconder);
+    }
+
+    [Test]
+    public async Task CheckConflict_Declared()
+    {
+        var (m, n) = await NominationAsync();
+        var user = await OfficialForMemberAsync(1, m[3].Id);
+        var a = await AppointAsync(1, _scrutineer);
+        _context.ElectionConflictDeclarations.Add(new ElectionConflictDeclaration { AppointmentId = a.Id, NominationId = n.Id, Relation = ElectionConflictRelation.Sibling, DeclaredByUserId = user, DeclaredAt = DateTime.UtcNow });
+        await _context.SaveChangesAsync();
+
+        (await _service.CheckConflictAsync(_election.Id, user, n.Id)).Should().Be(Constants.Elections.ConflictErrors.ActorDeclared);
+    }
+
+    [Test]
+    public async Task CheckConflict_Untied_ReturnsNull()
+    {
+        var (m, n) = await NominationAsync();
+        var user = await OfficialForMemberAsync(1, m[3].Id);
+        await AppointAsync(1, _scrutineer);
+
+        (await _service.CheckConflictAsync(_election.Id, user, n.Id)).Should().BeNull();
+    }
 }

@@ -130,6 +130,8 @@ public sealed class ElectionFormService(ApplicationDbContext db, IElectionAuditW
             return (null, Elections.Replies.Invalid, "That position has no declared result to recount.");
         if (request.ApplicantMemberId is { } memberId && !await db.Members.AnyAsync(x => x.Id == memberId, ct))
             return (null, Elections.Replies.Invalid, "That member does not exist.");
+        if (await db.ElectionRecountRequests.AnyAsync(x => x.ElectionId == electionId && x.ElectionSeatId == request.ElectionSeatId && x.Allowed == null, ct))
+            return (null, Elections.Replies.RecountPending, "A recount for this position is already waiting for a decision.");
 
         var row = new ElectionRecountRequest
         {

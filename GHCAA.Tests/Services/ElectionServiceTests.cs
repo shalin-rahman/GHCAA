@@ -6,6 +6,7 @@ using GHCAA.Domain.Models;
 using GHCAA.Infrastructure.Data;
 using GHCAA.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
+using Moq;
 using System.Security.Cryptography;
 using static GHCAA.Domain.Enums;
 
@@ -2447,11 +2448,92 @@ public sealed class ElectionServiceTests : TestBase
         await _context.SaveChangesAsync();
         var service = new ElectionService(_context);
 
+        nominations[1].ConsentAt = DateTime.UtcNow;
+        await _context.SaveChangesAsync();
         await service.DecideNominationAsync(nominations[0].Id, official.Id, new ScrutinyDto(false, "  Dues unpaid  "));
         await service.DecideNominationAsync(nominations[1].Id, official.Id, new ScrutinyDto(true, "  "));
 
         _context.ScrutinyDecisions.Single(d => d.NominationId == nominations[0].Id).Reason.Should().Be("Dues unpaid");
         _context.ScrutinyDecisions.Single(d => d.NominationId == nominations[1].Id).Reason.Should().BeNull();
+    }
+
+    private ElectionService ServiceWithAccess()
+    {
+        var config = new Mock<IOrgConfigService>();
+        config.Setup(s => s.GetConfigAsync()).ReturnsAsync(new OrgConfigDto());
+        return new ElectionService(_context, access: new ElectionAccessService(_context, config.Object));
+    }
+
+    private async Task<int> UserForMemberAsync(string name, int memberId)
+    {
+        var user = new User { Username = name, PasswordHash = "x", MemberId = memberId };
+        _context.Users.Add(user);
+        await _context.SaveChangesAsync();
+        return user.Id;
+    }
+
+    [Test]
+    [Category("FR-37.16e")]
+    public async Task DecideNomination_ConflictedOfficial_Refused()
+    {
+        var (_, election, n, m) = await SubmittedNominationAsync();
+        election.Phase = ElectionPhase.Scrutiny;
+        var official = await UserForMemberAsync("proposer-official", m[1].Id);
+
+        var act = () => ServiceWithAccess().DecideNominationAsync(n.Id, official, new ScrutinyDto(true, null));
+
+        (await act.Should().ThrowAsync<ElectionConflictException>()).WithMessage(Constants.Elections.ConflictErrors.ActorIsProposer);
+        _context.ScrutinyDecisions.Should().BeEmpty();
+    }
+
+    [Test]
+    [Category("FR-37.16e")]
+    public async Task DecideNomination_UntiedOfficial_Decides()
+    {
+        var (_, election, n, _) = await SubmittedNominationAsync();
+        election.Phase = ElectionPhase.Scrutiny;
+        n.ConsentAt = DateTime.UtcNow;
+        var other = await CreateAndSaveTestMemberAsync("Other", "other@example.com", "01600000009", "6000000009");
+        var official = await UserForMemberAsync("untied-official", other.Id);
+
+        var ok = await ServiceWithAccess().DecideNominationAsync(n.Id, official, new ScrutinyDto(true, null));
+
+        ok.Should().BeTrue();
+        _context.ScrutinyDecisions.Should().ContainSingle();
+    }
+
+    [Test]
+    [Category("FR-37.16e")]
+    public async Task AddCandidate_ConflictedOfficial_Refused()
+    {
+        var (election, seat, m) = await CreateNominationElectionAsync();
+        election.Phase = ElectionPhase.Scrutiny;
+        var official = await UserForMemberAsync("proposer-official", m[1].Id);
+
+        var result = await ServiceWithAccess().AddCandidateAsync(election.Id,
+            new SaveCandidateRequest(m[0].Id, seat.Position, null, m[1].Id, m[2].Id), default, official);
+
+        result.Success.Should().BeFalse();
+        result.Error.Should().Be(Constants.Elections.ConflictErrors.ActorIsProposer);
+        _context.Nominations.Should().BeEmpty();
+    }
+
+    [Test]
+    [Category("FR-37.16e")]
+    public async Task SubmitNomination_AppointedOfficial_Refused()
+    {
+        var (election, seat, m) = await CreateNominationElectionAsync();
+        var persona = new ElectionPersona { Name = "Scrutineer", GroupName = "Officials", Description = "d", DeclarationText = "t", Permissions = ElectionPermission.DecideNominations, IsActive = true };
+        _context.ElectionPersonas.Add(persona);
+        var official = await UserForMemberAsync("candidate-official", m[0].Id);
+        await _context.SaveChangesAsync();
+        _context.ElectionAppointments.Add(new ElectionAppointment { ElectionId = election.Id, PersonaId = persona.Id, UserId = official, MemberId = m[0].Id, AppointedByUserId = official, DisplayName = "Official", Email = "o@example.com", AppointedAt = DateTime.UtcNow });
+        await _context.SaveChangesAsync();
+
+        var act = () => ServiceWithAccess().SubmitNominationAsync(election.Id, Nominate(seat, m[0].Id, m[1].Id, m[2].Id));
+
+        (await act.Should().ThrowAsync<ElectionConflictException>()).WithMessage(Constants.Elections.ConflictErrors.NomineeIsOfficial);
+        _context.Nominations.Should().BeEmpty();
     }
 
     [Test]
@@ -2676,5 +2758,145 @@ public sealed class ElectionServiceTests : TestBase
     {
         for (var i = 0; i < poll.Voters.Length; i++)
             (await service.CastBallotAsync(poll.Election.Id, poll.Voters[i].Id, poll.BallotFor(i))).Success.Should().BeTrue();
+    }
+
+    private async Task<int> ChiefAsync() => await UserForMemberAsync("chief", (await CreateAndSaveTestMemberAsync("Chief", "chief@example.com", "01600000077", "6000000077")).Id);
+
+    [Test]
+    [Category("FR-37.1p")]
+    public async Task DecideNomination_AcceptWithoutConsent_Refused()
+    {
+        var (service, election, n, _) = await SubmittedNominationAsync();
+        election.Phase = ElectionPhase.Scrutiny;
+        await _context.SaveChangesAsync();
+
+        var chief = await ChiefAsync();
+        var act = () => service.DecideNominationAsync(n.Id, chief, new ScrutinyDto(true, null));
+
+        (await act.Should().ThrowAsync<ElectionConflictException>()).WithMessage(Constants.Elections.Replies.ConsentMissing);
+        _context.Nominations.Single().Status.Should().NotBe(NominationStatus.Accepted);
+        _context.ScrutinyDecisions.Should().BeEmpty();
+    }
+
+    [Test]
+    [Category("FR-37.1p")]
+    public async Task DecideNomination_RejectWithoutConsent_Allowed()
+    {
+        var (service, election, n, _) = await SubmittedNominationAsync();
+        election.Phase = ElectionPhase.Scrutiny;
+        await _context.SaveChangesAsync();
+
+        (await service.DecideNominationAsync(n.Id, await ChiefAsync(), new ScrutinyDto(false, "Dues unpaid"))).Should().BeTrue();
+
+        _context.Nominations.Single().Status.Should().Be(NominationStatus.Rejected);
+    }
+
+    [Test]
+    [Category("FR-37.1p")]
+    public async Task DecideNomination_FiledInReopenWindow_StillDecidableAfterItEnds()
+    {
+        var (service, election, n, _) = await SubmittedNominationAsync();
+        election.Phase = ElectionPhase.CandidateList;
+        var seat = _context.ElectionSeats.Single();
+        n.SubmittedAt = DateTime.UtcNow.AddHours(-3);
+        seat.NominationsReopenedUntil = DateTime.UtcNow.AddHours(-1);
+        await _context.SaveChangesAsync();
+
+        (await service.DecideNominationAsync(n.Id, await ChiefAsync(), new ScrutinyDto(false, "Dues unpaid"))).Should().BeTrue();
+    }
+
+    [Test]
+    [Category("FR-37.1p")]
+    public async Task DecideNomination_AlreadyRejected_NotDecidedAgainInReopenWindow()
+    {
+        var (service, election, n, _) = await SubmittedNominationAsync();
+        election.Phase = ElectionPhase.CandidateList;
+        n.Status = NominationStatus.Rejected;
+        n.ConsentAt = DateTime.UtcNow.AddDays(-2);
+        n.SubmittedAt = DateTime.UtcNow.AddDays(-5);
+        _context.ElectionSeats.Single().NominationsReopenedUntil = DateTime.UtcNow.AddDays(1);
+        await _context.SaveChangesAsync();
+
+        (await service.DecideNominationAsync(n.Id, await ChiefAsync(), new ScrutinyDto(true, null))).Should().BeFalse();
+    }
+
+    [Test]
+    [Category("FR-37.1p")]
+    public async Task ReopenNominations_SeatWithNoValidCandidate_Opens()
+    {
+        var (election, seat, _) = await CreateNominationElectionAsync();
+        election.Phase = ElectionPhase.Scrutiny;
+        election.NominationReopenDays = 2;
+        await _context.SaveChangesAsync();
+
+        var (until, error) = await new ElectionService(_context, audit: new ElectionAuditWriter(_context)).ReopenNominationsAsync(election.Id, seat.Id, 1);
+
+        error.Should().BeNull();
+        until.Should().BeCloseTo(DateTime.UtcNow.AddDays(2), TimeSpan.FromMinutes(1));
+        (await _context.ElectionSeats.AsNoTracking().SingleAsync()).NominationsReopenedUntil.Should().Be(until);
+        (await _context.ElectionAuditEntries.AsNoTracking().Select(x => x.Action).ToListAsync()).Should().Contain(Constants.Elections.AuditActions.NominationsReopened);
+    }
+
+    [Test]
+    [Category("FR-37.1p")]
+    public async Task ReopenNominations_SeatWithCandidate_Refused()
+    {
+        var (election, nominations) = await CreateWithdrawalElectionAsync("Zara");
+        election.Phase = ElectionPhase.Scrutiny;
+        await _context.SaveChangesAsync();
+
+        var (until, error) = await new ElectionService(_context, audit: new ElectionAuditWriter(_context)).ReopenNominationsAsync(election.Id, nominations[0].ElectionSeatId, 1);
+
+        (until, error).Should().Be(((DateTime?)null, Constants.Elections.Replies.SeatHasCandidate));
+    }
+
+    [Test]
+    [Category("FR-37.1p")]
+    public async Task ReopenNominations_PastRollFreeze_Refused()
+    {
+        var (election, seat, _) = await CreateNominationElectionAsync();
+        election.Phase = ElectionPhase.Scrutiny;
+        election.NominationReopenDays = 5;
+        election.PollingOpensOn = DateTime.UtcNow.AddDays(1);
+        await _context.SaveChangesAsync();
+
+        var (until, error) = await new ElectionService(_context, audit: new ElectionAuditWriter(_context)).ReopenNominationsAsync(election.Id, seat.Id, 1);
+
+        (until, error).Should().Be(((DateTime?)null, Constants.Elections.Replies.ReopenTooLate));
+        (await _context.ElectionSeats.AsNoTracking().SingleAsync()).NominationsReopenedUntil.Should().BeNull();
+    }
+
+    [Test]
+    [Category("FR-37.1p")]
+    public async Task SubmitNomination_ReopenedSeat_Accepted()
+    {
+        var (election, seat, m) = await CreateNominationElectionAsync();
+        election.Phase = ElectionPhase.Scrutiny;
+        election.NominationClosesOn = DateTime.UtcNow.AddDays(-1);
+        seat.NominationsReopenedUntil = DateTime.UtcNow.AddDays(1);
+        await _context.SaveChangesAsync();
+        var service = new ElectionService(_context);
+
+        var view = await service.SubmitNominationAsync(election.Id, Nominate(seat, m[0].Id, m[1].Id, m[2].Id));
+
+        view.Should().NotBeNull();
+        seat.NominationsReopenedUntil = DateTime.UtcNow.AddMinutes(-1);
+        await _context.SaveChangesAsync();
+        var act = () => service.SubmitNominationAsync(election.Id, Nominate(seat, m[0].Id, m[1].Id, m[2].Id));
+        await act.Should().ThrowAsync<InvalidOperationException>().WithMessage("Nominations are closed.");
+    }
+
+    [Test]
+    [Category("FR-37.1p")]
+    public async Task Ballot_EmptySeatAtPolling_IsVacant()
+    {
+        var (election, _, m) = await CreateNominationElectionAsync();
+        election.Phase = ElectionPhase.Polling;
+        await _context.SaveChangesAsync();
+
+        var ballot = await new ElectionService(_context).GetBallotAsync(election.Id, m[0].Id);
+
+        ballot!.Seats.Should().BeEmpty();
+        _context.ElectionResults.Should().BeEmpty();
     }
 }

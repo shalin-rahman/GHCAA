@@ -57,6 +57,8 @@ public interface IElectionService
     Task<bool> IsTestAsync(int id, CancellationToken ct = default);
     Task<IReadOnlyList<AdminElectionDto>> ListAdminElectionsAsync(CancellationToken ct = default);
     Task<AdminElectionDto?> GetAdminElectionAsync(int id, CancellationToken ct = default);
-    Task<(bool Success, string? Error, AdminElectionDto? Election)> AddCandidateAsync(int id, SaveCandidateRequest request, CancellationToken ct = default);
+    // 37.1p. The Chief Commissioner reopens nominations for a seat with no accepted candidate.
+    Task<(DateTime? Until, string? Error)> ReopenNominationsAsync(int electionId, int seatId, int actorUserId, CancellationToken ct = default);
+    Task<(bool Success, string? Error, AdminElectionDto? Election)> AddCandidateAsync(int id, SaveCandidateRequest request, CancellationToken ct = default, int? actorUserId = null);
     Task<(bool Success, string? Error)> RemoveCandidateAsync(int id, int candidateId, CancellationToken ct = default);
 }

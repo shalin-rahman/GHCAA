@@ -117,6 +117,21 @@ public sealed class AdminElectionsController(IElectionService service, IElection
         };
     }
 
+    /// <summary>37.1p: the Chief Commissioner reopens nominations for a seat with no accepted candidate.</summary>
+    [HttpPost("{id:int}/seats/{seatId:int}/reopen-nominations")]
+    [GHCAA.API.Filters.RequireElectionPermission(ElectionPermission.ManageSetup)]
+    [ProducesResponseType<ReopenNominationsResultDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> ReopenNominations(int id, int seatId, CancellationToken ct)
+    {
+        if (!int.TryParse(this.CurrentUserIdRaw(), out var userId))
+            return Unauthorized();
+        var (until, error) = await service.ReopenNominationsAsync(id, seatId, userId, ct);
+        if (error == Elections.Replies.NotFound) return NotFound();
+        return error is null
+            ? Ok(new ReopenNominationsResultDto(until!.Value))
+            : Problem(detail: error, statusCode: StatusCodes.Status409Conflict);
+    }
+
     [HttpPost("{id:int}/close")]
     [GHCAA.API.Filters.RequireElectionPermission(ElectionPermission.ChangePhase)]
     public async Task<IActionResult> Close(int id, CancellationToken ct)
@@ -138,10 +153,13 @@ public sealed class AdminElectionsController(IElectionService service, IElection
     [GHCAA.API.Filters.RequireElectionPermission(ElectionPermission.ManageSetup)]
     public async Task<IActionResult> AddCandidate(int id, [FromBody] SaveCandidateRequest request, CancellationToken ct)
     {
-        var (success, error, election) = await service.AddCandidateAsync(id, request, ct);
+        if (!int.TryParse(this.CurrentUserIdRaw(), out var userId))
+            return Unauthorized();
+        var (success, error, election) = await service.AddCandidateAsync(id, request, ct, userId);
         if (!success)
             return error switch
             {
+                not null when error.StartsWith("conflict-", StringComparison.Ordinal) => Problem(detail: error, statusCode: StatusCodes.Status409Conflict),
                 "duplicate-candidate" => Problem(detail: "This member is already a candidate for this seat.", statusCode: StatusCodes.Status409Conflict),
                 "phase-closed" => Problem(detail: "Candidates can only be added up to the scrutiny phase.", statusCode: StatusCodes.Status400BadRequest),
                 "not-eligible" => Problem(detail: "The candidate must be an eligible voter.", statusCode: StatusCodes.Status400BadRequest),
@@ -239,8 +257,9 @@ public sealed class AdminElectionsController(IElectionService service, IElection
     {
         if (!int.TryParse(this.CurrentUserIdRaw(), out var userId))
             return Unauthorized();
-        var error = await forms.DecideRecountAsync(id, recountId, request, userId, ct);
-        return error is null ? NoContent() : FormError(error, error == Elections.Replies.AlreadyRecorded ? "This request has already been decided." : null);
+        var run = await approvals.RunOrRequestRecountAsync(id, recountId, request, userId, CallerRoles(), ct);
+        if (this.ApprovalReply(run) is { } reply) return reply;
+        return run.Error is null ? NoContent() : FormError(run.Error, run.Error == Elections.Replies.AlreadyRecorded ? "This request has already been decided." : null);
     }
 
     [HttpPut("{id:int}/recounts/{recountId:int}/figures")]
@@ -256,7 +275,7 @@ public sealed class AdminElectionsController(IElectionService service, IElection
     private IActionResult FormError(string error, string? detail) => error switch
     {
         Elections.Replies.NotFound => NotFound(),
-        Elections.Replies.AlreadyRecorded or Elections.Replies.Busy => Problem(detail: detail ?? "Someone else changed this at the same time. Try again.", statusCode: StatusCodes.Status409Conflict),
+        Elections.Replies.AlreadyRecorded or Elections.Replies.Busy or Elections.Replies.RecountPending => Problem(detail: detail ?? "Someone else changed this at the same time. Try again.", statusCode: StatusCodes.Status409Conflict),
         _ => Problem(detail: detail ?? "This change is not allowed now.", statusCode: StatusCodes.Status400BadRequest),
     };
 

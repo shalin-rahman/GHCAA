@@ -874,4 +874,50 @@ public sealed class ElectionApprovalServiceTests : TestBase
         public Task<ElectionAuditVerifyDto> VerifyAsync(int electionId, CancellationToken ct = default) => inner.VerifyAsync(electionId, ct);
         public Task<IReadOnlyList<ElectionAuditEntryDto>> ListAsync(int electionId, CancellationToken ct = default) => inner.ListAsync(electionId, ct);
     }
+
+    private async Task<int> OpenRecountAsync()
+    {
+        _election.Phase = ElectionPhase.Declared;
+        var seat = new ElectionSeat { ElectionId = _election.Id, Position = EcPositionIds.President };
+        _context.ElectionSeats.Add(seat);
+        await _context.SaveChangesAsync();
+        var row = new ElectionRecountRequest { ElectionId = _election.Id, ElectionSeatId = seat.Id, ApplicantName = "Bob", Grounds = "Close margin", ReceivedAt = DateTime.UtcNow.AddHours(-1), RecordedByUserId = _alice };
+        _context.ElectionRecountRequests.Add(row);
+        await _context.SaveChangesAsync();
+        return row.Id;
+    }
+
+    private Task<List<string>> AuditAsync() =>
+        _context.ElectionAuditEntries.AsNoTracking().OrderBy(x => x.Seq).Select(x => x.Action).ToListAsync();
+
+    [Test]
+    [Category("FR-37.1p")]
+    public async Task DecideRecount_NeedsSecondApprover()
+    {
+        var id = await OpenRecountAsync();
+
+        var run = await _service.RunOrRequestRecountAsync(_election.Id, id, new DecideRecountRequest { Allowed = true }, _alice, Admin);
+
+        run.Ran.Should().BeFalse();
+        run.Pending.Should().NotBeNull();
+        (await _context.ElectionRecountRequests.AsNoTracking().SingleAsync()).Allowed.Should().BeNull();
+        (await _service.ApproveAsync(run.Pending!.Id, _alice, Admin)).Error.Should().Be("same-person");
+        (await _service.RunOrRequestRecountAsync(_election.Id, id, new DecideRecountRequest { Allowed = true }, _bob, Admin)).Error.Should().Be("already-pending");
+    }
+
+    [Test]
+    [Category("FR-37.1p")]
+    public async Task DecideRecount_AuditsBothSteps()
+    {
+        var id = await OpenRecountAsync();
+        var run = await _service.RunOrRequestRecountAsync(_election.Id, id, new DecideRecountRequest { Allowed = false, Reason = "Margin above threshold" }, _alice, Admin);
+
+        (await _service.ApproveAsync(run.Pending!.Id, _bob, Admin)).Success.Should().BeTrue();
+
+        var row = await _context.ElectionRecountRequests.AsNoTracking().SingleAsync();
+        row.Allowed.Should().BeFalse();
+        row.DecidedByUserId.Should().Be(_bob);
+        (await AuditAsync()).Should().Contain(Constants.Elections.AuditActions.RecountDecisionRequested)
+            .And.Contain(Constants.Elections.AuditActions.RecountDecided);
+    }
 }

@@ -811,6 +811,19 @@ namespace GHCAA.Tests.Controllers
         }
 
         [Test]
+        [Category("FR-37.16e")]
+        public async Task Scrutinise_Conflict_Returns409WithTheCode()
+        {
+            _electionServiceMock.Setup(x => x.DecideNominationAsync(9, It.IsAny<int>(), It.IsAny<ScrutinyDto>(), It.IsAny<CancellationToken>()))
+                                .ThrowsAsync(new ElectionConflictException(Constants.Elections.ConflictErrors.ActorIsProposer));
+
+            var obj = await _controller.Scrutinise(9, new ScrutinyDto(true, null), CancellationToken.None) as ObjectResult;
+
+            Assert.That(obj?.StatusCode, Is.EqualTo(409));
+            Assert.That(((ProblemDetails)obj!.Value!).Detail, Is.EqualTo(Constants.Elections.ConflictErrors.ActorIsProposer));
+        }
+
+        [Test]
         [Category("FR-37.1b")]
         public async Task Withdraw_Refused_Returns400WithTheRule()
         {

@@ -18,4 +18,13 @@ public interface IElectionAccessService
     Task<int?> ElectionIdForAsync(ElectionIdLookup kind, int id, CancellationToken ct = default);
     // Elections where the user holds a live appointment.
     Task<IReadOnlyCollection<int>> ElectionIdsWithLiveAppointmentAsync(int userId, CancellationToken ct = default);
+    // 37.16e. Null when the actor may act on the nomination, else a Constants.Elections.ConflictErrors code:
+    // the actor is its candidate, proposer or seconder, or has a declared tie to it.
+    Task<string?> CheckConflictAsync(int electionId, int actorUserId, int nominationId, CancellationToken ct = default);
+    // The same member check for a nomination that does not exist yet. Declarations need a stored nomination.
+    Task<string?> CheckConflictAsync(int electionId, int actorUserId, int candidateMemberId, int proposerMemberId, int seconderMemberId, CancellationToken ct = default);
+    // True when the member is the candidate, proposer or seconder of a nomination still in the running.
+    Task<bool> IsNomineeAsync(int electionId, int memberId, CancellationToken ct = default);
+    // True when the member has an appointment on the election that is neither revoked nor expired, accepted or not.
+    Task<bool> HoldsAppointmentAsync(int electionId, int memberId, CancellationToken ct = default);
 }

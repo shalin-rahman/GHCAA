@@ -903,6 +903,55 @@
         }
       }
     },
+    "/api/admin/elections/{id}/seats/{seatId}/reopen-nominations": {
+      "post": {
+        "tags": [
+          "AdminElections"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "seatId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReopenNominationsResultDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReopenNominationsResultDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReopenNominationsResultDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/elections/{id}/close": {
       "post": {
         "tags": [
@@ -5211,6 +5260,69 @@
             }
           }
         },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/elections/{id}/conflicts": {
+      "post": {
+        "tags": [
+          "Elections"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeclareConflictDto"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeclareConflictDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeclareConflictDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Elections"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK"
@@ -14042,6 +14154,21 @@
             "type": "string",
             "format": "date-time",
             "nullable": true
+          },
+          "maxPollingExtensions": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "maxExtensionHours": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "nominationReopenDays": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -14196,6 +14323,21 @@
           "withdrawalClosesOn": {
             "type": "string",
             "format": "date-time",
+            "nullable": true
+          },
+          "maxPollingExtensions": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "maxExtensionHours": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "nominationReopenDays": {
+            "type": "integer",
+            "format": "int32",
             "nullable": true
           }
         },
@@ -14885,6 +15027,27 @@
         },
         "additionalProperties": false
       },
+      "DeclareConflictDto": {
+        "type": "object",
+        "properties": {
+          "appointmentId": {
+            "maximum": 2147483647,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32"
+          },
+          "nominationId": {
+            "maximum": 2147483647,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32"
+          },
+          "relation": {
+            "$ref": "#/components/schemas/ElectionConflictRelation"
+          }
+        },
+        "additionalProperties": false
+      },
       "DeviceTokenDto": {
         "type": "object",
         "properties": {
@@ -15167,7 +15330,8 @@
           "Declare",
           "Archive",
           "Count",
-          "EmergencyRevoke"
+          "EmergencyRevoke",
+          "DecideRecount"
         ],
         "type": "string"
       },
@@ -15401,6 +15565,17 @@
         "enum": [
           "Random",
           "Alphabetical"
+        ],
+        "type": "string"
+      },
+      "ElectionConflictRelation": {
+        "enum": [
+          "Spouse",
+          "Parent",
+          "Child",
+          "Sibling",
+          "Proposer",
+          "Seconder"
         ],
         "type": "string"
       },
@@ -15713,6 +15888,11 @@
           "places": {
             "type": "integer",
             "format": "int32"
+          },
+          "nominationsReopenedUntil": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -15772,6 +15952,30 @@
           },
           "printVerifyWindowMinutes": {
             "maximum": 1440,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32"
+          },
+          "keyCopyCount": {
+            "maximum": 10,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32"
+          },
+          "maxExtensionHours": {
+            "maximum": 168,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32"
+          },
+          "maxPollingExtensions": {
+            "maximum": 10,
+            "minimum": 0,
+            "type": "integer",
+            "format": "int32"
+          },
+          "nominationReopenDays": {
+            "maximum": 30,
             "minimum": 1,
             "type": "integer",
             "format": "int32"
@@ -16942,18 +17146,13 @@
         "additionalProperties": false
       },
       "NominationPhotoDecisionDto": {
-        "required": [
-          "photoPath"
-        ],
         "type": "object",
         "properties": {
           "photoPath": {
-            "minLength": 1,
-            "type": "string"
+            "type": "string",
+            "nullable": true
           },
           "reason": {
-            "maxLength": 500,
-            "minLength": 0,
             "type": "string",
             "nullable": true
           }
@@ -17781,6 +17980,16 @@
         },
         "additionalProperties": false
       },
+      "ReopenNominationsResultDto": {
+        "type": "object",
+        "properties": {
+          "nominationsReopenedUntil": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
       "RepairPositionRequest": {
         "required": [
           "kind"
@@ -18508,6 +18717,27 @@
           "recountWindowEndsOn": {
             "type": "string",
             "format": "date-time",
+            "nullable": true
+          },
+          "maxPollingExtensions": {
+            "maximum": 2147483647,
+            "minimum": 0,
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "maxExtensionHours": {
+            "maximum": 2147483647,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "nominationReopenDays": {
+            "maximum": 2147483647,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32",
             "nullable": true
           }
         },

@@ -88,6 +88,7 @@ public sealed class ElectionAppointmentsController(IElectionAppointmentService s
         "member-no-login" => Problem(detail: "This member has no login yet.", statusCode: StatusCodes.Status409Conflict),
         "already-accepted" => Problem(detail: "This appointment is already accepted.", statusCode: StatusCodes.Status409Conflict),
         "expired" => Problem(detail: "This appointment has expired.", statusCode: StatusCodes.Status409Conflict),
+        not null when error.StartsWith("conflict-", StringComparison.Ordinal) => Problem(detail: error, statusCode: StatusCodes.Status409Conflict),
         "declaration-required" => Problem(detail: "You must agree to the declaration to accept.", statusCode: StatusCodes.Status400BadRequest),
         _ => BadRequest(),
     };

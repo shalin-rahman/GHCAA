@@ -265,6 +265,10 @@ public sealed class ElectionsController(
         {
             return Ok(await service.SubmitNominationAsync(id, request with { ProposerMemberId = memberId }, ct));
         }
+        catch (ElectionConflictException ex)
+        {
+            return ConflictProblem(ex.Message);
+        }
         catch (InvalidOperationException ex)
         {
             // The service names the broken nomination rule, so the member sees why.
@@ -285,11 +289,45 @@ public sealed class ElectionsController(
         {
             return await service.DecideNominationAsync(nominationId, userId, request, ct) ? Ok() : NotFound();
         }
+        catch (ElectionConflictException ex)
+        {
+            return ConflictProblem(ex.Message);
+        }
         catch (InvalidOperationException ex)
         {
             return Problem(detail: ex.Message, statusCode: StatusCodes.Status400BadRequest);
         }
     }
+
+    /// <summary>37.16e: an official, or the Chief Commissioner for one, declares a tie to a nomination.</summary>
+    [HttpPost("{id:int}/conflicts")]
+    [Authorize(Policy = Policies.ElectionStaff)]
+    [GHCAA.API.Filters.RequireElectionPermission(ElectionPermission.ViewDashboard)]
+    public async Task<IActionResult> DeclareConflict(int id, [FromBody] DeclareConflictDto dto,
+        [FromServices] IElectionAppointmentService appointments, [FromServices] IElectionAccessService access, CancellationToken ct)
+    {
+        if (!int.TryParse(this.CurrentUserIdRaw(), out var userId))
+            return Unauthorized();
+        if (await access.ElectionIdForAsync(ElectionIdLookup.Appointment, dto.AppointmentId, ct) != id)
+            return NotFound();
+        var (success, error) = await appointments.DeclareConflictAsync(dto.AppointmentId, dto.NominationId, dto.Relation, userId, ct);
+        return success ? NoContent() : error switch
+        {
+            "forbidden" => Forbid(),
+            Elections.Replies.Invalid => Problem(detail: "Unknown relation.", statusCode: StatusCodes.Status400BadRequest),
+            _ => NotFound(),
+        };
+    }
+
+    /// <summary>37.16e: the declared ties on one election.</summary>
+    [HttpGet("{id:int}/conflicts")]
+    [Authorize(Policy = Policies.ElectionStaff)]
+    [GHCAA.API.Filters.RequireElectionPermission(ElectionPermission.ViewDashboard)]
+    public async Task<IActionResult> Conflicts(int id, [FromServices] IElectionAppointmentService appointments, CancellationToken ct)
+        => Ok(await appointments.ListConflictsAsync(id, ct));
+
+    private ObjectResult ConflictProblem(string code) =>
+        Problem(detail: code, statusCode: StatusCodes.Status409Conflict);
 
     /// <summary>37.16h: the nominee uploads a candidate photo. It waits for an official before voters see it.</summary>
     [HttpPost("{id:int}/nominations/{nominationId:int}/photo")]

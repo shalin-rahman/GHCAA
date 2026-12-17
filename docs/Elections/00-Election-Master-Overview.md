@@ -57,8 +57,10 @@ Tribunal Member, and ECSC (Search Committee) Member. Each persona carries:
    organisation loses system access entirely at that point.
 6. Someone should hold a post only if they aren't also a candidate in the same election, and
    whoever accepts or rejects nominations should not have nominated or seconded the candidate
-   they're deciding on. The system does not check this yet (TODO 37.16e). Until it does, the
-   Commission keeps to it when choosing who to appoint.
+   they're deciding on. The system refuses both: an appointment of a nominee, a nomination of an
+   appointed official, and a ruling by a tied official each answer 409 with a named code. An
+   official can also declare a tie to a candidate (spouse, parent, child, sibling), which bars them
+   from that candidate's nomination at once.
 7. **The Returning Officer is flagged.** An appointment to the Returning Officer post carries a flag
    that marks it as the live Returning Officer. An election has one live Returning Officer. When a
    new one is appointed, the earlier appointment is expired (its reason is recorded as "Expired")
@@ -125,13 +127,16 @@ safeguard applies.
 12. **A candidate cannot nominate or second themselves.**
 13. **Each nomination is reviewed and accepted or rejected**, in the officials area, normally by the
     Returning Officer or a Scrutineer. That person must not be a candidate themselves, or rule on a
-    nomination they proposed or seconded. The system does not refuse either case yet (TODO 37.16e).
-14. **A nomination should not be accepted without the candidate's own written consent.** The
-    consent time is stored and shown to the official deciding, but the system does not yet refuse
-    an acceptance without it (TODO 37.1p).
+    nomination they proposed or seconded. The system refuses both with a 409 and a named code.
+14. **A nomination cannot be accepted without the candidate's own written consent.** The
+    consent time is stored and shown to the official deciding. Accepting without it is refused with
+    a 409 and the code `consent-missing`; rejecting still works.
 
 ### Stage D — Withdrawal and the candidate list
 
+    If a seat has no valid candidate, the Chief Commissioner can reopen nominations for that seat
+    only, for the number of days set for the election (default 3). The period must end before polling
+    opens. A seat still empty at polling stays vacant.
 15. **A candidate may withdraw** any time up to the withdrawal closing date from step 7.
 16. **Once withdrawal closes, the candidate list is locked** until results are declared.
 17. **The candidate list is published**, member web and mobile, with the display order for
@@ -212,7 +217,8 @@ safeguard applies.
 31. **Full results are published**: winners, vote counts for every candidate including zero-vote
     candidates, abstentions, and spoiled ballots. *Member web and mobile.*
 32. **Winners take up their positions.**
-33. **A recount can be requested** through a defined window if there's a dispute.
+33. **A recount can be requested** through a defined window if there's a dispute. The decision on it
+    needs a second official to approve; the first one only requests it.
 34. **Anyone with an appeal can raise it with the Appeal Tribunal**, which decides independently of
     the Commission.
 35. **From declaration onward, every official's access starts winding down on a fixed schedule** —
@@ -537,10 +543,10 @@ Each point says what the design promises, then how it is done.
   land.
 - **Nobody counting or judging can be a candidate**, or be tied to a candidate through having
   nominated or seconded them.
-  *How:* today this rests on the Commission choosing who to appoint. Each post carries only the
-  permissions it needs for one election, and a candidate cannot propose or second their own
-  nomination. The check that would refuse an official who is a candidate, or who nominated or
-  seconded the one they are ruling on, is not built yet (TODO 37.16e).
+  *How:* each post carries only the permissions it needs for one election, and a candidate cannot
+  propose or second their own nomination. One check in the access service refuses an official who
+  is a candidate, or who nominated or seconded the one they are ruling on, or who declared a tie
+  to that candidate.
 - **A tamper-evident history** of every significant action, so altering a past record after the
   fact is detectable.
   *How:* each `ElectionAuditEntry` carries a sequence number, the hash of the entry before it, and
@@ -704,7 +710,7 @@ procedural: the key is made and kept off the server, a second person must agree 
 | What the guidelines benchmark | How this design answers it |
 | --- | --- |
 | Ballot secrecy and integrity | Sealed ballots, padded so their length reveals nothing, opened in one pass in random order. |
-| Controlled access, separation of duties | Permissions come from the post a person holds, for one election only, and no post carries over automatically. Nobody counting or ruling on nominations should be a candidate or have nominated one; today the Commission keeps to this when appointing, and the system check is not built yet (TODO 37.16e). |
+| Controlled access, separation of duties | Permissions come from the post a person holds, for one election only, and no post carries over automatically. Nobody counting or ruling on nominations should be a candidate or have nominated one; the system refuses an appointment, a nomination or a ruling that breaks this and names the reason. |
 | Software integrity | Every sensitive action is tamper-evident and recorded; changes to a live election need a second approver. |
 | Usability | The voter sees every seat with names and photos, reviews the whole ballot once, then casts it in a single action — no partial submission, no submission before review. |
 | Robust error handling | A ballot with any invalid seat writes nothing at all. A failure after a vote is committed still returns the voter their tracking code. |

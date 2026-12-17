@@ -21,9 +21,12 @@ public sealed class ElectionApprovalService(
     IActivityService activity,
     ILogger<ElectionApprovalService> logger,
     IElectionFreezeService freeze,
-    IElectionAuditWriter? audit = null) : IElectionApprovalService
+    IElectionAuditWriter? audit = null,
+    IElectionFormService? forms = null) : IElectionApprovalService
 {
     private readonly IElectionAuditWriter _audit = audit ?? new ElectionAuditWriter(db);
+    private readonly IElectionFormService _forms = forms ?? new ElectionFormService(db, audit);
+    private sealed record RecountPayload(int RecountId, bool Allowed, string? Reason);
     private sealed record BallotKeyPayload(string PublicKey, string Fingerprint);
     private sealed record RevokePayload(int AppointmentId, string Reason);
 
@@ -49,7 +52,7 @@ public sealed class ElectionApprovalService(
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         try
         {
-            var error = await ExecuteAsync(electionId, action, payload, ct);
+            var error = await ExecuteAsync(electionId, action, payload, ct, userId);
             if (error == null)
                 await transaction.CommitAsync(ct);
             return new ElectionApprovalRunResult(true, error, null);
@@ -59,6 +62,52 @@ public sealed class ElectionApprovalService(
             await RollBackAfterClashAsync(transaction, electionId, action, ex);
             return new ElectionApprovalRunResult(true, Constants.Elections.Replies.Busy, null);
         }
+    }
+
+    public async Task<ElectionApprovalRunResult> RunOrRequestRecountAsync(int electionId, int recountId, DecideRecountRequest decision, int userId, IReadOnlyCollection<string> roles, CancellationToken ct = default)
+    {
+        var recount = await db.ElectionRecountRequests.AsNoTracking().Include(x => x.Election)
+            .FirstOrDefaultAsync(x => x.Id == recountId && x.ElectionId == electionId, ct);
+        if (recount is null)
+            return new ElectionApprovalRunResult(false, Constants.Elections.Replies.NotFound, null);
+        if (recount.Election!.Phase != ElectionPhase.Declared)
+            return new ElectionApprovalRunResult(false, Constants.Elections.Replies.WrongPhase, null);
+        if (recount.Allowed != null)
+            return new ElectionApprovalRunResult(false, Constants.Elections.Replies.AlreadyRecorded, null);
+        if (!decision.Allowed && string.IsNullOrWhiteSpace(decision.Reason))
+            return new ElectionApprovalRunResult(false, Constants.Elections.Replies.Invalid, null);
+
+        if (!await NeedsSecondAsync(ElectionApprovalAction.DecideRecount, roles))
+        {
+            var error = await _forms.DecideRecountAsync(electionId, recountId, decision, userId, ct);
+            return new ElectionApprovalRunResult(true, error, null);
+        }
+
+        var now = DateTime.UtcNow;
+        var key = ElectionApproval.KeyFor(electionId, ElectionApprovalAction.DecideRecount, recountId);
+        await ReleaseKeyAsync(key, now, ct);
+        if (await Blocking(now).AnyAsync(x => x.OpenKey == key, ct))
+            return new ElectionApprovalRunResult(false, "already-pending", null);
+
+        var reason = decision.Reason?.Trim();
+        var hours = Math.Max(1, (await orgConfig.GetConfigAsync()).Elections.ApprovalExpiryHours);
+        var approval = new ElectionApproval
+        {
+            ElectionId = electionId,
+            Action = ElectionApprovalAction.DecideRecount,
+            PayloadJson = JsonSerializer.Serialize(new RecountPayload(recountId, decision.Allowed, string.IsNullOrEmpty(reason) ? null : reason)),
+            RequestedByUserId = userId,
+            RequestedAt = now,
+            ExpiresAt = now.AddHours(hours),
+            OpenKey = key
+        };
+        if (!await TryInsertAsync(approval, ct))
+            return new ElectionApprovalRunResult(false, "already-pending", null);
+        await _audit.AppendAsync(electionId, Constants.Elections.AuditActions.RecountDecisionRequested, userId,
+            new { recountId, decision.Allowed, reason, approvalId = approval.Id }, ct);
+        await _audit.SaveAsync(ct);
+        logger.LogInformation("Election {ElectionId}: user {UserId} asked for a decision on recount {RecountId} (approval {ApprovalId}).", electionId, userId, recountId, approval.Id);
+        return new ElectionApprovalRunResult(false, null, (await ToDtos(db.ElectionApprovals.Where(x => x.Id == approval.Id), ct)).Single());
     }
 
     // 37.12p. Inside these transactions the audit writer cannot retry a Seq clash, because Postgres
@@ -200,7 +249,7 @@ public sealed class ElectionApprovalService(
 
         try
         {
-            var error = await ExecuteAsync(approval.ElectionId, approval.Action, approval.PayloadJson, ct);
+            var error = await ExecuteAsync(approval.ElectionId, approval.Action, approval.PayloadJson, ct, userId);
             if (error != null)
                 return (false, error);
 
@@ -536,7 +585,10 @@ public sealed class ElectionApprovalService(
     private async Task<bool> NeedsSecondAsync(ElectionApprovalAction action, IReadOnlyCollection<string> roles)
     {
         var settings = (await orgConfig.GetConfigAsync()).Elections;
-        return settings.TwoPersonActions.Contains(action.ToString(), StringComparer.OrdinalIgnoreCase)
+        // A saved list from before DecideRecount existed must not let one person decide a recount.
+        var listed = action == ElectionApprovalAction.DecideRecount
+            || settings.TwoPersonActions.Contains(action.ToString(), StringComparer.OrdinalIgnoreCase);
+        return listed
             && !(settings.SuperAdminActsAlone && roles.Contains(Constants.Roles.SuperAdmin));
     }
 
@@ -588,10 +640,15 @@ public sealed class ElectionApprovalService(
             : Task.CompletedTask;
 
     // Returns null when the step ran.
-    private async Task<string?> ExecuteAsync(int electionId, ElectionApprovalAction action, string? payloadJson, CancellationToken ct)
+    private async Task<string?> ExecuteAsync(int electionId, ElectionApprovalAction action, string? payloadJson, CancellationToken ct, int actorUserId = 0)
     {
         switch (action)
         {
+            case ElectionApprovalAction.DecideRecount:
+                var recount = string.IsNullOrEmpty(payloadJson) ? null : JsonSerializer.Deserialize<RecountPayload>(payloadJson);
+                return recount is null
+                    ? "not-ready"
+                    : await _forms.DecideRecountAsync(electionId, recount.RecountId, new DecideRecountRequest { Allowed = recount.Allowed, Reason = recount.Reason }, actorUserId, ct);
             case ElectionApprovalAction.ReplaceBallotKey:
                 var payload = ReadKey(payloadJson);
                 if (payload is null)

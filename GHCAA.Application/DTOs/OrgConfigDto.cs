@@ -27,9 +27,9 @@ namespace GHCAA.Application.DTOs
     public record ElectionSettingsDto
     {
         public bool AdminKeepsControlAfterHandover { get; init; } = false;
-        // EmergencyRevoke is left out because it always needs a second person and cannot be switched off here.
+        // EmergencyRevoke and DecideRecount are left out because they always need a second person and cannot be switched off here.
         public List<string> TwoPersonActions { get; init; } = Enum.GetNames<Enums.ElectionApprovalAction>()
-            .Where(n => n != nameof(Enums.ElectionApprovalAction.EmergencyRevoke)).ToList();
+            .Where(n => n != nameof(Enums.ElectionApprovalAction.EmergencyRevoke) && n != nameof(Enums.ElectionApprovalAction.DecideRecount)).ToList();
         // Decision 1: off by default, an emergency switch only.
         public bool SuperAdminActsAlone { get; init; } = false;
         public int ApprovalExpiryHours { get; init; } = 48;

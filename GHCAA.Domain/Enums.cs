@@ -90,7 +90,7 @@ namespace GHCAA.Domain
         }
         // Spec 023 (37.12a, 37.12f, 37.13h): election steps that need a second official to approve.
         // New values go at the end; the column stores the number.
-        public enum ElectionApprovalAction { Publish, OpenPolling, ReplaceBallotKey, ClosePolling, Declare, Archive, Count, EmergencyRevoke }
+        public enum ElectionApprovalAction { Publish, OpenPolling, ReplaceBallotKey, ClosePolling, Declare, Archive, Count, EmergencyRevoke, DecideRecount }
         public enum ElectionCandidateOrder { Random, Alphabetical }
         // 37.14s. Which copy of an election form the print button gives first.
         public enum ElectionPrintMode { Blank, Filled }

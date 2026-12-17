@@ -277,6 +277,80 @@ public sealed class ElectionAppointmentServiceTests : TestBase
         _context.Users.Single(u => u.Id == appointment.UserId).SecurityStamp.Should().NotBe(stampBefore);
     }
 
+    private async Task<(Member[] M, Nomination N)> NominationAsync()
+    {
+        var m = new[]
+        {
+            await CreateAndSaveTestMemberAsync("Cand", "c@example.com", "01700000001", "7000000001"),
+            await CreateAndSaveTestMemberAsync("Prop", "p@example.com", "01700000002", "7000000002"),
+            await CreateAndSaveTestMemberAsync("Sec", "s@example.com", "01700000003", "7000000003"),
+        };
+        var seat = new ElectionSeat { ElectionId = _election.Id, Position = EcPositionIds.President };
+        _context.ElectionSeats.Add(seat);
+        await _context.SaveChangesAsync();
+        var n = new Nomination { ElectionId = _election.Id, ElectionSeatId = seat.Id, CandidateMemberId = m[0].Id, ProposerMemberId = m[1].Id, SeconderMemberId = m[2].Id, Statement = "s", SubmittedAt = DateTime.UtcNow };
+        _context.Nominations.Add(n);
+        await _context.SaveChangesAsync();
+        return (m, n);
+    }
+
+    [Test]
+    [Category("FR-37.16e")]
+    public async Task Appoint_Candidate_Refused()
+    {
+        var (m, _) = await NominationAsync();
+
+        var (success, error, _) = await _service.AppointAsync(_election.Id, new AppointDto { PersonaId = _persona.Id, MemberId = m[0].Id }, _admin.Id, CancellationToken.None);
+
+        success.Should().BeFalse();
+        error.Should().Be(Constants.Elections.ConflictErrors.AppointeeIsNominee);
+        _context.ElectionAppointments.Should().BeEmpty();
+    }
+
+    [Test]
+    [Category("FR-37.16e")]
+    public async Task Accept_Proposer_Refused()
+    {
+        var (m, _) = await NominationAsync();
+        var appointment = (await AppointOutsiderAsync()).Appointment!;
+        (await _context.Users.FindAsync(appointment.UserId))!.MemberId = m[1].Id;
+        await _context.SaveChangesAsync();
+
+        var (success, error) = await AcceptAsync(appointment);
+
+        success.Should().BeFalse();
+        error.Should().Be(Constants.Elections.ConflictErrors.AppointeeIsNominee);
+    }
+
+    [Test]
+    [Category("FR-37.16e")]
+    public async Task DeclareConflict_TakesEffectAtOnce()
+    {
+        var (m, n) = await NominationAsync();
+        var appointment = (await AppointOutsiderAsync()).Appointment!;
+        await AcceptAsync(appointment);
+        var access = new ElectionAccessService(_context, Mock.Of<IOrgConfigService>(s => s.GetConfigAsync() == Task.FromResult(new OrgConfigDto())));
+        (await access.CheckConflictAsync(_election.Id, appointment.UserId, n.Id)).Should().BeNull();
+
+        var (success, _) = await _service.DeclareConflictAsync(appointment.Id, n.Id, ElectionConflictRelation.Sibling, appointment.UserId, CancellationToken.None);
+
+        success.Should().BeTrue();
+        (await access.CheckConflictAsync(_election.Id, appointment.UserId, n.Id)).Should().Be(Constants.Elections.ConflictErrors.ActorDeclared);
+    }
+
+    [Test]
+    [Category("FR-37.16e")]
+    public async Task DeclareConflict_WritesAuditEntry()
+    {
+        var (_, n) = await NominationAsync();
+        var appointment = (await AppointOutsiderAsync()).Appointment!;
+        await AcceptAsync(appointment);
+
+        await _service.DeclareConflictAsync(appointment.Id, n.Id, ElectionConflictRelation.Parent, appointment.UserId, CancellationToken.None);
+
+        _context.ElectionAuditEntries.Should().Contain(x => x.ElectionId == _election.Id && x.Action == Constants.Elections.AuditActions.ConflictDeclared);
+    }
+
     [Category("NFR-R5")]
     [Test]
     public async Task EndAll_NoOpenAppointments_DoesNothing()

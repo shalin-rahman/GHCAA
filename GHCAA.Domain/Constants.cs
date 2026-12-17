@@ -290,7 +290,26 @@ namespace GHCAA.Domain
                 public const string LimitAboveDefault = "limit-above-default";
                 // 37.12w. Polling was asked for while a readiness item is unmet.
                 public const string PollingNotReady = "polling-not-ready";
+                // 37.1p. A recount for this position is already waiting for a decision.
+                public const string RecountPending = "recount-pending";
+                // 37.1p. The nominee has not recorded consent, so the nomination cannot be accepted.
+                public const string ConsentMissing = "consent-missing";
+                // 37.1p. Reopening is refused: the position has an accepted candidate, the phase is
+                // wrong, or the new end date falls after the roll freeze or polling start.
+                public const string SeatHasCandidate = "seat-has-candidate";
+                public const string ReopenTooLate = "reopen-too-late";
             }
+            // 37.16e. Why a step was refused for a tie between an official and a nominee.
+            public static class ConflictErrors
+            {
+                public const string ActorIsCandidate = "conflict-actor-candidate";
+                public const string ActorIsProposer = "conflict-actor-proposer";
+                public const string ActorIsSeconder = "conflict-actor-seconder";
+                public const string ActorDeclared = "conflict-actor-declared";
+                public const string NomineeIsOfficial = "conflict-nominee-is-official";
+                public const string AppointeeIsNominee = "conflict-appointee-is-nominee";
+            }
+
             // 37.13a. Action names written to the election's audit chain.
             public static class AuditActions
             {
@@ -317,6 +336,8 @@ namespace GHCAA.Domain
                 public const string ScrutinyChecked = "ScrutinyChecked";
                 public const string RecountRequested = "RecountRequested";
                 public const string RecountDecided = "RecountDecided";
+                public const string RecountDecisionRequested = "RecountDecisionRequested";
+                public const string NominationsReopened = "NominationsReopened";
                 public const string RecountCounted = "RecountCounted";
                 // 37.12w. An official confirms a readiness item that no stored data can show.
                 public const string ReadinessAttested = "ReadinessAttested";
@@ -325,6 +346,8 @@ namespace GHCAA.Domain
                 // 37.16h. An official decided a nominee's uploaded photo.
                 public const string NominationPhotoApproved = "NominationPhotoApproved";
                 public const string NominationPhotoRejected = "NominationPhotoRejected";
+                // 37.16e. An official or the Chief Commissioner recorded a tie to a nomination.
+                public const string ConflictDeclared = "ConflictDeclared";
             }
             // 37.12w. The items checked before polling opens (Regulations Article 11). Approvers is
             // the 37.13t warning and does not stop polling.

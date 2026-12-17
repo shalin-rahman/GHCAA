@@ -47,6 +47,8 @@ public sealed class ElectionAppointmentService(
             var member = await db.Members.FirstOrDefaultAsync(x => x.Id == memberId && x.Status == MembershipStatus.Active, ct);
             if (member is null)
                 return (false, "member-not-found", null);
+            if (await access.IsNomineeAsync(electionId, member.Id, ct))
+                return (false, Constants.Elections.ConflictErrors.AppointeeIsNominee, null);
             user = await db.Users.FirstOrDefaultAsync(x => x.MemberId == member.Id, ct);
             if (user is null)
                 return (false, "member-no-login", null);
@@ -153,6 +155,8 @@ public sealed class ElectionAppointmentService(
             return (false, "expired");
         if (!dto.AgreeToDeclaration)
             return (false, "declaration-required");
+        if (user.MemberId is int memberId && await access.IsNomineeAsync(appointment.ElectionId, memberId, ct))
+            return (false, Constants.Elections.ConflictErrors.AppointeeIsNominee);
 
         var now = DateTime.UtcNow;
         appointment.AcceptedAt = now;
@@ -254,6 +258,41 @@ public sealed class ElectionAppointmentService(
         if (role is not null)
             await tokens.RevokeAllRefreshTokensAsync(userId, ct);
     }
+
+    public async Task<(bool Success, string? Error)> DeclareConflictAsync(int appointmentId, int nominationId, ElectionConflictRelation relation, int actorUserId, CancellationToken ct)
+    {
+        if (!Enum.IsDefined(relation))
+            return (false, Constants.Elections.Replies.Invalid);
+        var appointment = await db.ElectionAppointments.FirstOrDefaultAsync(x => x.Id == appointmentId && x.RevokedAt == null, ct);
+        if (appointment is null || !await db.Nominations.AnyAsync(x => x.Id == nominationId && x.ElectionId == appointment.ElectionId, ct))
+            return (false, Constants.Elections.Replies.NotFound);
+        if (appointment.UserId != actorUserId && !await MayAppointAsync(appointment.ElectionId, actorUserId, ct))
+            return (false, "forbidden");
+        // The same tie declared twice changes nothing, so it adds no row and no audit entry.
+        if (await db.ElectionConflictDeclarations.AnyAsync(x => x.AppointmentId == appointmentId && x.NominationId == nominationId && x.Relation == relation, ct))
+            return (true, null);
+
+        db.ElectionConflictDeclarations.Add(new ElectionConflictDeclaration
+        {
+            AppointmentId = appointmentId,
+            NominationId = nominationId,
+            Relation = relation,
+            DeclaredByUserId = actorUserId,
+            DeclaredAt = DateTime.UtcNow,
+        });
+        await _audit.AppendAsync(appointment.ElectionId, Constants.Elections.AuditActions.ConflictDeclared, actorUserId,
+            new { appointmentId, nominationId, relation = relation.ToString() }, ct);
+        await _audit.SaveAsync(ct);
+        return (true, null);
+    }
+
+    public async Task<IReadOnlyList<ElectionConflictDto>> ListConflictsAsync(int electionId, CancellationToken ct) =>
+        await (from d in db.ElectionConflictDeclarations
+               join a in db.ElectionAppointments on d.AppointmentId equals a.Id
+               where a.ElectionId == electionId
+               orderby d.DeclaredAt
+               select new ElectionConflictDto(d.Id, d.AppointmentId, a.DisplayName, d.NominationId, d.Relation, d.DeclaredAt))
+            .ToListAsync(ct);
 
     public async Task<IReadOnlyList<ElectionAppointmentDto>?> ListAsync(int electionId, int actorUserId, CancellationToken ct)
     {

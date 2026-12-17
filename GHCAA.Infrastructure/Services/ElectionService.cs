@@ -16,9 +16,10 @@ namespace GHCAA.Infrastructure.Services;
 // orgConfig is optional so tests can build the service from a context alone. Without it the
 // ballot order falls back to the CandidateOrder default, Random. Without fileStorage a nominee
 // cannot upload a photo.
-public sealed class ElectionService(ApplicationDbContext db, ILogger<ElectionService>? logger = null, IOrgConfigService? orgConfig = null, IElectionAuditWriter? audit = null, IFileStorageService? fileStorage = null) : IElectionService
+public sealed class ElectionService(ApplicationDbContext db, ILogger<ElectionService>? logger = null, IOrgConfigService? orgConfig = null, IElectionAuditWriter? audit = null, IFileStorageService? fileStorage = null, IElectionAccessService? access = null) : IElectionService
 {
     private readonly IFileStorageService? _fileStorage = fileStorage;
+    private readonly IElectionAccessService? _access = access;
     private readonly ApplicationDbContext _db = db;
     private readonly IElectionAuditWriter _audit = audit ?? new ElectionAuditWriter(db);
     private readonly ILogger<ElectionService>? _logger = logger;
@@ -368,15 +369,18 @@ public sealed class ElectionService(ApplicationDbContext db, ILogger<ElectionSer
     {
         var e = await _db.Elections.Include(x => x.VoterRoll).FirstOrDefaultAsync(x => x.Id == id, ct)
             ?? throw new InvalidOperationException("Election was not found.");
-        if (e.Phase != ElectionPhase.Nomination || DateTime.UtcNow > e.NominationClosesOn) throw new InvalidOperationException("Nominations are closed.");
-        var seatExists = await _db.ElectionSeats.AnyAsync(x => x.Id == request.ElectionSeatId && x.ElectionId == id, ct);
-        if (!seatExists) throw new InvalidOperationException("The election seat was not found.");
+        var seat = await _db.ElectionSeats.AsNoTracking().FirstOrDefaultAsync(x => x.Id == request.ElectionSeatId && x.ElectionId == id, ct);
+        var reopened = IsReopenedNow(seat, e.Phase);
+        if (!reopened && (e.Phase != ElectionPhase.Nomination || DateTime.UtcNow > e.NominationClosesOn)) throw new InvalidOperationException("Nominations are closed.");
+        if (seat == null) throw new InvalidOperationException("The election seat was not found.");
         var roll = e.VoterRoll.Where(x => x.IsEligible).Select(x => x.MemberId).ToHashSet();
         if (!roll.Contains(request.CandidateMemberId)) throw new InvalidOperationException("The candidate must be an eligible voter.");
         if (!roll.Contains(request.ProposerMemberId) || !roll.Contains(request.SeconderMemberId)) throw new InvalidOperationException("Proposer and seconder must be eligible voters.");
         if (request.CandidateMemberId == request.ProposerMemberId || request.CandidateMemberId == request.SeconderMemberId) throw new InvalidOperationException("Candidate cannot propose or second their own nomination.");
         // Spec 018: three different people. AddCandidateAsync already holds the staff path to this.
         if (request.ProposerMemberId == request.SeconderMemberId) throw new InvalidOperationException("The proposer and the seconder must be different members.");
+        if (_access != null && await _access.HoldsAppointmentAsync(id, request.CandidateMemberId, ct))
+            throw new ElectionConflictException(Elections.ConflictErrors.NomineeIsOfficial);
         var n = new Nomination { ElectionId = id, ElectionSeatId = request.ElectionSeatId, CandidateMemberId = request.CandidateMemberId, ProposerMemberId = request.ProposerMemberId, SeconderMemberId = request.SeconderMemberId, Statement = request.Statement, SubmittedAt = DateTime.UtcNow };
         _db.Nominations.Add(n);
         await _db.SaveChangesAsync(ct);
@@ -387,7 +391,15 @@ public sealed class ElectionService(ApplicationDbContext db, ILogger<ElectionSer
     {
         var n = await _db.Nominations.Include(x => x.Election).FirstOrDefaultAsync(x => x.Id == nominationId, ct);
         if (n == null || n.Status is NominationStatus.Withdrawn) return false;
-        if (n.Election?.Phase != ElectionPhase.Scrutiny) return false;
+        if (n.Election?.Phase != ElectionPhase.Scrutiny)
+        {
+            var seat = await _db.ElectionSeats.AsNoTracking().FirstOrDefaultAsync(x => x.Id == n.ElectionSeatId, ct);
+            if (n.Status != NominationStatus.Submitted || !IsReopenedFiling(seat, n, n.Election?.Phase)) return false;
+        }
+        if (_access != null && await _access.CheckConflictAsync(n.ElectionId, decidedByUserId, nominationId, ct) is { } conflict)
+            throw new ElectionConflictException(conflict);
+        if (request.Accepted && n.ConsentAt == null)
+            throw new ElectionConflictException(Elections.Replies.ConsentMissing);
         var reason = request.Reason?.Trim();
         // The candidate is told why they were turned down, so a rejection must carry a reason.
         if (!request.Accepted && string.IsNullOrEmpty(reason))
@@ -396,6 +408,36 @@ public sealed class ElectionService(ApplicationDbContext db, ILogger<ElectionSer
         _db.ScrutinyDecisions.Add(new ScrutinyDecision { NominationId = nominationId, DecidedByUserId = decidedByUserId, Accepted = request.Accepted, Reason = string.IsNullOrEmpty(reason) ? null : reason, DecidedAt = DateTime.UtcNow });
         await _db.SaveChangesAsync(ct);
         return true;
+    }
+
+    // A reopened seat takes late nominations while the election is in a phase after the close.
+    private static bool IsReopenedNow(ElectionSeat? seat, ElectionPhase? phase) =>
+        seat?.NominationsReopenedUntil is { } until && until > DateTime.UtcNow &&
+        phase is ElectionPhase.Scrutiny or ElectionPhase.Withdrawal or ElectionPhase.CandidateList;
+
+    // A filing made inside the window stays decidable after the window ends.
+    private static bool IsReopenedFiling(ElectionSeat? seat, Nomination n, ElectionPhase? phase) =>
+        seat?.NominationsReopenedUntil is { } until && n.SubmittedAt <= until &&
+        phase is ElectionPhase.Scrutiny or ElectionPhase.Withdrawal or ElectionPhase.CandidateList;
+
+    public async Task<(DateTime? Until, string? Error)> ReopenNominationsAsync(int electionId, int seatId, int actorUserId, CancellationToken ct = default)
+    {
+        var e = await _db.Elections.FirstOrDefaultAsync(x => x.Id == electionId, ct);
+        var seat = await _db.ElectionSeats.FirstOrDefaultAsync(x => x.Id == seatId && x.ElectionId == electionId, ct);
+        if (e == null || seat == null) return (null, Elections.Replies.NotFound);
+        if (e.Phase is not (ElectionPhase.Scrutiny or ElectionPhase.Withdrawal or ElectionPhase.CandidateList))
+            return (null, Elections.Replies.WrongPhase);
+        if (await _db.Nominations.AnyAsync(x => x.ElectionSeatId == seatId && x.Status == NominationStatus.Accepted, ct))
+            return (null, Elections.Replies.SeatHasCandidate);
+        var days = e.NominationReopenDays
+            ?? (_orgConfig == null ? new ElectionSettingsDto() : (await _orgConfig.GetConfigAsync()).Elections).NominationReopenDays;
+        var until = DateTime.UtcNow.AddDays(days);
+        // The roll has no freeze date of its own, so polling start is the limit.
+        if (until > e.PollingOpensOn) return (null, Elections.Replies.ReopenTooLate);
+        seat.NominationsReopenedUntil = until;
+        await _audit.AppendAsync(electionId, Elections.AuditActions.NominationsReopened, actorUserId, new { seatId, until, days }, ct);
+        await _audit.SaveAsync(ct);
+        return (until, null);
     }
 
     public async Task<(NominationPhotoResultDto? Result, string? Error)> SetNominationPhotoAsync(int electionId, int nominationId, int memberId, UploadedFileDto file, CancellationToken ct = default)
@@ -887,7 +929,7 @@ public sealed class ElectionService(ApplicationDbContext db, ILogger<ElectionSer
         var e = await _db.Elections.AsNoTracking().Include(x => x.Seats).ThenInclude(s => s.EcPosition).FirstOrDefaultAsync(x => x.Id == id, ct);
         if (e == null) return null;
         return e.Seats.OrderBy(s => s.EcPosition?.DisplayOrder ?? s.Position).ThenBy(s => s.Id)
-            .Select(s => new ElectionSeatViewDto(s.Id, SeatTitle(s), Math.Max(1, s.SeatCount))).ToArray();
+            .Select(s => new ElectionSeatViewDto(s.Id, SeatTitle(s), Math.Max(1, s.SeatCount), s.NominationsReopenedUntil)).ToArray();
     }
 
     public async Task<IReadOnlyList<PublicCandidateSeatDto>?> GetPublicCandidateListAsync(int id, CancellationToken ct = default)
@@ -990,7 +1032,7 @@ public sealed class ElectionService(ApplicationDbContext db, ILogger<ElectionSer
         return election is null ? null : ToAdminElection(election);
     }
 
-    public async Task<(bool Success, string? Error, AdminElectionDto? Election)> AddCandidateAsync(int id, SaveCandidateRequest request, CancellationToken ct = default)
+    public async Task<(bool Success, string? Error, AdminElectionDto? Election)> AddCandidateAsync(int id, SaveCandidateRequest request, CancellationToken ct = default, int? actorUserId = null)
     {
         var e = await _db.Elections.Include(x => x.VoterRoll).FirstOrDefaultAsync(x => x.Id == id, ct);
         if (e == null) return (false, Elections.Replies.NotFound, null);
@@ -1005,6 +1047,14 @@ public sealed class ElectionService(ApplicationDbContext db, ILogger<ElectionSer
         if (!roll.Contains(request.ProposerMemberId) || !roll.Contains(request.SeconderMemberId) ||
             new[] { request.MemberId, request.ProposerMemberId, request.SeconderMemberId }.Distinct().Count() != 3)
             return (false, "invalid-proposer", null);
+        if (_access != null)
+        {
+            if (actorUserId is int actor
+                && await _access.CheckConflictAsync(id, actor, request.MemberId, request.ProposerMemberId, request.SeconderMemberId, ct) is { } conflict)
+                return (false, conflict, null);
+            if (await _access.HoldsAppointmentAsync(id, request.MemberId, ct))
+                return (false, Elections.ConflictErrors.NomineeIsOfficial, null);
+        }
 
         _db.Nominations.Add(new Nomination
         {

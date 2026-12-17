@@ -166,8 +166,8 @@ namespace GHCAA.Tests.Controllers
         [Category("FR-20")]
         public async Task DecideRecount_AlreadyDecided_Returns409()
         {
-            _formsMock.Setup(x => x.DecideRecountAsync(1, 3, It.IsAny<DecideRecountRequest>(), 1, It.IsAny<CancellationToken>()))
-                      .ReturnsAsync(Constants.Elections.Replies.AlreadyRecorded);
+            _approvalsMock.Setup(x => x.RunOrRequestRecountAsync(1, 3, It.IsAny<DecideRecountRequest>(), 1, It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<CancellationToken>()))
+                          .ReturnsAsync(new ElectionApprovalRunResult(true, Constants.Elections.Replies.AlreadyRecorded, null));
 
             var obj = await _controller.DecideRecount(1, 3, new DecideRecountRequest { Allowed = true }, CancellationToken.None) as ObjectResult;
 

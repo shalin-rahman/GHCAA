@@ -72,4 +72,41 @@ public sealed class ElectionAccessService(ApplicationDbContext db, IOrgConfigSer
         await LiveAppointments()
             .Where(x => x.UserId == userId)
             .Select(x => x.ElectionId).Distinct().ToListAsync(ct);
+
+    public async Task<string?> CheckConflictAsync(int electionId, int actorUserId, int nominationId, CancellationToken ct = default)
+    {
+        var n = await db.Nominations.Where(x => x.Id == nominationId && x.ElectionId == electionId)
+            .Select(x => new { x.CandidateMemberId, x.ProposerMemberId, x.SeconderMemberId })
+            .FirstOrDefaultAsync(ct);
+        if (n is null)
+            return null;
+        if (await CheckConflictAsync(electionId, actorUserId, n.CandidateMemberId, n.ProposerMemberId, n.SeconderMemberId, ct) is { } code)
+            return code;
+        var declared = await db.ElectionConflictDeclarations.AnyAsync(d => d.NominationId == nominationId
+            && db.ElectionAppointments.Any(a => a.Id == d.AppointmentId && a.UserId == actorUserId && a.RevokedAt == null), ct);
+        return declared ? Constants.Elections.ConflictErrors.ActorDeclared : null;
+    }
+
+    public async Task<string?> CheckConflictAsync(int electionId, int actorUserId, int candidateMemberId, int proposerMemberId, int seconderMemberId, CancellationToken ct = default)
+    {
+        var memberId = await db.Users.IgnoreQueryFilters().Where(x => x.Id == actorUserId).Select(x => x.MemberId).FirstOrDefaultAsync(ct);
+        if (memberId is not int actor)
+            return null;
+        if (actor == candidateMemberId) return Constants.Elections.ConflictErrors.ActorIsCandidate;
+        if (actor == proposerMemberId) return Constants.Elections.ConflictErrors.ActorIsProposer;
+        if (actor == seconderMemberId) return Constants.Elections.ConflictErrors.ActorIsSeconder;
+        return null;
+    }
+
+    public Task<bool> IsNomineeAsync(int electionId, int memberId, CancellationToken ct = default) =>
+        db.Nominations.AnyAsync(x => x.ElectionId == electionId
+            && x.Status != NominationStatus.Withdrawn && x.Status != NominationStatus.Rejected
+            && (x.CandidateMemberId == memberId || x.ProposerMemberId == memberId || x.SeconderMemberId == memberId), ct);
+
+    public Task<bool> HoldsAppointmentAsync(int electionId, int memberId, CancellationToken ct = default)
+    {
+        var now = DateTime.UtcNow;
+        return db.ElectionAppointments.AnyAsync(x => x.ElectionId == electionId && x.MemberId == memberId
+            && x.RevokedAt == null && (x.ExpiresAt == null || x.ExpiresAt > now), ct);
+    }
 }

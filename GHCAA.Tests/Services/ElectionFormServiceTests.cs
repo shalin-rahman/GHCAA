@@ -419,4 +419,18 @@ public sealed class ElectionFormServiceTests : TestBase
         (await _service.RecordRecountFiguresAsync(_election.Id, allowed.Id, negative, _user)).Error.Should().Be(Constants.Elections.Replies.Invalid);
         (await _context.ElectionRecountFigures.CountAsync()).Should().Be(0);
     }
+
+    [Test]
+    [Category("FR-20")]
+    public async Task RecordRecount_SecondUndecidedForSeat_Refused()
+    {
+        await DeclareAsync();
+        (await _service.RecordRecountAsync(_election.Id, RecountRequest(_seat.Id, DateTime.UtcNow.AddMinutes(-5)), _user)).Error.Should().BeNull();
+
+        var (recount, error, _) = await _service.RecordRecountAsync(_election.Id, RecountRequest(_seat.Id, DateTime.UtcNow.AddMinutes(-4)), _user);
+
+        recount.Should().BeNull();
+        error.Should().Be(Constants.Elections.Replies.RecountPending);
+        (await _context.ElectionRecountRequests.CountAsync()).Should().Be(1);
+    }
 }
