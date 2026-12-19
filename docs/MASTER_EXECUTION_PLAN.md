@@ -265,6 +265,7 @@ summary text and link in sync with that card. Run top to bottom.
 | S108 | 60.3, 6.2, 8.5, 8.7, 37.9 | [Resolve owner decisions on five deferred items](#s108) | S | decisions | | |
 | S109 | 37.11 | [Refresh WP37 baselines and close the work package](#s109) | S | WP37 gate | | S103 |
 | S131 | 8.9 | [Move mobile to material_ui and lift the Flutter pin](#s131) | M | mobile, CI | | |
+| S136 | 100.21 | [Apply one type scale, table, form and sidebar layout across the web app](#s136) | L | web | | |
 | **H** | **Book track, on the owner's word** | | | | | |
 | H00 | book facts list | [Track book facts changed by feature work](#h00) | S | docs | | |
 | H01 | 78.10 | [Measure coverage, analysis and operational quality](#h01) | M | measurements | | |
@@ -4200,6 +4201,52 @@ installable web app: the answer was no.
 - Run: `cd GHCAA.Mobile; flutter analyze; flutter test test/policy_links_test.dart --exclude-tags golden`.
 - Done when: tests pass and 100.6 closes, with the association's review of the text still noted.
 - Stop and ask if: S86 did not add a screen that takes a content key.
+
+<a id="s136"></a>
+**S136 · 100.21 · L**
+- Goal: the web app uses one type scale, one table row height, one page header and one set of form
+  and sidebar sizes, set in shared tokens and shared components, with the present colors and theme.
+- Before you start: nothing. S119 (100.12) builds the shared data table; this card only restyles the
+  global `.data-table` rules that it will inherit.
+- Read (only these): `GHCAA.Web/src/styles.scss` (the `:root` tokens and the `.data-table`, form and
+  modal rules); `GHCAA.Web/src/styles/themes/_dark.scss`; `GHCAA.Web/src/styles/themes/_light.scss`;
+  `GHCAA.Web/src/app/layouts/admin-layout/admin-layout.scss`;
+  `GHCAA.Web/src/app/layouts/portal-layout/portal-layout.scss`;
+  `GHCAA.Web/src/app/common/page-header/page-header.component.ts`;
+  `GHCAA.Web/src/app/common/date-input/date-input.component.ts`;
+  `GHCAA.Web/src/app/member/dashboard/dashboard.html`; `scripts/guard.py`.
+- Change (only these files): `styles.scss`; the two theme files (neutral text contrast tokens only);
+  the two layout stylesheets; `page-header.component.ts`; `date-input.component.ts` and its spec;
+  `GHCAA.Web/src/app/member/dashboard/dashboard.html`, `dashboard.scss` and `dashboard.spec.ts`;
+  `scripts/guard.py`; `docs/TODO.md`; the walkthrough README tables and steps only if a caption or
+  screenshot changes.
+- Do not touch: `--primary-color`, `--accent-color` and any other brand token; colors in the theme
+  files; page stylesheets, except to delete a local size the tokens now cover; `docs/book/`.
+- Steps:
+  1. Add type steps, a table row height and a secondary text contrast token; raise nav and label text
+     that is below 0.75rem. -> check: `npm run type-check`; rendered computed styles in both themes.
+  2. Restyle the global `.data-table`: row height, header text, empty columns hidden, one status
+     badge per row. -> check: a list page in admin and in the portal, both themes.
+  3. Give `page-header` one pattern: title and subtitle left, actions right. -> check: spec for the
+     component; a page in each layout.
+  4. Set label, helper text, section title and sticky footer sizes for forms, drawers and modals;
+     show enabled and disabled days in `date-input` and keep the popup clear of the next field.
+     -> check: `date-input.component.spec.ts`; a drawer in the running app.
+  5. Set sidebar row height, section label contrast and a thin scrollbar in both layouts; make the
+     groups collapsible. -> check: both layouts in the running app, collapsed and open.
+  6. Collapse empty dashboard cards and balance the two columns. -> check: `dashboard.spec.ts`;
+     the dashboard with and without data.
+  7. Add a guard rule for font size and spacing literals in page styles. -> check:
+     `python scripts/guard.py` passes and fails on a planted literal.
+- Contract: no API change.
+- Tests: `date-input.component.spec.ts` :: `marks disabled days`, `marks today`;
+  `dashboard.spec.ts` :: `empty card shows one line`; a guard test for the new rule.
+- Run: `cd GHCAA.Web; npm run type-check; npm run test:unit -- <spec path>`;
+  `python scripts/guard.py`; `python scripts/ci-local.py --only web`; the three walkthroughs.
+- Done when: the checks above pass in both themes with default and custom branding, the guard rule
+  is in, and 100.21 closes with the evidence.
+- Stop and ask if: a brand token has to change to reach the body text contrast level; a walkthrough step changes meaning,
+  not only layout; S119 has already changed the table markup in a way that conflicts.
 
 ### Track H. Book, on the owner's word
 

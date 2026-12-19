@@ -177,7 +177,7 @@
 }
 
 .full {
-    font-size: 0.65rem;
+    font-size: var(--font-size-eyebrow);
     opacity: 0.7;
     text-transform: uppercase;
     font-weight: 600;
@@ -362,7 +362,7 @@ main {
 
 @media (max-width: 768px) {
     .top-announcement-banner {
-        font-size: 0.72rem;
+        font-size: var(--font-size-eyebrow);
         padding: 0.5rem 1rem;
         letter-spacing: 1px;
     }
@@ -417,7 +417,7 @@ main {
     }
 
     .top-announcement-banner {
-        font-size: 0.68rem;
+        font-size: var(--font-size-eyebrow);
         padding: 0.4rem 0.75rem;
         letter-spacing: 0.8px;
     }

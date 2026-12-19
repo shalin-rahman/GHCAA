@@ -8,6 +8,7 @@ import { OrgConfigService } from './core/services/org-config.service';
 import { GlobalErrorHandler } from './core/services/global-error-handler';
 import { BrandingTitleStrategy } from './core/strategies/branding-title.strategy';
 import { XSRF } from './core/constants/app.constants';
+import { initEmptyColumns } from './core/ui/table-columns';
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -25,6 +26,11 @@ export const appConfig: ApplicationConfig = {
       provide: APP_INITIALIZER,
       useFactory: (orgConfigService: OrgConfigService) => () => orgConfigService.loadConfig(),
       deps: [OrgConfigService],
+      multi: true
+    },
+    {
+      provide: APP_INITIALIZER,
+      useFactory: () => () => initEmptyColumns(),
       multi: true
     }
   ]
