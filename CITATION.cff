@@ -1,0 +1,13 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "GHCAA: alumni association platform with membership, events, payments and elections"
+type: software
+authors:
+  - alias: shalin-rahman
+repository-code: "https://github.com/shalin-rahman/GHCAA"
+keywords:
+  - alumni-management
+  - membership-management
+  - aspnet-core
+  - angular
+  - flutter

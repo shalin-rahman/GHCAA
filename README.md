@@ -1,6 +1,53 @@
 # GHCAA Alumni Association Platform
 
+**An alumni association platform: membership approval, event registration, manual payments, a member directory and committee elections on one ASP.NET Core API, an Angular web app and a Flutter mobile app.**
+
+[![CI](https://github.com/shalin-rahman/GHCAA/actions/workflows/ghcaa-ci-standard.yml/badge.svg)](https://github.com/shalin-rahman/GHCAA/actions/workflows/ghcaa-ci-standard.yml)
+![.NET 9](https://img.shields.io/badge/.NET-9-512bd4)
+![Angular 21](https://img.shields.io/badge/Angular-21-dd0031)
+![Flutter](https://img.shields.io/badge/Flutter-mobile-02569b)
+![Status](https://img.shields.io/badge/status-pre--release-orange)
+
+![GHCAA alumni association platform](assets/social-preview.png)
+
 A digital platform for the Govt. Haraganga College Alumni Association (GHCAA), connecting alumni through secure membership, a searchable directory, event participation, and transparent financial governance. It spans a REST API, an Angular web application, and a Flutter mobile app sharing a single backend.
+
+## Why
+
+- **Members control their data.** Privacy toggles mask NID, phone, email and address, and the API enforces them on every directory response.
+- **Payments stay auditable.** Members upload proof of payment, administrators approve it, and approved items land in an immutable ledger.
+- **One backend, three clients.** The API serves the web app and the mobile app, so a rule changes in one place.
+- **Config-driven branding.** Organization name, labels and theme come from runtime configuration, not code.
+- **Tested across layers.** Backend, web and mobile each have a suite, and three local walkthroughs run whole workflows end to end.
+
+## Quick start
+
+From a checkout. The package is not published, and there is no hosted demo.
+
+```powershell
+./GHCAA.Tools/run-app.ps1        # starts API and web on SQLite, no database setup
+dotnet test GHCAA.Tests/GHCAA.Tests.csproj
+```
+
+Last run of the backend suite on this repository:
+
+```text
+Passed!  - Failed: 0, Passed: 2338, Skipped: 1, Total: 2339, Duration: 6 m 43 s - GHCAA.Tests.dll (net9.0)
+```
+
+Full setup is in [Getting Started](#getting-started).
+
+## What works today
+
+| Capability | Where | Status |
+| --- | --- | --- |
+| Registration wizard and admin approval | Web, API | Done |
+| Digital ID card with QR code | Web, mobile, API | Done |
+| Events, waitlist and QR attendance | Web, mobile, API | Done |
+| Manual payments, ledger and PDF receipts | Web, API | Done |
+| Alumni directory with privacy toggles | Web, mobile, API | Done |
+| Committee elections | Web, mobile, API | In progress, see [docs/TODO.md](docs/TODO.md) |
+| Review-remediation items | All layers | Planned, see [docs/MASTER_EXECUTION_PLAN.md](docs/MASTER_EXECUTION_PLAN.md) |
 
 ## Documentation
 
@@ -368,3 +415,13 @@ At a glance:
 ## Design System
 
 The interface uses a dark-first "Obsidian & Gold" aesthetic built on a SCSS custom-property design system. Colors, surfaces, and text are driven by semantic CSS variables that flip between fully-styled light and dark themes, so both modes remain readable throughout the application. Layouts favor glassmorphic panels, subtle micro-animations, and fast rendering of large data lists.
+
+---
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the process and [SECURITY.md](SECURITY.md) to report a vulnerability. Participation follows the [code of conduct](CODE_OF_CONDUCT.md). If the project is useful to you, a star helps others find it.
+
+## License
+
+No license file has been added yet, so all rights are reserved until the owner picks one.

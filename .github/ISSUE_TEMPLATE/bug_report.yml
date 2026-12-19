@@ -1,0 +1,26 @@
+name: Bug report
+description: Something does not work as documented
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: layer
+    attributes:
+      label: Where does it happen
+      options: [API, Web, Mobile, Not sure]
+    validations: { required: true }
+  - type: textarea
+    id: what
+    attributes: { label: What happened, description: "The action or API call and the result you saw. Do not paste personal data." }
+    validations: { required: true }
+  - type: textarea
+    id: expected
+    attributes: { label: What you expected }
+    validations: { required: true }
+  - type: textarea
+    id: repro
+    attributes: { label: Steps to reproduce }
+    validations: { required: true }
+  - type: input
+    id: env
+    attributes: { label: Environment, placeholder: "OS, browser or device, commit" }
+    validations: { required: true }
