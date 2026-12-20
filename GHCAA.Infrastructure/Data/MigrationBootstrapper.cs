@@ -23,7 +23,37 @@ namespace GHCAA.Infrastructure.Data
     // columns behind the 2026-08-27 /api/jobs and /api/gallery 500s).
     public static class MigrationBootstrapper
     {
+        // A migration that waits on a lock held by another session fails after this long instead of
+        // blocking the boot, so the host sees an error in the log and not a port-scan timeout.
+        private const string MigrationLockTimeout = "120s";
+        private const int MigrationCommandTimeoutSeconds = 600;
+
         public static async Task EnsureMigratedAsync(ApplicationDbContext ctx, ILogger logger)
+        {
+            if (!ctx.Database.IsNpgsql() || !await ctx.Database.CanConnectAsync())
+            {
+                await EnsureMigratedCoreAsync(ctx, logger);
+                return;
+            }
+
+            // One open connection, so the session setting covers every statement below.
+            await ctx.Database.OpenConnectionAsync();
+            ctx.Database.SetCommandTimeout(MigrationCommandTimeoutSeconds);
+            try
+            {
+                await ctx.Database.ExecuteSqlRawAsync($"SET lock_timeout = '{MigrationLockTimeout}'");
+                await EnsureMigratedCoreAsync(ctx, logger);
+            }
+            finally
+            {
+                try { await ctx.Database.ExecuteSqlRawAsync("RESET lock_timeout"); }
+                catch (Exception ex) { logger.LogWarning(ex, "Could not reset lock_timeout after migration."); }
+                ctx.Database.SetCommandTimeout((int?)null);
+                await ctx.Database.CloseConnectionAsync();
+            }
+        }
+
+        private static async Task EnsureMigratedCoreAsync(ApplicationDbContext ctx, ILogger logger)
         {
             if (!await ctx.Database.CanConnectAsync())
             {

@@ -14,6 +14,18 @@ namespace GHCAA.Infrastructure
 {
     public static class DependencyInjection
     {
+        private const int PgConnectTimeoutSeconds = 15;
+        private const int PgCommandTimeoutSeconds = 60;
+
+        // A connection string that names its own Timeout keeps it. Npgsql's default is 15 s too,
+        // but a host-set value could be 0 (wait forever), which would stall the boot silently.
+        private static string WithConnectTimeout(string connectionString)
+        {
+            var builder = new Npgsql.NpgsqlConnectionStringBuilder(connectionString);
+            if (builder.Timeout <= 0) builder.Timeout = PgConnectTimeoutSeconds;
+            return builder.ConnectionString;
+        }
+
         public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
         {
             // QuestPDF Community License
@@ -56,8 +68,9 @@ namespace GHCAA.Infrastructure
                 default: // PgSql
                     services.AddDbContextPool<ApplicationDbContext, PgSqlApplicationDbContext>((sp, options) =>
                     {
-                        options.UseNpgsql(connectionString, o => o
+                        options.UseNpgsql(WithConnectTimeout(connectionString), o => o
                             .MigrationsAssembly("GHCAA.Infrastructure")
+                            .CommandTimeout(PgCommandTimeoutSeconds)
                             .ExecutionStrategy(d => new TransactionAwareRetryStrategy(d)));
                         options.AddInterceptors(sp.GetRequiredService<SecurityStampCacheInterceptor>());
                         options.ConfigureWarnings(w => w.Ignore(Microsoft.EntityFrameworkCore.Diagnostics.RelationalEventId.PendingModelChangesWarning,
