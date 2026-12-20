@@ -239,6 +239,76 @@ namespace GHCAA.Infrastructure.Services
             return members.Select(MapToSummary);
         }
 
+        public async Task<IReadOnlyList<OrganizationDirectoryDto>> GetOrganizationsAsync(string? sector = null, CancellationToken cancellationToken = default)
+        {
+            var rows = await _db.ProfessionalRecords
+                .AsNoTracking()
+                .Where(p => p.IsCurrent && p.Member!.Status == Enums.MembershipStatus.Active && !p.Member.IsArchived)
+                .Select(p => new
+                {
+                    p.OrganizationName,
+                    p.Sector,
+                    p.Location,
+                    p.Designation,
+                    p.MemberId,
+                    p.Member!.FullName,
+                    p.Member.MembershipNumber,
+                    p.Member.PhotoPath
+                })
+                .ToListAsync(cancellationToken);
+
+            // Members type the employer name by hand, so "ACI Ltd" and "aci ltd " count as one.
+            var organizations = rows
+                .Where(r => !IsPlaceholder(r.OrganizationName))
+                .GroupBy(r => r.OrganizationName.Trim().ToLowerInvariant())
+                .Select(g => new OrganizationDirectoryDto
+                {
+                    Name = MostCommon(g.Select(r => r.OrganizationName.Trim()))!,
+                    Sector = MostCommon(g.Select(r => r.Sector)),
+                    Location = MostCommon(g.Select(r => r.Location)),
+                    Members = g
+                        .GroupBy(r => r.MemberId)
+                        .Select(m => m.First())
+                        .OrderBy(r => r.MembershipNumber ?? "~")
+                        .ThenBy(r => r.FullName)
+                        .Select(r => new OrganizationMemberDto
+                        {
+                            Id = r.MemberId,
+                            FullName = r.FullName,
+                            MembershipNumber = r.MembershipNumber,
+                            Designation = IsPlaceholder(r.Designation) ? null : r.Designation.Trim(),
+                            PhotoPath = r.PhotoPath
+                        })
+                        .ToList()
+                });
+
+            if (!string.IsNullOrWhiteSpace(sector))
+                organizations = organizations.Where(o => string.Equals(o.Sector, sector.Trim(), StringComparison.OrdinalIgnoreCase));
+
+            return organizations
+                .OrderByDescending(o => o.Members.Count)
+                .ThenBy(o => o.Name)
+                .ToList();
+        }
+
+        // 'Unknown' and 'N/A' are real stored values and must not show as an employer.
+        private static bool IsPlaceholder(string? value)
+        {
+            var t = value?.Trim();
+            return string.IsNullOrEmpty(t)
+                || t.Equals("unknown", StringComparison.OrdinalIgnoreCase)
+                || t.Equals("n/a", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static string? MostCommon(IEnumerable<string?> values) => values
+            .Where(v => !IsPlaceholder(v))
+            .Select(v => v!.Trim())
+            .GroupBy(v => v)
+            .OrderByDescending(g => g.Count())
+            .ThenBy(g => g.Key)
+            .Select(g => g.Key)
+            .FirstOrDefault();
+
         private MemberProfileDto MapToDto(Member m)
         {
             var dto = new MemberProfileDto

@@ -37,6 +37,14 @@ namespace GHCAA.API.Controllers
             return Ok(profile);
         }
 
+        // Members only: who works where is not shown to anonymous visitors.
+        [HttpGet("organizations")]
+        public async Task<IActionResult> GetOrganizations([FromQuery] string? sector, CancellationToken cancellationToken)
+        {
+            var organizations = await _networkingService.GetOrganizationsAsync(sector, cancellationToken);
+            return Ok(organizations);
+        }
+
         [HttpGet("committee")]
         [AllowAnonymous]
         public async Task<IActionResult> GetExecutiveCommittee([FromQuery] int? periodId, CancellationToken cancellationToken)

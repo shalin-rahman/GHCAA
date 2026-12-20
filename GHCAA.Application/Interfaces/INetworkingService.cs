@@ -10,6 +10,7 @@ namespace GHCAA.Application.Interfaces
         Task<IEnumerable<MemberSummaryDto>> GetExecutiveCommitteeAsync(int? periodId = null, CancellationToken cancellationToken = default);
         Task<IEnumerable<object>> GetECPeriodsAsync(CancellationToken cancellationToken = default);
         Task<IEnumerable<MemberSummaryDto>> GetLatestAlumniUpdatesAsync(int count = 10, CancellationToken cancellationToken = default);
+        Task<IReadOnlyList<OrganizationDirectoryDto>> GetOrganizationsAsync(string? sector = null, CancellationToken cancellationToken = default);
     }
 
     public class MemberSearchFilterDto

@@ -30,7 +30,8 @@ export interface MemberSummary {
     membershipType?: MembershipType;
     membershipNumber?: string;
     designation?: string;
-    companyName?: string;
+    organizationName?: string;
+    location?: string;
     professionalSector?: string;
     photoUrl?: string;
     photoPath?: string;
@@ -49,6 +50,21 @@ export interface MemberSummary {
     approvedDate?: string;
     committeeRole?: string;
     ecPeriodName?: string;
+}
+
+export interface OrganizationMember {
+    id: number;
+    fullName: string;
+    membershipNumber?: string;
+    designation?: string;
+    photoPath?: string;
+}
+
+export interface OrganizationDirectoryEntry {
+    name: string;
+    sector?: string;
+    location?: string;
+    members: OrganizationMember[];
 }
 
 @Injectable({
@@ -72,6 +88,11 @@ export class NetworkingService {
 
     getMemberProfile(id: number): Observable<any> {
         return this.http.get<any>(`${API_ENDPOINTS.NETWORKING.BASE}/member/${id}`);
+    }
+
+    getOrganizations(sector?: string): Observable<OrganizationDirectoryEntry[]> {
+        const params: Record<string, string> = sector ? { sector } : {};
+        return this.http.get<OrganizationDirectoryEntry[]>(API_ENDPOINTS.NETWORKING.ORGANIZATIONS, { params });
     }
 
     getUpdates(params: any): Observable<MemberSummary[]> {

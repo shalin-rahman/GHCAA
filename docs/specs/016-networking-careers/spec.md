@@ -220,6 +220,11 @@ status transition.
 - FR-028: `MentorshipController.GetAllForAdmin` shall accept `GET api/mentorship/admin/all`
   under `[Authorize(Policy = Constants.Policies.AdminOnly)]` and return every mentorship
   request. [code]
+- FR-029: `NetworkingController.GetOrganizations` shall accept `GET api/networking/organizations`
+  from a signed-in caller only, with an optional `sector` filter. It groups the current
+  professional records of active, non-archived members by organisation name, ignoring case,
+  leaves out blank, "Unknown" and "N/A" names, and orders groups by member count, then
+  name (2026-12-21, TODO 100.22). [code+test]
 
 ### Key Entities
 
@@ -270,6 +275,7 @@ status transition.
 | FR-026 | POST api/mentorship/{id}/respond | MentorshipService.RespondAsync | GHCAA.Web/src/app/core/services/mentorship.service.ts | GHCAA.Mobile/lib/screens/member/mentorship_hub_screen.dart | GHCAA.Tests/Services/MentorshipServiceTests.cs::RespondAsync_WrongMentor_ShouldReturnFalse |
 | FR-027 | POST api/mentorship/{id}/complete | MentorshipService.MarkCompleteAsync | GHCAA.Web/src/app/core/services/mentorship.service.ts | GHCAA.Mobile/lib/screens/member/mentorship_hub_screen.dart | GHCAA.Tests/Services/MentorshipServiceTests.cs::MarkCompleteAsync_ShouldUpdateToCompleted |
 | FR-028 | GET api/mentorship/admin/all | MentorshipService.GetAllForAdminAsync | GHCAA.Web/src/app/admin/mentorship/admin-mentorship.ts | none found | none found |
+| FR-029 | GET api/networking/organizations | NetworkingService.GetOrganizationsAsync | GHCAA.Web/src/app/common/directory/directory.ts | none found | GHCAA.Tests/Services/NetworkingServiceTests.cs::GetOrganizationsAsync_GroupsCurrentEmployersAndSkipsPastJobsAndArchivedMembers, GetOrganizationsAsync_FiltersBySector |
 
 ## Gaps
 

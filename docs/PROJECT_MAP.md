@@ -692,8 +692,9 @@ not block a build yet). For the full mechanism and where it stands, see
 | `GetExecutiveCommitteeAsync(periodId, ct)` | `IEnumerable<MemberSummaryDto>` |
 | `GetECPeriodsAsync(ct)` | `IEnumerable<object>` |
 | `GetLatestAlumniUpdatesAsync(count, ct)` | `IEnumerable<MemberSummaryDto>` |
+| `GetOrganizationsAsync(sector, ct)` | `IReadOnlyList<OrganizationDirectoryDto>` |
 
-**Helper Classes:** `MemberSearchFilterDto`, `PagedResult<T>`
+**Helper Classes:** `MemberSearchFilterDto`, `PagedResult<T>`, `OrganizationDirectoryDto`, `OrganizationMemberDto`
 
 ---
 
@@ -1298,6 +1299,7 @@ All in `GHCAA.Web/src/app/core/services/`. `@Injectable({ providedIn: 'root' })`
 | `getMemberProfile()` | `(id) => Observable<any>` | `GET /networking/member/:id` (signed-in only since 2026-10-15, was `[AllowAnonymous]`; since the 2026-08-29 security review, `NetworkingService.MapToDto` leaves `NID`/`DateOfBirth`/`FatherName`/`MotherName`/`EmergencyContact*`/`CertificatePath` unset on this path — those only populate on the authenticated owner/admin profile via `MemberService.GetProfileAsync`) |
 | `getUpdates()` | `(params) => Observable<MemberSummary[]>` | `GET /networking/updates` |
 | `getRecentlyJoined()` | `(limit?) => Observable<PagedResult<MemberSummary>>` | `GET /networking/search?sortBy=joinDate` |
+| `getOrganizations()` | `(sector?) => Observable<OrganizationDirectoryEntry[]>` | `GET /networking/organizations` (signed-in only; the directory's Organisations tab) |
 
 ---
 

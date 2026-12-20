@@ -5,7 +5,7 @@
     }
 
     <!-- Search & Filters -->
-    <div class="glass-card filters">
+    <div class="glass-card filters" [style.display]="viewMode() === 'orgs' ? 'none' : null">
         <div class="filter-grid">
             <div class="filter-group">
                 <label>{{ publicListing ? 'Name' : 'Name / Email' }}</label>
@@ -78,30 +78,101 @@
     </div>
 
     <div class="tabs tab-nav view-toggle" *ngIf="!isCompact">
-        <button type="button" [class.active]="viewMode() === 'table'" (click)="viewMode.set('table')">☰ Table</button>
-        <button type="button" [class.active]="viewMode() === 'card'" (click)="viewMode.set('card')">▦ Card</button>
+        <button type="button" [class.active]="viewMode() === 'table'" (click)="setViewMode('table')">☰ Table</button>
+        <button type="button" [class.active]="viewMode() === 'card'" (click)="setViewMode('card')">▦ Card</button>
+        @if (!publicListing) {
+        <button type="button" [class.active]="viewMode() === 'orgs'" (click)="setViewMode('orgs')">🏢 Organisations</button>
+        }
     </div>
 
     <!-- Results -->
     <div class="member-list">
-        @if (loading()) {
+        @if (!isCompact && viewMode() === 'orgs') {
+        <section class="org-view">
+            <p class="org-intro">Employers named in members' current work records, and the members who work there.</p>
+            <div class="org-toolbar">
+                <div class="input-with-icon">
+                    <span class="icon">🔍</span>
+                    <input type="text" [ngModel]="orgQuery()" (ngModelChange)="orgQuery.set($event)"
+                        placeholder="Search organisation or member..." aria-label="Search organisations">
+                </div>
+            </div>
+            <div class="org-chips" role="tablist" aria-label="Filter by sector">
+                <button type="button" class="org-chip" [class.active]="!orgSector()" (click)="orgSector.set('')">
+                    All ({{ organizations().length }})
+                </button>
+                @for (s of orgSectors(); track s) {
+                <button type="button" class="org-chip" [class.active]="orgSector() === s" (click)="orgSector.set(s)">{{ s }}</button>
+                }
+            </div>
+
+            @if (orgsLoading()) {
+            <app-loading-panel label="Loading organisations..." [size]="64"></app-loading-panel>
+            } @else {
+            <div class="org-grid">
+                @for (o of filteredOrgs(); track o.name) {
+                <article class="org-card">
+                    <div class="org-card-head">
+                        <div>
+                            @if (o.sector) {
+                            <p class="org-meta">{{ o.sector }}</p>
+                            }
+                            <h3 class="org-name">{{ o.name }}</h3>
+                        </div>
+                        <span class="org-count" [attr.aria-label]="o.members.length + ' members'">{{ o.members.length }}</span>
+                    </div>
+                    @if (o.location) {
+                    <p class="org-location"><span class="icon">📍</span> {{ o.location }}</p>
+                    }
+                    <div class="org-members">
+                        <p class="org-members-title">Represented by</p>
+                        <ul>
+                            @for (p of o.members; track p.id) {
+                            <li>
+                                <span class="org-mno">{{ p.membershipNumber || '—' }}</span>
+                                @if (!disableProfile) {
+                                <button type="button" class="org-person link-btn" (click)="viewProfile(p.id)">{{ p.fullName }}</button>
+                                } @else {
+                                <span class="org-person">{{ p.fullName }}</span>
+                                }
+                                @if (p.designation) {
+                                <span class="org-role">— {{ p.designation }}</span>
+                                }
+                            </li>
+                            }
+                        </ul>
+                    </div>
+                </article>
+                } @empty {
+                <div class="empty-state full-width">
+                    <span class="icon">🏢</span>
+                    <p>No organisations found. Members add their employer under Work in their profile.</p>
+                </div>
+                }
+            </div>
+            }
+        </section>
+        } @else if (loading()) {
         <app-loading-panel label="Searching directory..." [size]="64"></app-loading-panel>
         } @else if (!isCompact && viewMode() === 'table') {
         <div class="table-wrap">
             <table class="data-table">
                 <thead>
                     <tr>
-                        <th>Member</th>
                         <th>Membership No.</th>
+                        <th>Member</th>
+                        <th>Profession &amp; Affiliation</th>
+                        <th>Sector &amp; Category</th>
                         <th>Batch</th>
-                        <th>Profession</th>
                         <th>Blood Group</th>
+                        <th>Contact</th>
                         <th>Actions</th>
                     </tr>
                 </thead>
                 <tbody>
                     @for (m of members(); track m.id) {
                     <tr>
+                        <td class="mono-cell">{{ m.membershipNumber || 'REG-PENDING' }}</td>
                         <td class="title-cell">
                             <div class="flex items-center gap-3">
                                 <div class="avatar-container" style="width:36px;height:36px;flex-shrink:0;">
@@ -115,10 +186,31 @@
                                 <span>{{ m.fullName }}</span>
                             </div>
                         </td>
-                        <td>{{ m.membershipNumber || 'REG-PENDING' }}</td>
+                        <td>
+                            <div class="cell-stack">
+                                <span>{{ clean(m.designation) || '—' }}</span>
+                                @if (getAffiliation(m); as affiliation) {
+                                <span class="cell-sub">{{ affiliation }}</span>
+                                }
+                            </div>
+                        </td>
+                        <td>
+                            <div class="cell-stack">
+                                <span>{{ clean(m.professionalSector) || '—' }}</span>
+                                @if (getCategoryLabel(m.category); as categoryLabel) {
+                                <span class="cell-sub accent">{{ categoryLabel }}</span>
+                                }
+                            </div>
+                        </td>
                         <td>{{ m | batch }}@if (!publicListing && !hasBatchLabel(m)) { ({{ m.degree || 'N/A' }} {{ getMajorDisplay(m.degree, m.subject) }})}</td>
-                        <td>{{ getProfessionDisplay(m.designation, m.professionalSector) || '—' }}</td>
                         <td>{{ m.bloodGroup ? getBloodGroupName(m.bloodGroup) : '—' }}</td>
+                        <td class="mono-cell">
+                            @if (getContactNumber(m); as phone) {
+                            <a [href]="'tel:' + phone">{{ phone }}</a>
+                            } @else {
+                            <span class="private">Private</span>
+                            }
+                        </td>
                         <td class="actions-cell">
                             <button class="btn btn-outline btn-sm" *ngIf="!disableProfile" (click)="viewProfile(m.id)">Profile Details ↗</button>
                             <button class="btn btn-secondary btn-sm admin-edit" *ngIf="canAdminEdit()" (click)="editAsAdmin(m.id)">✏️ Edit</button>
@@ -126,7 +218,7 @@
                     </tr>
                     } @empty {
                     <tr>
-                        <td colspan="6">
+                        <td colspan="8">
                             <div class="empty-state compact">
                                 <p>No members found matching your search. Try different filters.</p>
                             </div>
@@ -193,9 +285,13 @@
                         <span class="icon">🎓</span>
                         <span class="batch-text">Batch: <strong>{{ m | batch }}</strong>@if (!publicListing && !hasBatchLabel(m)) { ({{ m.degree || 'N/A' }} {{ getMajorDisplay(m.degree, m.subject) }})}</span>
                     </div>
-                    <div class="info-item" *ngIf="getProfessionDisplay(m.designation, m.professionalSector)">
+                    <div class="info-item" *ngIf="getProfessionDisplay(m.designation, m.organizationName)">
                         <span class="icon">💼</span>
-                        <span>{{ getProfessionDisplay(m.designation, m.professionalSector) }}</span>
+                        <span>{{ getProfessionDisplay(m.designation, m.organizationName) }}</span>
+                    </div>
+                    <div class="info-item" *ngIf="getContactNumber(m)">
+                        <span class="icon">📞</span>
+                        <a [href]="'tel:' + getContactNumber(m)">{{ getContactNumber(m) }}</a>
                     </div>
                     <div class="info-item" *ngIf="m.bloodGroup && !publicListing">
                         <span class="icon">🩸</span>

@@ -173,6 +173,42 @@ describe('Directory Component', () => {
         }));
     });
 
+    // FR-05: the contact column shows a number only when the member made it public.
+    it('shows a contact number only when the member made it public', () => {
+        expect(component.getContactNumber({ isMobilePublic: true, mobileNo: '01711000071' } as any)).toBe('01711000071');
+        expect(component.getContactNumber({ isMobilePublic: false, mobileNo: '01711000071' } as any)).toBe('');
+        expect(component.getContactNumber({ isMobilePublic: true, mobileNo: 'Confidential' } as any)).toBe('');
+    });
+
+    it('builds the affiliation from organisation and location, skipping placeholders', () => {
+        expect(component.getAffiliation({ organizationName: 'Acme Ltd', location: 'Dhaka' } as any)).toBe('Acme Ltd, Dhaka');
+        expect(component.getAffiliation({ organizationName: 'Unknown', location: 'Dhaka' } as any)).toBe('Dhaka');
+        expect(component.getProfessionDisplay('Engineer', 'N/A')).toBe('Engineer');
+    });
+
+    // FR-05: the organisations view loads once and filters by sector and by member name.
+    it('loads organisations once and filters them by sector and member name', () => {
+        networkServiceMock.getOrganizations = vi.fn().mockReturnValue(of([
+            { name: 'Acme Ltd', sector: 'Business', members: [{ id: 1, fullName: 'Ann One' }] },
+            { name: 'City Hospital', sector: 'Health', members: [{ id: 2, fullName: 'Ben Two' }] },
+            { name: 'Trade House', sector: 'Business', members: [{ id: 3, fullName: 'Cal Three' }] }
+        ]));
+
+        component.setViewMode('orgs');
+        component.setViewMode('table');
+        component.setViewMode('orgs');
+
+        expect(networkServiceMock.getOrganizations).toHaveBeenCalledTimes(1);
+        expect(component.orgSectors()).toEqual(['Business', 'Health']);
+
+        component.orgSector.set('Business');
+        expect(component.filteredOrgs().map(o => o.name)).toEqual(['Acme Ltd', 'Trade House']);
+
+        component.orgSector.set('');
+        component.orgQuery.set('ben');
+        expect(component.filteredOrgs().map(o => o.name)).toEqual(['City Hospital']);
+    });
+
     describe('public directory', () => {
         const member = { id: 9, fullName: 'Test User', passingYear: 2010, bloodGroup: 1, degree: 'Honours' };
 

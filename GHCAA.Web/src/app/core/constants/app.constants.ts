@@ -685,6 +685,7 @@ export const API_ENDPOINTS = {
         COMMITTEE: '/api/networking/committee',
         COMMITTEE_PERIODS: '/api/networking/periods',
         SEARCH: '/api/networking/search',
+        ORGANIZATIONS: '/api/networking/organizations',
         UPDATES: '/api/networking/updates'
     },
     // Public governance surface. Distinct from ADMIN.GOVERNANCE ('/api/admin/governance') —

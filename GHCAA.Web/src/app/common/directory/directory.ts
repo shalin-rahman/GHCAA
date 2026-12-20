@@ -4,7 +4,7 @@ import { AppDatePipe } from '../../core/pipes/app-date.pipe';
 import { BatchPipe, hasBatchLabel } from '../../core/pipes/batch.pipe';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { NetworkingService, MemberSummary } from '../../core/services/networking.service';
+import { NetworkingService, MemberSummary, OrganizationDirectoryEntry } from '../../core/services/networking.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { getPositionLabel, getCurrentECLabel, getBloodGroupName, LOOKUP_GROUPS, SEARCH_DEBOUNCE_MS, ADMIN_ROLE, SUPER_ADMIN_ROLE, ROUTES } from '../../core/constants/app.constants';
 import { AuthService } from '../../core/services/auth.service';
@@ -51,7 +51,27 @@ export class Directory implements OnInit, OnDestroy {
 
     // 58.2: table is the default view for the full page; the compact embedded mode (used inside
     // e.g. the messages "start conversation" picker) always stays card-based regardless of this.
-    viewMode = signal<'table' | 'card'>('table');
+    viewMode = signal<'table' | 'card' | 'orgs'>('table');
+
+    organizations = signal<OrganizationDirectoryEntry[]>([]);
+    orgsLoading = signal(false);
+    private orgsLoaded = false;
+    orgSector = signal('');
+    orgQuery = signal('');
+    orgSectors = computed(() => {
+        const counts = new Map<string, number>();
+        for (const o of this.organizations()) {
+            if (o.sector) counts.set(o.sector, (counts.get(o.sector) ?? 0) + 1);
+        }
+        return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([s]) => s);
+    });
+    filteredOrgs = computed(() => {
+        const sector = this.orgSector();
+        const q = this.orgQuery().trim().toLowerCase();
+        return this.organizations().filter(o =>
+            (!sector || o.sector === sector) &&
+            (!q || o.name.toLowerCase().includes(q) || o.members.some(m => m.fullName.toLowerCase().includes(q))));
+    });
 
     members = signal<MemberSummary[]>([]);
     loading = signal(true);      // initial/search load
@@ -73,17 +93,52 @@ export class Directory implements OnInit, OnDestroy {
         return major && major !== 'None' ? `in ${major}` : '';
     }
 
-    // 'Unknown' is a real stored value for professionalSector, so it
-    // has to be treated as absent here or the directory renders "at Unknown" to the public.
-    getProfessionDisplay(designation?: string, sector?: string): string {
-        const clean = (v?: string) => {
-            const t = (v ?? '').trim();
-            return !t || t.toLowerCase() === 'unknown' || t.toLowerCase() === 'n/a' ? '' : t;
-        };
-        const role = clean(designation);
-        const org = clean(sector);
+    // 'Unknown' and 'N/A' are real stored values, so they count as absent here or the
+    // directory renders "at Unknown".
+    clean(v?: string): string {
+        const t = (v ?? '').trim();
+        return !t || t.toLowerCase() === 'unknown' || t.toLowerCase() === 'n/a' ? '' : t;
+    }
+
+    getProfessionDisplay(designation?: string, organization?: string): string {
+        const role = this.clean(designation);
+        const org = this.clean(organization);
         if (role && org) return `${role} at ${org}`;
         return role || org;
+    }
+
+    getAffiliation(m: MemberSummary): string {
+        return [this.clean(m.organizationName), this.clean(m.location)].filter(Boolean).join(', ');
+    }
+
+    getCategoryLabel(value?: string): string {
+        if (!value || value === 'None') return '';
+        return this.memberCategories().find(c => c.value === value)?.label ?? value;
+    }
+
+    // The API sends "Confidential" in place of a number the member keeps private.
+    getContactNumber(m: MemberSummary): string {
+        return m.isMobilePublic && m.mobileNo && m.mobileNo !== 'Confidential' ? m.mobileNo : '';
+    }
+
+    setViewMode(mode: 'table' | 'card' | 'orgs') {
+        this.viewMode.set(mode);
+        if (mode === 'orgs' && !this.orgsLoaded) this.loadOrganizations();
+    }
+
+    private loadOrganizations() {
+        this.orgsLoading.set(true);
+        this.networkService.getOrganizations().subscribe({
+            next: list => {
+                this.organizations.set(list);
+                this.orgsLoaded = true;
+                this.orgsLoading.set(false);
+            },
+            error: () => {
+                this.orgsLoading.set(false);
+                this.notify.error('Failed to load organisations');
+            }
+        });
     }
 
     private currentPage = 1;

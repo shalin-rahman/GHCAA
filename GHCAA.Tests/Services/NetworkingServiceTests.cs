@@ -323,4 +323,51 @@ public class NetworkingServiceTests : TestBase
         result.Items.Should().HaveCount(2, "a stale/corrupt cursor should degrade to a first page, not fail the request");
         result.Items.Select(i => i.FullName).Should().Contain(new[] { "Bad Cursor Alpha", "Bad Cursor Beta" });
     }
+
+    private async Task<Member> AddEmployeeAsync(string name, string nid, string org, string designation, string? sector, bool isCurrent = true)
+    {
+        var member = await CreateAndSaveTestMemberAsync(name, $"{nid}@example.com", "0170" + nid[^7..], nid);
+        member.ProfessionalHistory = new List<ProfessionalRecord>
+        {
+            new ProfessionalRecord { OrganizationName = org, Designation = designation, Sector = sector, Location = "Dhaka", IsCurrent = isCurrent, StartDate = new DateTime(2020, 1, 1) }
+        };
+        await _context.SaveChangesAsync();
+        return member;
+    }
+
+    [Category("FR-05")]
+    [Test]
+    public async Task GetOrganizationsAsync_GroupsCurrentEmployersAndSkipsPastJobsAndArchivedMembers()
+    {
+        await AddEmployeeAsync("Org Alpha", "ORGT0000001", "Orgtest Cement PLC", "Chairman", "Industry");
+        await AddEmployeeAsync("Org Beta", "ORGT0000002", " orgtest cement plc ", "General Manager", "Industry");
+        await AddEmployeeAsync("Org Gamma", "ORGT0000003", "Orgtest Cement PLC", "Engineer", "Industry", isCurrent: false);
+        var archived = await AddEmployeeAsync("Org Delta", "ORGT0000004", "Orgtest Cement PLC", "Clerk", "Industry");
+        archived.IsArchived = true;
+        await AddEmployeeAsync("Org Epsilon", "ORGT0000005", "Unknown", "Officer", "Industry");
+        await _context.SaveChangesAsync();
+
+        var result = await _service.GetOrganizationsAsync();
+
+        var cement = result.Single(o => o.Name.Equals("Orgtest Cement PLC", StringComparison.OrdinalIgnoreCase));
+        cement.Sector.Should().Be("Industry");
+        cement.Location.Should().Be("Dhaka");
+        cement.Members.Select(m => m.FullName).Should().BeEquivalentTo(new[] { "Org Alpha", "Org Beta" });
+        cement.Members.Single(m => m.FullName == "Org Alpha").Designation.Should().Be("Chairman");
+        result.Should().NotContain(o => o.Name.Equals("Unknown", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Category("FR-05")]
+    [Test]
+    public async Task GetOrganizationsAsync_FiltersBySector()
+    {
+        await AddEmployeeAsync("Sector Alpha", "ORGT0000011", "Orgtest Bank Ltd", "Officer", "Banking");
+        await AddEmployeeAsync("Sector Beta", "ORGT0000012", "Orgtest Hospital", "Doctor", "Healthcare");
+
+        var result = await _service.GetOrganizationsAsync("banking");
+
+        result.Should().Contain(o => o.Name == "Orgtest Bank Ltd");
+        result.Should().NotContain(o => o.Name == "Orgtest Hospital");
+        result.Should().OnlyContain(o => o.Sector == "Banking");
+    }
 }
