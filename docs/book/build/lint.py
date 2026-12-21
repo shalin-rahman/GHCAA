@@ -242,6 +242,8 @@ def front_matter_lists(front_path, caps):
         end = text.find("\n## ", start)
         block = text[start:end if end > 0 else len(text)]
         sections[name] = {m.group(1) for m in LOF_ROW.finditer(block)}
+    if not sections:
+        return []  # the book carries no List of Figures or List of Tables
     problems = []
     captioned = {"Figure": set(), "Table": set()}
     for path, number, kind, chapter, index, _t, _l in caps:

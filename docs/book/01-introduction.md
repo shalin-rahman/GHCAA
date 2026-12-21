@@ -77,12 +77,7 @@ that this knowledge is periodically lost.
 
 ## 1.3 Problem Statement
 
-The Association needs a system of record that (a) establishes an authoritative, auditable membership
-roll with a verification step an officer can defend, (b) collects and evidences money without asking
-the Association to hold payment credentials it cannot obtain or protect, (c) makes governance
-documents and processes visible to the membership without letting software silently replace the
-procedures the constitution mandates, and (d) can be operated and maintained indefinitely by one
-volunteer maintainer with no licence budget.
+The Association needs four things from a system of record. It must give an auditable membership roll, with a verification step an officer can defend. It must collect and record money without holding payment credentials the Association cannot obtain or protect. It must make governance documents and processes visible to members, without letting software quietly replace the procedures the constitution sets. And one volunteer must be able to run it indefinitely with no licence budget.
 
 Figure 1.1 draws the boundary this statement implies: who the system deals with, and what crosses
 the line in each direction.
@@ -94,6 +89,8 @@ CRM adapted to alumni use inverts the problem, offering configurable pipelines w
 nothing for constitutional tiers, committee terms or amendment voting. The gap is not a missing
 feature. It is a missing combination: deep domain governance at close to zero operating cost, with
 manual payment treated as a deliberate design choice rather than a fallback.
+
+The motivation is practical. The Association keeps its roll, payments and elections by hand, and its officers change every term, so what one committee learns is easily lost. A system of record that one volunteer can keep running would outlast any single committee. Other college alumni bodies have the same need. That is why the platform is built to be reconfigured for a new institution and not rebuilt (§6.8).
 
 ## 1.4 Conceptual Framework
 
@@ -129,13 +126,11 @@ the evaluation cannot be written to fit whatever the system turned out to do.
 A static diagram loses the feedback path most easily, so it is worth stating. Evaluation did not
 happen once at the end. Findings from use, from review and from deployment failures re-entered the
 work as new requirements, and §11.1 reports how much of the delivered work arrived that way rather
-than from the original specification. That loop is the design cycle of §4.2, and it is drawn in
-Figure 1.3 as a return edge rather than left implicit.
+than from the original specification. That loop is the design cycle of §4.2.
 
 ## 1.5 Research Questions
 
-Each question is answerable from evidence presented later in this document, and the mapping is drawn
-in Figure 1.4.
+Each question is answerable from evidence presented later in this document.
 
 **RQ1.** What functional and quality requirements characterise an alumni-management platform for a
 resource-constrained institution in a low-bandwidth, mobile-first, cash-and-manual-payment context?
@@ -237,13 +232,7 @@ gives the full account.
 ## 1.9 Contributions of this Work
 
 The three claims are stated in full in the front matter under Statement of Contributions and are
-substantiated in §13.1. In brief: a traceable method for encoding a voluntary association's written
-constitution as software business rules, together with the five-class scheme of §3.7 that decides,
-for each rule, whether the software may enforce it, compute it, collect evidence for a person to
-judge, support a procedure it does not decide, or stay out of it; an account of a deliberately
-gateway-free payment design and
-its consequences; and a requirements and architecture characterisation for the single-maintainer,
-zero-licence case, recorded with its costs rather than presented as a best practice.
+substantiated in §13.1. In brief, the work offers three things. The first is a traceable method for turning a voluntary association's written constitution into software business rules. With it comes the five-class scheme of §3.7, which decides for each rule whether the software may enforce it, compute it, collect evidence for a person to judge, support a procedure it does not decide, or stay out of it. The second is an account of a payment design that uses no gateway, and what follows from it. The third is a description of the requirements and architecture for one maintainer with no licence budget, recorded with its costs and not presented as best practice.
 
 What the work does not claim is worth stating here as well. It does not claim a novel architectural
 style, a new development process, or a secure electronic voting scheme. Chapter 6 uses clean
@@ -292,6 +281,7 @@ reports project management.
 Part IV closes. Chapter 12 executes the evaluation plan and answers the research questions.
 Chapter 13 concludes and sets out future work.
 
+The department's report template names five chapters. Its Introduction is Chapter 1. Its Methodology is Chapters 3 to 6. Its Implementation is Chapters 7 to 10. Its Results is Chapters 9 and 12. Its Conclusion is Chapter 13. The extra chapters hold the review of the literature, the security work, project management and the research method, which the template leaves to the author.
 ---
 
 ## Figures
@@ -361,49 +351,3 @@ flowchart TB
 
 
 
-### Figure 1.3 — Conceptual framework: inputs, the designed artefact, and how it is judged
-
-```mermaid
-flowchart TB
-    subgraph IN["Inputs"]
-      direction TB
-      R["Rule set<br/>constitution v4.2, election code<br/>becomes DC-01 to DC-16"]
-      P["Current practice<br/>paper form, ledger,<br/>recognition-based approval"]
-      C["Operating reality<br/>one maintainer, no licence budget,<br/>no gateway credentials, mobile data"]
-    end
-    subgraph ART["Designed artefact, built over increments"]
-      direction TB
-      D["Design<br/>requirements, architecture"]
-      B["Build<br/>API, web, mobile"]
-      E["Evaluate<br/>against thresholds set in advance"]
-      D --> B --> E
-    end
-    subgraph OUT["Outputs"]
-      direction TB
-      A["The platform in use"]
-      V["Evidence about it<br/>requirement closure, quality measures,<br/>operating cost, comparison with manual practice"]
-    end
-    R --> D
-    P --> D
-    C --> D
-    E --> A
-    E --> V
-    E -.->|"findings re-enter as requirements"| D
-```
-
-### Figure 1.4 — Research question, objective and chapter map
-
-```mermaid
-flowchart TB
-    RQ1[RQ1 Requirements] --> O2[O2 Review, Ch 2]
-    RQ1 --> O1[O1 Specify, Ch 3]
-    RQ2[RQ2 Architecture and cost] --> O3[O3 Architect, Ch 6]
-    RQ2 --> O5[O5 Implement, Ch 7]
-    RQ2 --> O7[O7 Operate and cost, Ch 10]
-    O5 ~~~ RQ3
-    RQ3[RQ3 Governance in software] --> O4[O4 Model rules, Ch 5]
-    RQ3 --> C8[Ch 8 §8.8]
-    RQ3 --> O8[O8 Evaluate, Ch 12]
-    RQ4[RQ4 Measured quality] --> O8
-    RQ4 --> O6[O6 Verify, Ch 9]
-```

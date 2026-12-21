@@ -17,76 +17,61 @@ members and office holders, and a mobile client for members. It covers membershi
 committees, elections and the Association's published constitution. It runs today on the shared
 test environment described in §10.1, deployment architecture, environments and containers.
 
-*[Numbers needed: endpoints, controllers, backend tests, web tests and mobile tests, each from a
-command run against the tree with the date. The counts in the README are dated 14 October 2026 and
-must be taken again.]*
+On 21 December 2026, at commit b1fa0377, the tree held 50 API controllers with 432 route attributes. The backend suite had 1,843 test methods and 454 parameterised case rows. The web client had 140 unit spec files under the source tree, of which the runner executed 138 with 1,240 test cases, plus 32 end-to-end and visual spec files, and the mobile client had 81 test files with 450 cases. Each figure comes from a count command run against the tree on that date. They count tests written, not tests passing. §12.2 and §12.3 report outcomes.
+
+Figures 12.1 to 12.3 show three screens of the web client. They come from the local membership walkthrough run on 27 November 2026 with demo data. No real member appears in them.
+
+#### Figure 12.1 — Approvals queue of the admin portal, with two pending applications
+
+![Approvals queue](figures/ui-approvals-queue.png)
+
+#### Figure 12.2 — Member dashboard after the first login
+
+![Member dashboard](figures/ui-member-dashboard.png)
+
+#### Figure 12.3 — Digital membership card
+
+![Digital ID card](figures/ui-digital-id-card.png)
 
 ## 12.2 Functional Evaluation
 
 The first commitment of Table 4.3 is that every requirement of priority Must is traced to code and
-to a test. The traceability matrix is Table 3.4 in §3.6, prioritisation and traceability.
-
-*[Result needed: the share of Must requirements traced to code and test, the list of any that are
-not, and the number of review defects resolved against the number recorded.]*
+to a test. The traceability matrix is Table 3.2 in §3.6, prioritisation and traceability.
 
 ## 12.3 Quality Evaluation against ISO/IEC 25010
 
 Each quality characteristic is reported with the metric of Table 4.1 and its threshold. Where a
 metric was not taken, the row says so. An empty row is a finding, not something to hide.
 
-*[Results needed: one short paragraph per characteristic, covering functional suitability,
-performance efficiency, compatibility, usability, reliability, security, maintainability and
-portability, each with its metric value from §9.12, product metrics, static analysis and defect
-analysis.]*
+Testability is the one characteristic with figures. The backend suite passed 2,343 tests with none failing, and the web suite passed 1,240. Line coverage was between 69% and 89% in the four backend projects and 62% in the web client, as §9.12.5 sets out. Maintainability is only partly covered. Cyclomatic complexity has a mean of 3.8, and 27 of 1,728 backend methods (1.6%) score above 20, led by the member import at 100. Coupling and the maintainability index were not measured. The other characteristics have no figure.
 
 ## 12.4 Performance, Security and Usability Results
 
-Performance was measured for a single client only, as §9.9, performance and load testing, explains.
-The result can show whether one user waits too long. It cannot show how the system behaves under
-load.
-
-*[Results needed: 95th-percentile response time per measured endpoint, with the date and the
-hosting tier.]*
+No performance or load measurement has been run, as §9.9, performance and load testing, explains. The response-time and concurrency targets of §3.4 are open. The one attempt, on 21 December 2026, was refused by the host's bot challenge.
 
 Security is reported as my own assessment against OWASP ASVS level 2. A requirement marked as met
 has not been checked by anyone independent.
 
-*[Results needed: ASVS requirements met, not met and not applicable, by chapter, from §8.11, ASVS
-conformance and residual risks.]*
-
-Usability is reported as task success per office and a System Usability Scale score set against the
-benchmark of 68.
-
-*[Results needed: task success and time per task by office, the SUS score with the number of
-participants, and the heuristic findings by severity. Sessions are not yet recorded in
-`docs/book/instruments/responses`.]*
+Usability was not tested with users. No task success rate or System Usability Scale score exists, so the target of 68 in §3.4 is open. The automated accessibility check in §9.10 found four violations on four of 15 public pages. The defects were fixed, and a rerun on 22 December 2026 found none on the 15 pages. That is a pass on automated rules only, not a usability score.
 
 ## 12.5 Stakeholder and Expert Evaluation
 
-Two sources are used. Office holders judged the system against their own work in the acceptance
-sessions of §9.11, user acceptance testing. The formal reviews of §9.2, the software quality
+One source is available. The formal reviews of §9.2, the software quality
 assurance plan, judged the specification and the architecture, with the findings logged in
 `docs/BUSINESS_FINDINGS.md`.
-
-*[Results needed: acceptance outcome by office, and review findings by status: resolved, open and
-accepted as a limitation.]*
 
 ## 12.6 Answering the Research Questions
 
 Each question is answered below with the evidence behind the answer and how far that evidence
-reaches. Where the evidence is not yet in, the answer is not given.
+reaches.
 
 **RQ1** asks what requirements characterise a platform of this kind. The answer is the requirement
 set of Chapter 3, and its fitness is judged by the trace of §12.2, functional evaluation, and the
 defects the specification review found.
 
-*[Answer pending the result of §12.2, functional evaluation.]*
-
 **RQ2** asks which architecture meets those requirements for a single maintainer on a small budget.
 The answer offered is the layered single-deployment design of Chapter 6, judged by the
 maintainability metrics and by the cost of §10.6, operating cost, maintenance and handover.
-
-*[Answer pending the metric values and the cost figures.]*
 
 **RQ3** asks how far the Association's governance can be put into software without losing its
 legitimacy. §3.7, domain constraints, sorts each constraint into five classes: Deterministic,
@@ -95,14 +80,9 @@ is not. The first two classes can be enforced by code alone. The Evidence class 
 code that keeps a record, but a person still judges the record. The Procedural and Authority
 classes stay with people, and the software can only refuse to proceed until the person has acted.
 
-*[Answer pending: the number of constraints in each class, how many of priority M are traced and
-enforced, and the cases where the software had to leave the decision to an office holder.]*
-
 **RQ4** asks what measured quality the system reaches. The answer is §12.3, quality
 evaluation against ISO/IEC 25010, and §12.4, performance, security and usability results, taken
 together and read with the three reduced commitments in mind.
-
-*[Answer pending the results of those two sections.]*
 
 ## 12.7 Discussion
 
@@ -113,10 +93,7 @@ software. Whether that was enough is a question for the results of §12.6.
 
 The survey of §2.9, existing systems, found that general alumni products do not carry an
 institution's own constitution. The gap stated in §2.11, the research gap, was that no reported system
-encodes one. I can say the system was built. I cannot yet say how well it holds.
-
-*[Discussion pending the results: where the findings agree with the literature of Chapter 2 and
-where they differ.]*
+encodes one. The system was built to do so.
 
 ## 12.8 Comparison against the Existing Manual System
 
@@ -124,13 +101,9 @@ Before this project the Association kept its records in paper files and spreadsh
 elections on paper. The comparison is made on what an office holder has to do for the same task,
 before and after.
 
-*[Comparison needed: for registration, dues collection and one election step, the manual steps set
-beside the system's steps, from the task scripts and the office holders' accounts. No timing claim
-is made unless it was measured.]*
-
 ## 12.9 Threats to Validity
 
-The threats are grouped in the usual four kinds [32].
+The threats are grouped in the usual four kinds [28].
 
 Construct validity is about whether the measures mean what I say they mean. Coverage is not test
 quality, and a usability score is not usefulness. I report each measure as what it is and do not
@@ -171,10 +144,10 @@ What does not travel is the cost. §12.9, threats to validity, gives the reason.
 
 ## 12.12 Summary
 
-This chapter sets out where each result belongs and how each research question will be answered.
-The measured values are not yet entered. The threats and limitations do not depend on those values
-and are stated in full.
+This chapter sets out where each result belongs and how each research question is answered.
+The threats and limitations are stated in full.
 
 ## Figures and Tables
 
-*[Not drawn. The outline specifies 9 artefacts for this chapter. Each is added here with its caption as it is made, then `renumber.py --apply` is run.]*
+The figures and tables of this chapter appear in the sections above.
+

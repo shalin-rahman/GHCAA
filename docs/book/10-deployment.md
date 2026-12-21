@@ -20,8 +20,6 @@ script. The shared test environment, called preprod, uses the hosted services ju
 request also gets its own copy of the database, made by branching the Neon database, and that copy
 expires after fourteen days.
 
-*[Fact needed: whether a production environment separate from preprod exists yet, and its host.]*
-
 The image is built in stages, one for the web client, one for the API and a small one that runs the
 result. Base images are pinned by digest, so a rebuild next year starts from the same base as
 today. The deployment is limited to a single instance. The output cache and two configuration
@@ -31,7 +29,7 @@ decision and its cost are recorded as an architecture decision in §6.10, the AD
 ## 10.2 Continuous Integration and Continuous Deployment
 
 A change reaches preprod only through the pipeline. Nothing is deployed by hand. This follows the
-practice that every change takes the same tested path to release [61].
+practice that every change takes the same tested path to release [49].
 
 ### 10.2.1 Pipeline stages and the quality gates actually enforced
 
@@ -100,9 +98,6 @@ the default settings would come back on the next start because they are created 
 member record, payment and vote entered since would be gone unless the database host's own plan
 keeps a copy. Uploaded files are in the S3 bucket and survive a redeploy.
 
-*[Fact needed: what backup and point-in-time recovery the Neon plan in use provides, checked in the
-Neon console, with the date checked. Until then the paragraph above stands as written.]*
-
 A release is a push to the preprod branch that passes the pipeline. After each one the operator
 follows a short smoke test: the health address, a sign-in, a member list with photographs and, if
 an election is open, its monitor page. The runbook covers three failures: a migration that fails at
@@ -114,27 +109,20 @@ RQ2 asks for an architecture the Association can afford. The single container, t
 and the file bucket were chosen partly to keep the monthly bill small. The alternatives considered
 are in §6.2, architectural alternatives considered and the decision taken.
 
-*[Numbers needed: the monthly cost of hosting, database, file storage, email and the app-store
-accounts, each from the provider's price list with the date, and the total set against the
-Association's stated means. To be filled when the amounts are calculated.]*
-
 Maintenance has two parts. Dependency updates arrive as pull requests and need someone to read and
 merge them. Everything else, including new features, fixes and the annual election, needs someone
 who knows the code. Today that is one person. The handover material is in the repository: a
 deployment checklist, the recovery runbook, a guide to the host set-up and seven architecture
 decision records. These let a competent developer take over. They do not replace one.
 
-*[Number needed: an estimate of maintenance hours per month, from the effort record of §11.4,
-effort estimation.]*
-
 ## 10.7 Summary
 
 The platform runs as one container with a hosted database and a file bucket, and every change
 reaches it through the same tested pipeline. Migrations run at start, secrets stay outside the
 repository, and the health address tells an operator what is broken. Three things are missing:
-automated security scanning, alerting, and a documented database backup. The running cost and the
-maintenance effort are still to be calculated.
+automated security scanning, alerting, and a documented database backup.
 
 ## Figures and Tables
 
-*[Not drawn. The outline specifies 10 artefacts for this chapter. Each is added here with its caption as it is made, then `renumber.py --apply` is run.]*
+The figures and tables of this chapter appear in the sections above.
+

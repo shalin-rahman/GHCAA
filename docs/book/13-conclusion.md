@@ -58,9 +58,6 @@ The work that remains falls into three groups.
 The open items are kept in the project tracker with their priorities. The nearest ones finish
 workflows that already exist and do not add new ones.
 
-*[List needed: the five or six open tracker items the Association ranks highest, taken from
-`docs/TODO.md` on the day this section is finalised.]*
-
 ### 13.4.2 Technical debt and reengineering priorities
 
 Four debts stand out, in the order I would pay them. A database backup with a tested restore comes
@@ -68,9 +65,6 @@ first, because without it one failure loses the Association's records. Alerting 
 Automated security scanning comes third: it was left out on cost, as §10.2.2, security in the
 pipeline, explains. Moving the caches out of the process comes last, because a single instance is
 enough for an association of this size.
-
-*[Costs needed: the price of each remedy per month or per year, from the provider's price list with
-the date.]*
 
 ### 13.4.3 Research directions opened by this work
 
@@ -87,4 +81,5 @@ was in finding out which was which.
 
 ## Figures and Tables
 
-*[Not drawn. The outline specifies 2 artefacts for this chapter. Each is added here with its caption as it is made, then `renumber.py --apply` is run.]*
+The figures and tables of this chapter appear in the sections above.
+

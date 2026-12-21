@@ -107,8 +107,8 @@
                         </div>
                     </div>
                     <div class="form-group full-width">
-                        <label>Subject</label>
-                        <select name="subject" [(ngModel)]="model.subject" required #subjectModel="ngModel"
+                        <label for="contact-subject">Subject</label>
+                        <select id="contact-subject" name="subject" [(ngModel)]="model.subject" required #subjectModel="ngModel"
                             [class.is-invalid]="subjectModel.touched && subjectModel.invalid">
                             <option value="Membership Enquiry">Membership Enquiry</option>
                             <option value="Request Relevant Help">Request Relevant Help</option>

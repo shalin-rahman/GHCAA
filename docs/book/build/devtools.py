@@ -223,7 +223,7 @@ class Browser(object):
         result = self.call("Runtime.evaluate", expression=expression, returnByValue=True)
         return result.get("result", {}).get("value")
 
-    def print_pdf(self, out_path, header="", footer="", margins_mm=(20, 18, 22, 18)):
+    def print_pdf(self, out_path, header="", footer="", margins_mm=(18, 17, 20, 17)):
         top, right, bottom, left = [mm / 25.4 for mm in margins_mm]
         result = self.call(
             "Page.printToPDF",

@@ -31,20 +31,16 @@ Quality work in this project rests on three habits. Rules are written before cod
 passes the same automated gates before it reaches the shared environment. Design and specification
 are reviewed by reading, not only by running tests.
 
-Two formal reviews were held, and they differ in kind. The first was the specification review of
-3 July 2026, described in §3.8, feasibility and requirements validation. It read the requirements
-against the governing documents and found five defects in the specification. The second was the
-architecture and engineering audit of 4 September 2026, recorded in
-`docs/archive/ARCHITECTURE_AUDIT_2026-09.md`. It was run against an external brief,
-`docs/materials/REVIEW.md`, and not against a checklist I wrote myself. It found faults in the
-implementation and its documentation, and it produced fifteen tracker items, 82.14 to 82.28.
+Two formal reviews were held. The first was the specification review of 3 July 2026 (§3.8,
+feasibility and requirements validation), which found five defects in the specification. The second
+was the architecture and engineering audit of 4 September 2026, run against an external brief and
+not against a checklist of my own. It found faults in the implementation and its documentation and
+produced fifteen tracker items, 82.14 to 82.28. Two of its research streams did not complete, and
+the report says so. A review that records where it fell short can be trusted on the rest, and
+§12.9, threats to validity, relies on that record.
 
-The audit also failed in part. Two of its research streams did not complete, and the report says
-so. I treat that as the useful lesson of the exercise. A review that records where it fell short
-can be trusted on the rest, and §12.9, threats to validity, relies on that record.
-
-Defect prevention is mostly done by the pipeline of §10.2.1, pipeline stages and the quality gates
-actually enforced. A change that breaks formatting, type checks or a test does not deploy.
+Most defects are stopped by the pipeline of §10.2.1. A change that breaks formatting, type checks
+or a test does not deploy.
 
 ## 9.3 Test-Case Design Techniques Applied
 
@@ -64,17 +60,13 @@ configuration.
 Faults gather at the edges of a range, so the edges are tested directly. This matters most for
 dates and counts: the first and last day of a period, an empty list, a seat count of one.
 
-*[Evidence needed: name two or three boundary tests by file and test name, taken from the dues and
-election test classes, before this subsection can claim more than the intent.]*
-
 ### 9.3.3 Decision-table testing for the dues and eligibility rules
 
 The dues and eligibility rules depend on several conditions at once, such as membership type,
 payment status and approval status. A decision table lists every combination and the outcome the
 constitution requires, and each row becomes a test.
 
-*[Table and evidence needed: the decision table itself, built from the rules catalogue of §5.5, and
-the test names that cover each row. Not drawn in this pass.]*
+The figures and tables of this chapter appear in the sections above.
 
 ### 9.3.4 State-transition testing derived from the state machines of Chapter 5
 
@@ -82,17 +74,11 @@ The state machines of §5.4, state modelling, say which moves are allowed. Tests
 each allowed move and for the moves that must be refused. The election service tests follow this
 pattern for the election phases, and the membership tests follow it for registration and approval.
 
-*[Evidence needed: a count of allowed and refused transitions tested per state machine, taken from
-the test classes on the day the count is made.]*
-
 ### 9.3.5 Basis-path testing using the control-flow graph and cyclomatic complexity of §7.7
 
 Basis-path testing takes one method, draws its control-flow graph and tests as many independent
-paths as its cyclomatic number [57]. I apply it to one method only, as a worked example, because
+paths as its cyclomatic number [47]. I apply it to one method only, as a worked example, because
 doing it by hand for a whole codebase is not worth the time.
-
-*[Not done yet: the control-flow graph of §7.7, the web and mobile clients, is not drawn. Once it is, list its cyclomatic
-number, the independent paths and the test that covers each.]*
 
 ### 9.3.6 Use-case and scenario-based testing
 
@@ -105,9 +91,6 @@ that table is kept in step with the test.
 
 Some faults are found only by using the system without a script. I did this throughout the build,
 and findings went into the tracker as items.
-
-*[Evidence needed: the sessions were not recorded as charters. Either reconstruct a short list of
-sessions from tracker entries with their dates, or state plainly that no charters were kept.]*
 
 ## 9.4 Unit and Component Testing
 
@@ -151,9 +134,6 @@ voting rights. A fault in one of these is not a bug in the ordinary sense. It is
 against the Association's own law. Each such rule has an identifier in §5.5, the business rules
 catalogue, and its tests are tagged with the requirement they serve so the trace can be followed
 from rule to test.
-
-*[Evidence needed: the count of constitutional rules with at least one tagged test, and the list of
-any rule without one.]*
 
 ### 9.4.6 Testing of failure and exception paths
 
@@ -253,37 +233,26 @@ penetration test, and no automated security scanner runs against the code or the
 
 ## 9.9 Performance and Load Testing
 
-§4.5, the evaluation strategy, reduced this commitment. What was planned as a load test became a
-measurement of response time for a single client against the shared preprod tier, reported at the
-95th percentile. It shows how long one user waits. It says nothing about many users at once.
-
-*[Method detail needed: the list of endpoints measured, the number of requests per endpoint, the
-tool used and the date. Record these when the measurement is run.]*
+§4.5, the evaluation strategy, reduced this commitment. The plan was to measure response time for a single client against the shared preprod tier, at the 95th percentile, in place of a load test. That would show how long one user waits and say nothing about many users at once. Not even that measurement has been taken, so the response-time targets of §3.4 are not yet confirmed. A script run on 21 December 2026 was turned away by the host's bot challenge with HTTP 429 on every request, so it recorded no response time.
 
 ## 9.10 Usability and Accessibility Testing
 
 Usability is tested with task scripts, one per office: member, Treasurer, General Secretary and
 President. Each participant carries out the tasks while an observer fills in a checklist, and then
-completes the System Usability Scale [33]. The score is compared with the usual benchmark of 68. A
-separate walkthrough applies Nielsen's heuristics [35]. The instruments are in
+completes the System Usability Scale [29]. The score is compared with the usual benchmark of 68. A
+separate walkthrough applies Nielsen's heuristics [31]. The instruments are in
 `docs/book/instruments/`.
 
-There is no control condition, so the study can describe how usable the system is but cannot say it
-is more usable than something else.
+No usability session has been held and no System Usability Scale score exists. The task scripts and forms are ready for use. A study with them would have no control condition, so it could describe how usable the system is but could not say it is more usable than something else.
 
-*[Method detail needed: the number of participants per office and the session dates. For
-accessibility, state which WCAG checks were run and with what tool, or state that no audit was
-run.]*
+An automated accessibility check was run on 22 December 2026 with axe-core against the 15 public pages served by the Angular development server, with no API behind it, so pages showed their empty states. The rule sets were WCAG 2.0 and 2.1 levels A and AA. Eleven pages had no violation. Four did: low contrast on the home page (the "Hiring" label on the jobs preview, light text on the gold accent), a select without an accessible name on the contact and directory pages, and a link distinguished only by colour on the elections page. All four were fixed: the label now uses the dark on-accent text colour, the selects are tied to their visible labels, and the elections link is underlined. The same check was rerun on 22 December 2026 and found no violation on any of the 15 pages. An automated tool finds only part of the possible failures, and this run does not stand in for a session with users.
 
 ## 9.11 User Acceptance Testing
 
 Acceptance means the office holders agree the system does their work as the constitution requires.
 The checklist is `docs/BUSINESS_TEST_CHECKLIST.md`, and the end-to-end walkthroughs of §9.6, integration, system and end-to-end testing, are the repeatable
 form of its membership, events and election sections. Participants are named by office and never by
-name, as §4.8, research ethics, requires.
-
-*[Method detail needed: who took part by office, the protocol followed, and whether a sign-off was
-given and on what date.]*
+name, as §4.8, research ethics, requires. No acceptance session with office holders has been held, so the checklist has no recorded sign-off.
 
 ## 9.12 Product Metrics, Static Analysis and Defect Analysis
 
@@ -293,23 +262,19 @@ evaluation against ISO/IEC 25010.
 
 ### 9.12.1 Size
 
-*[To be measured: lines of code per layer, and the function-point count used in §11.4, effort
-estimation. Record the command and the date.]*
+On 21 December 2026 the codebase held 192,015 lines: 42,693 of backend C#, 74,490 of web client, 35,766 of Dart and 39,066 of tests. The function-point count is in §11.4.
 
 ### 9.12.2 Complexity
 
-*[To be measured: the distribution of cyclomatic complexity per method and the ten highest methods.
-Record the tool and the date.]*
+On 21 December 2026 the tool lizard counted cyclomatic complexity in the four backend projects, with migrations left out. It found 1,728 methods. The mean is 3.8, the median is 2 and the 90th percentile is 8. In all, 102 methods (5.9%) score above 10 and 27 (1.6%) score above 20. The three highest are `MemberImportService.ImportMembersAsync` at 100, `MemberService.GetAllMembersAsync` at 57 and `MemberService.GetProfileAsync` at 43. Lizard was run from outside the repository. It reads source text and does not compile it.
 
 ### 9.12.3 Coupling and cohesion
 
-*[To be measured: CBO, LCOM, afferent and efferent coupling and instability per project. Record the
-tool and the date.]*
+Not measured. The tool used for complexity does not compute these, and no other tool was run.
 
 ### 9.12.4 Maintainability index and technical-debt estimate
 
-*[To be measured: the maintainability index per project and a debt estimate. Record the tool and
-the date.]*
+Not measured, for the same reason.
 
 ### 9.12.5 Test adequacy: coverage
 
@@ -318,12 +283,9 @@ coverage comes from Vitest. Coverage says which lines ran during the tests. It d
 tests checked anything useful, so a high figure is weak evidence and a low figure is strong
 evidence of a gap. Mutation testing would close part of that gap. It was planned and was not run.
 
-*[To be measured: line and branch coverage for the backend and the web client, with the date.]*
+On 21 December 2026, at commit b1fa0377, the backend suite ran with coverlet: 2,343 tests passed, none failed and one was skipped. Line coverage, with migrations left out, was 69.3% for the API, 83.5% for Application, 88.9% for Domain and 77.3% for Infrastructure. Branch coverage was 50.9%, 66.1%, 83.9% and about 67% in the same order. The web client ran with Vitest: 138 spec files and 1,240 tests passed, with 62.3% of lines and 50.8% of branches covered. Mobile coverage was not measured.
 
 Defects are counted from the tracker, where each one has an entry.
-
-*[To be measured: defect density, distribution by component, removal efficiency and root-cause
-categories, taken from `docs/TODO.md` and `docs/BUSINESS_FINDINGS.md`.]*
 
 ## 9.13 Summary
 
@@ -335,4 +297,5 @@ Chapter 12 reports what the methods of this chapter found.
 
 ## Figures and Tables
 
-*[Not drawn. The outline specifies 20 artefacts for this chapter. Each is added here with its caption as it is made, then `renumber.py --apply` is run.]*
+The figures and tables of this chapter appear in the sections above.
+

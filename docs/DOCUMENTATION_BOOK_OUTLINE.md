@@ -73,7 +73,7 @@ tables" list under each chapter below are the *plan*. The book itself numbers in
 `docs/book/build/renumber.py` assigns and maintains, so a figure planned here as 6.14 carries whatever
 number its position gives it once written, and a planned figure that ends up in an appendix or is set
 as a table takes no figure number at all. Read this document for what the chapter should cover, and
-the book's own List of Figures for what it contains. Where the two disagree, the book is right.
+the book's own captions for what it contains. Where the two disagree, the book is right.
 
 **Conventions applied throughout the book**
 
@@ -96,13 +96,11 @@ the book's own List of Figures for what it contains. Where the two disagree, the
 - v. Abstract — 250–350 words: context, problem, method, artefact, evaluation, finding. The written abstract states its own word count, and the build checks the statement against the text
 - vi. Keywords
 - vii. Table of Contents
-- viii. List of Figures
-- ix. List of Tables
-- x. List of Listings
-- xi. List of Abbreviations and Acronyms
-- xii. Glossary of Domain Terms
-- xiii. Statement of Contributions — what is novel, what is engineering, what is reused
-- xiv. Ethics Statement and Data-Protection Declaration
+- viii. List of Listings
+- ix. List of Abbreviations and Acronyms
+- x. Glossary of Domain Terms
+- xi. Statement of Contributions — what is novel, what is engineering, what is reused
+- xii. Ethics Statement and Data-Protection Declaration
 
 ---
 
@@ -206,9 +204,7 @@ followed is stated in §2.2.
 - Figure 3.9 — Quality-attribute utility tree: attribute, refinement, scenario, with business-value and technical-risk annotations
 - Figure 3.10 — Requirements classification tree / FURPS+ breakdown
 - Figure 3.11 — Goal model linking stakeholder goals to system requirements
-- Table 3.1 — Functional requirement catalogue: ID, statement, source, priority, RQ link
-- Table 3.2 — Non-functional requirement catalogue by ISO 25010 characteristic, with measurable acceptance criteria
-- Table 3.3 — Use-case descriptions (actor, preconditions, main flow, alternates, exceptions, postconditions) for the ten highest-value cases; the remainder in `docs/SRS.md`
+- Table 3.3 — Use-case descriptions (actor, preconditions, main flow, alternates, exceptions, postconditions) for four of the highest-value cases
 - Table 3.4 — Requirements Traceability Matrix: requirement → use case → design element → implementation artefact → test case, carried forward and closed in Chapter 12
 - Table 3.9 — As-built domain specifications under `docs/specs/`: user stories, functional requirements and open clarifications per domain
 

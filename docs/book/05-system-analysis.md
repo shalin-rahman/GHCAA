@@ -18,7 +18,7 @@ Object-oriented analysis answers a different question well: what the persistent 
 are, what they are responsible for, and how they collaborate. A CRC card for `Member` or
 `GovernanceService` says something a data-flow diagram cannot, namely who else has to be involved
 before an operation can complete. The two views are kept complementary rather than merged into one
-notation, because the literature on this point is itself divided [46], and forcing a single diagram to
+notation, because the literature on this point is itself divided [36], and forcing a single diagram to
 answer both questions tends to produce a diagram that answers neither well.
 
 A third view, state modelling, is needed because three of this system's central objects, being the
@@ -30,12 +30,11 @@ explicit, so §5.4 draws it separately.
 
 ### 5.2.1 Context level
 
-Figure 5.1 is the same boundary as Figure 1.1, redrawn here because this chapter, not Chapter 1, is
-where the boundary starts to be decomposed.
+The boundary is the one drawn in Figure 1.1, and this chapter starts to decompose it.
 
 ### 5.2.2 Level 1 decomposition
 
-Figure 5.2 decomposes the platform into seven processes, each corresponding to a subsystem named in
+Figure 5.1 decomposes the platform into seven processes, each corresponding to a subsystem named in
 the use-case model of §3.5, and four persistent data stores. The stores are drawn at the level a
 data-flow diagram uses them, which is coarser than the seventy-one mapped entities of §5.6; D1 Member
 Records, for instance, stands for the member, academic-record, professional-record and
@@ -44,11 +43,9 @@ unit.
 
 ### 5.2.3 Level 2 decompositions of the critical processes
 
-Three processes are decomposed to Level 2 here: payment processing in Figure 5.3, membership
-approval in Figure 5.4, and constitution publication in Figure 5.5. These were chosen because each hides a decision inside it that the Level 1
-diagram cannot show and that later chapters depend on. Authentication and OTP verification is
-represented instead as the sequence diagram of Figure 5.15, and the election-administration process
-as the BPMN diagram of Figure 5.10, because in both cases the property that matters is the ordering
+Payment processing, membership approval and constitution publication are decomposed to Level 2 in prose below. Each hides a decision the Level 1 diagram cannot show and later chapters depend on. Authentication and OTP verification is
+represented instead as the sequence diagram of Figure 5.7, and the election-administration process
+as the BPMN diagram of Figure 5.4, because in both cases the property that matters is the ordering
 and timing of an interaction across roles rather than the transformation of data, which a data-flow
 diagram is not the right notation to carry. Table 5.3 gives the process specification for each
 numbered process in those three diagrams, and Table 5.4 the data stores they read and write.
@@ -62,12 +59,7 @@ short list of recurring nouns: member, application, payment, event, post, consti
 vote. Each survived as a persistence-bearing analysis class. Verbs attached to those nouns, being
 apply, approve, declare, verify, register, publish, vote and supersede, became the operations
 attached to the services of §5.3.2 rather than to the domain objects themselves in every case; a
-`Member` does not approve itself, an administrator does, acting through `MemberService`. That
-division, of state living on the domain object and the decision to change it living on a service, is
-the reason the design pattern discussion of §6.9.16 calls the model anaemic rather than rich, and
-§6.9.19 records that this was noticed and deliberately not corrected everywhere, because a richer
-domain model would have moved authorisation logic out of the layer where the API can enforce it
-uniformly.
+`Member` does not approve itself, an administrator does, acting through `MemberService`. State lives on the domain object, and the decision to change it lives on a service. That division is why §6.9.16 on design patterns calls the model anaemic and not rich. §6.9.19 records that this was noticed and deliberately not corrected everywhere. A richer domain model would have moved authorisation logic out of the layer where the API can enforce it uniformly.
 
 ### 5.3.2 CRC Modelling
 
@@ -79,18 +71,10 @@ DC-03 enforcement discussed in §5.5.
 ### 5.3.3 Analysis class relationships
 
 The relationships among these classes, at the level appropriate to analysis rather than to design,
-are drawn in Figure 3.8 already and are not repeated here; §6.3 and Figure 6.9 give the design-level
-version once persistence and DTO boundaries are added.
+are drawn in Figure 3.3 already and are not repeated here; §6.3 gives the design-level version once persistence and DTO boundaries are added.
 
-The behaviour is modelled in three activity diagrams, for the flows where a decision is taken by a person rather than by code:
-registration and administrative approval in Figure 5.6, payment declaration and verification in
-Figure 5.7, and event registration with its waitlist in Figure 5.8. Figure 5.9 redraws the amendment
-vote as a swimlane diagram, because there the interesting property is which role may act at which
-point rather than the sequence itself, and Figure 5.10 gives the election cycle in BPMN, whose
-audience is the Association's officers rather than engineers. Four sequence diagrams follow: login
-with one-time password and token issue in Figure 5.15, event registration in Figure 5.16, payment
-declaration and verification in Figure 5.17, and real-time notification over SignalR in Figure 5.18.
-Figure 5.19 draws token lifetime and the refresh window to scale. Each is discussed at the point it
+The behaviour is modelled in two activity diagrams, for the flows where a decision is taken by a person rather than by code: registration and administrative approval in Figure 5.2 and payment declaration and verification in Figure 5.3. Figure 5.5 redraws the election cycle in BPMN, whose
+audience is the Association's officers rather than engineers. Two sequence diagrams follow: login with one-time password and token issue in Figure 5.7, and payment declaration and verification in Figure 5.8. Each is discussed at the point it
 is first needed in §5.4 and §5.5 rather than in a separate narrative here, so that a diagram sits
 next to the rule it illustrates.
 
@@ -100,7 +84,7 @@ Four state machines are drawn, and all four are read directly from an enumeratio
 the code rather than invented for the diagram; `Enums.cs` is authoritative and the diagrams follow
 it, not the reverse.
 
-**Member** (Figure 5.11) moves through `MembershipStatus`: `Applied`, `Active`,
+**Member** (Figure 5.5) moves through `MembershipStatus`: `Applied`, `Active`,
 `InactivePayment`, `InactiveResigned`, `Terminated`, `Rejected`. Every transition away from `Applied`
 or `Active` is guarded, and DC-07's disciplinary procedure means the transition to `Terminated`
 carries a reason recorded in `MembershipHistory`, whose `ChangedFrom`, `ChangedTo`, `ChangedByAdminId`
@@ -109,13 +93,12 @@ and `Reason` fields exist for exactly this purpose. There is no transition direc
 `Terminated`, and the two are kept distinct because DC-07's appeal right attaches to the second and
 not obviously to the first.
 
-**Event lifecycle and registration** (Figure 5.14 draws the event's own states; the registration
-states below are modelled alongside because the transition rule is identical in shape) moves through `EventRegistrationStatus`: `Pending`, `Approved`, `Rejected`,
+**Event lifecycle and registration** (registration states below) moves through `EventRegistrationStatus`: `Pending`, `Approved`, `Rejected`,
 `Waitlisted`. The waitlist promotion this diagram implies is FIFO by registration time, read directly
 from `EventService`'s `.OrderBy(r => r.RegisteredAt)` when a place is released, which is FR-15 as
 executable code rather than as a description of intended behaviour.
 
-**Constitution** (Figure 5.13) has only two states in the persisted model, `IsActive = true` and
+**Constitution** has only two states in the persisted model, `IsActive = true` and
 `IsActive = false` with a `SupersededDate` set, but the invariant DC-16 depends on, that exactly one
 row is active at any time, is not a state a diagram can show by itself; it is enforced procedurally
 by `ConstitutionSeeder.SyncAsync` at boot, which supersedes rather than deletes a prior version so
@@ -125,15 +108,11 @@ vocabulary to the two-column persisted representation is stated in the diagram's
 left implicit.
 
 **Payment** moves through `PaymentStatus`: `Pending`, `Completed`, `Failed`, `Refunded`, which is the
-gateway-facing state; the member-facing declaration described in FR-22 is a separate, simpler
-unverified-to-verified transition recorded on `PaymentHistory` rather than on this enumeration, and
-Figure 5.12 draws both because the two are easy to conflate and the ledger rule of FR-25 depends on
-keeping them apart: an unverified declaration is not yet a `FinancialRecord`, and once a
-`FinancialRecord` exists it is not edited, only corrected by a compensating entry.
+gateway-facing state. The member-facing declaration of FR-22 is a separate, simpler step from unverified to verified, recorded on `PaymentHistory` and not on this enumeration. Figure 5.6 draws both because they are easy to confuse, and the ledger rule of FR-25 depends on keeping them apart. An unverified declaration is not yet a `FinancialRecord`. Once a `FinancialRecord` exists it is not edited, only corrected by a compensating entry.
 
 ## 5.5 Business Rules Catalogue
 
-Table 5.1 is the same sixteen domain constraints Table 3.6 stated, restated here with the actual
+Table 5.1 is the same sixteen domain constraints §3.7 stated, restated here with the actual
 enforcement location rather than the requirement identifier, because a rule catalogue that a reviewer
 cannot use to find the code is not doing the job the honesty rule in the front matter requires.
 
@@ -173,7 +152,7 @@ the shipped code actually checks.
 
 ### 5.6.1 Conceptual to logical progression
 
-The conceptual model is the domain class diagram of Figure 3.8; the logical model is the
+The conceptual model is the domain class diagram of Figure 3.3; the logical model is the
 seventy-two `DbSet` properties on `ApplicationDbContext`, one per mapped entity, defined at analysis
 level in Table 5.4, which Chapter 6's
 data design and entity-relationship diagram take as their starting point. Nothing in that progression
@@ -213,24 +192,7 @@ architecture and design that realise it.
 
 ## Figures and Tables
 
-### Figure 5.1 — DFD Level 0 (context). In and out are relative to the platform
-
-```mermaid
-flowchart TB
-    G([Guest]):::ext
-    M([Member]):::ext
-    A([Officer / Admin]):::ext
-    EC([Election Commission]):::ext
-    P((0<br/>GHCAA Platform)):::sys
-    G <-->|"in: application<br/>out: status, public content"| P
-    M <-->|"in: profile, declaration, vote<br/>out: receipt, notices, results"| P
-    A <-->|"in: approval, verification<br/>out: queues, ledger"| P
-    EC <-->|"in: voter roll request<br/>out: voter roll"| P
-    classDef ext fill:#eef,stroke:#446
-    classDef sys fill:#ffe9b3,stroke:#8a6d1f,stroke-width:2px
-```
-
-### Figure 5.2 — DFD Level 1
+### Figure 5.1 — DFD Level 1
 
 ```mermaid
 flowchart TB
@@ -267,70 +229,6 @@ flowchart TB
     classDef ext fill:#eef,stroke:#446
 ```
 
-### Figure 5.3 — DFD Level 2: Payment processing
-
-```mermaid
-flowchart TB
-    subgraph R1[" "]
-      direction LR
-      M([Member]):::ext --> P41[4.1 Declare payment, evidence] --> D21[(Unverified declarations)] --> P42[4.2 Review queue, oldest first]
-      A([Officer]):::ext --> P42
-    end
-    subgraph R2[" "]
-      direction LR
-      P43{4.3 Matches due?} -->|yes| P45[4.5 Post verified FinancialRecord] --> D22[(Ledger, append-only)]
-      P45 --> P46[4.6 Issue receipt] --> M2([Member]):::ext
-      P43 -->|no| P44[4.4 Reject, reason recorded]
-    end
-    R1 --> R2
-    style R1 fill:none,stroke:none
-    style R2 fill:none,stroke:none
-    classDef ext fill:#eef,stroke:#446
-```
-
-### Figure 5.4 — DFD Level 2: Membership approval
-
-```mermaid
-flowchart TB
-    subgraph R1[" "]
-      direction LR
-      G([Guest]):::ext --> P11[1.1 Submit application] --> D11[(Applications: Applied)] --> P12[1.2 Review, 30-day flag, DC-08]
-      A([Officer]):::ext --> P12
-    end
-    subgraph R2[" "]
-      direction LR
-      P13{1.3 Approve?} -->|yes| P14[1.4 Assign number, set Active] --> P15[1.5 Raise first dues, FR-19] --> D12[(Membership dues)]
-      P14 --> D13[(Member records)]
-      P13 -->|no| P16[1.6 Set Rejected, reason] --> D13
-    end
-    R1 --> R2
-    style R1 fill:none,stroke:none
-    style R2 fill:none,stroke:none
-    classDef ext fill:#eef,stroke:#446
-```
-
-### Figure 5.5 — DFD Level 2: Constitution publication
-
-```mermaid
-flowchart TB
-    subgraph R1[" "]
-      direction LR
-      T([publish_constitution.py]):::ext --> P61[6.1 Extract PDF, rewrite seed] --> D61[(Seed/constitution.json)] --> P62[6.2 ConstitutionSeeder.SyncAsync]
-      B([Program.cs at boot]):::ext --> P62
-    end
-    subgraph R2[" "]
-      direction LR
-      P63{6.3 Version?} -->|new| P64[6.4 Insert, IsActive] --> D62[(Constitutions)]
-      P63 -->|changed| P65[6.5 Refresh text in place] --> D62
-      P63 -->|superseded, kept| P66[6.6 Set SupersededDate] --> D62
-      D62 --> P67[6.7 Read active row] --> R([Public / Member]):::ext
-    end
-    R1 --> R2
-    style R1 fill:none,stroke:none
-    style R2 fill:none,stroke:none
-    classDef ext fill:#eef,stroke:#446
-```
-
 ### Table 5.2 — CRC card set for the analysis classes with the widest collaboration surface
 
 | Class | Responsibilities | Collaborators |
@@ -344,7 +242,7 @@ flowchart TB
 
 
 
-### Figure 5.6 — Activity diagram: registration and administrative approval
+### Figure 5.2 — Activity diagram: registration and administrative approval
 
 ```mermaid
 flowchart TB
@@ -364,7 +262,7 @@ flowchart TB
     style R2 fill:none,stroke:none
 ```
 
-### Figure 5.7 — Activity diagram: payment declaration and verification
+### Figure 5.3 — Activity diagram: payment declaration and verification
 
 ```mermaid
 flowchart TB
@@ -382,40 +280,7 @@ flowchart TB
     style R2 fill:none,stroke:none
 ```
 
-### Figure 5.8 — Activity diagram: event registration with waitlist
-
-```mermaid
-flowchart LR
-    S([Start]) --> C1[Member registers for event]
-    C1 --> C2{Capacity reached?}
-    C2 -->|no| C3[Status Approved] --> E([End])
-    C2 -->|yes, HasWaitlist| C4[Status Waitlisted, by RegisteredAt] --> E
-    C2 -->|yes, no waitlist| C5[Registration refused] --> E
-    C6[A place is released] --> C7[Promote head of waitlist, FIFO] --> C3
-```
-
-### Figure 5.9 — Swimlane activity diagram: constitution amendment vote
-
-```mermaid
-flowchart TB
-    subgraph EC["EC Member"]
-      direction LR
-      L1[Open amendment proposal] --> L2[Circulate 14 days minimum]
-    end
-    subgraph MEM["Voting Member"]
-      direction LR
-      L3[Read proposal] --> L4[Cast vote: for / against]
-    end
-    subgraph SYS["System"]
-      direction LR
-      L5[Check voting tier] -->|pass| L6[Check no prior vote] -->|pass| L7[Record AmendmentVote] --> L8[Count, two-thirds reached?]
-      L5 -->|fail| REFUSE[Vote refused]
-      L6 -->|fail| REFUSE
-    end
-    EC --> MEM --> SYS
-```
-
-### Figure 5.10 — BPMN process diagram of the election cycle
+### Figure 5.4 — BPMN process diagram of the election cycle
 
 ```mermaid
 flowchart LR
@@ -432,7 +297,7 @@ flowchart LR
     B7 --> B8
 ```
 
-### Figure 5.11 — State-machine diagram: member lifecycle
+### Figure 5.5 — State-machine diagram: member lifecycle
 
 ```mermaid
 stateDiagram-v2
@@ -448,7 +313,7 @@ stateDiagram-v2
     Rejected --> [*]
 ```
 
-### Figure 5.12 — State-machine diagram: payment and declaration
+### Figure 5.6 — State-machine diagram: payment and declaration
 
 ```mermaid
 stateDiagram-v2
@@ -467,33 +332,7 @@ stateDiagram-v2
     }
 ```
 
-### Figure 5.13 — State-machine diagram: constitution version
-
-```mermaid
-stateDiagram-v2
-    [*] --> Draft
-    Draft --> Active : ratified, effective date reached,<br/>ConstitutionSeeder inserts
-    Active --> Superseded : later version becomes Active,<br/>SupersededDate set
-    Superseded --> [*]
-    note right of Active
-        Exactly one row IsActive = true
-        at any time, enforced by
-        ConstitutionSeeder.SyncAsync, not
-        by a database constraint (§6.5.2)
-    end note
-```
-
-### Figure 5.14 — State-machine diagram: event lifecycle
-
-```mermaid
-stateDiagram-v2
-    [*] --> Draft
-    Draft --> Published : officer publishes
-    Published --> Archived : officer archives<br/>or event date passes
-    Archived --> [*]
-```
-
-### Figure 5.15 — Sequence diagram: login with OTP, token issue
+### Figure 5.7 — Sequence diagram: login with OTP, token issue
 
 ```mermaid
 sequenceDiagram
@@ -510,29 +349,7 @@ sequenceDiagram
     Note over M,API: Registration/reset path instead calls OtpService,<br/>which issues a single-use, time-limited code
 ```
 
-### Figure 5.16 — Sequence diagram: event registration
-
-```mermaid
-sequenceDiagram
-    participant M as Member
-    participant C as EventsController
-    participant S as EventService
-    participant DB as DbContext
-    M->>C: POST /api/events/(id)/register
-    C->>S: RegisterAsync(event, member)
-    S->>DB: count occupying<br/>registrations
-    alt capacity available
-        S->>DB: insert Approved registration
-    else capacity reached, HasWaitlist
-        S->>DB: insert Waitlisted registration
-    else capacity reached, no waitlist
-        S-->>C: refused
-    end
-    S-->>C: registration result
-    C-->>M: 200 / 409
-```
-
-### Figure 5.17 — Sequence diagram: payment declaration and verification
+### Figure 5.8 — Sequence diagram: payment declaration and verification
 
 ```mermaid
 sequenceDiagram
@@ -549,31 +366,6 @@ sequenceDiagram
     S->>S: amount vs<br/>originating due
     S->>S: post FinancialRecord,<br/>append-only
     S-->>A: 200, receipt
-```
-
-### Figure 5.18 — Sequence diagram: real-time notification over SignalR
-
-```mermaid
-sequenceDiagram
-    participant S as Any service<br/>(e.g. MemberService)
-    participant H as NotificationHub
-    participant C as Client (Web/Mobile)
-    C->>H: connect, auto-join User_{id}
-    S->>H: Clients.Group(User_{id}).SendAsync(event)
-    H-->>C: push notification
-    Note over S,C: Admin broadcast uses the Admins group.<br/>Batch and department targeting use Batch_(name) and Dept_(name)
-```
-
-### Figure 5.19 — Timing diagram: token lifetime and refresh window
-
-```mermaid
-sequenceDiagram
-    participant U as User session
-    Note over U: t = 0: access token issued, expires t = 60 min
-    Note over U: refresh token issued, expires t = 7 days,<br/>stored server-side as SHA-256 hash
-    Note over U: t = 55 min: client refreshes proactively
-    Note over U: t = 60 min: expired access token rejected<br/>if refresh did not occur
-    Note over U: any credential/role/status change:<br/>SecurityStampMiddleware invalidates<br/>immediately, before natural expiry
 ```
 
 ### Table 5.3 — Process specifications for the Level-2 processes

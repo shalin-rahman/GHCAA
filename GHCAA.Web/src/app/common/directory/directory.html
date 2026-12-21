@@ -15,8 +15,8 @@
                 </div>
             </div>
             <div class="filter-group">
-                <label>Batch / Year</label>
-                <select [(ngModel)]="filters.year" (change)="search()">
+                <label for="dir-year">Batch / Year</label>
+                <select id="dir-year" [(ngModel)]="filters.year" (change)="search()">
                     <option [ngValue]="null">All Batches</option>
                     @for (year of years(); track year) {
                     <option [ngValue]="year">{{ year }}</option>
@@ -26,8 +26,8 @@
             <!-- Anonymous visitors get name and batch only, so the other filters would do nothing. -->
             @if (!publicListing) {
             <div class="filter-group">
-                <label>Blood Group</label>
-                <select [(ngModel)]="filters.bloodGroup" (change)="search()">
+                <label for="dir-blood">Blood Group</label>
+                <select id="dir-blood" [(ngModel)]="filters.bloodGroup" (change)="search()">
                     <option value="">All Groups</option>
                     <option value="APositive">A+</option>
                     <option value="ANegative">A-</option>
@@ -40,8 +40,8 @@
                 </select>
             </div>
             <div class="filter-group">
-                <label>Professional Sector</label>
-                <select [(ngModel)]="filters.sector" (change)="search()">
+                <label for="dir-sector">Professional Sector</label>
+                <select id="dir-sector" [(ngModel)]="filters.sector" (change)="search()">
                     <option value="">All Sectors</option>
                     @for (s of sectors(); track s) {
                     <option [value]="s">{{ s }}</option>
@@ -49,8 +49,8 @@
                 </select>
             </div>
             <div class="filter-group">
-                <label>Category</label>
-                <select [(ngModel)]="filters.category" (change)="search()">
+                <label for="dir-category">Category</label>
+                <select id="dir-category" [(ngModel)]="filters.category" (change)="search()">
                     <option value="">All Categories</option>
                     @for (cat of memberCategories(); track cat.value) {
                     <option [value]="cat.value">{{ cat.label }}</option>
@@ -58,8 +58,8 @@
                 </select>
             </div>
             <div class="filter-group">
-                <label>Membership Type</label>
-                <select [(ngModel)]="filters.membershipType" (change)="search()">
+                <label for="dir-type">Membership Type</label>
+                <select id="dir-type" [(ngModel)]="filters.membershipType" (change)="search()">
                     <option value="">All Types</option>
                     <!-- 35.3: was a hardcoded list ending at Advisory, which silently hid Guest
                          members from the directory. 62.33: now sourced from

@@ -10,12 +10,7 @@ not belong in the chapter.
 
 ## 8.1 Security Objectives and Assumptions
 
-The security work in this system answers to NFR-S1 through NFR-S8 of §3.4: ASVS level 2 conformance
-with every gap recorded rather than hidden (NFR-S1), adaptive password hashing (NFR-S2), rate limiting
-on authentication and API traffic (NFR-S3), uniqueness of national identity number, mobile number and
-email enforced at the database (NFR-S4), session invalidation within one request of a credential or
-status change (NFR-S5), no cross-member disclosure by role or ownership (NFR-S6), validated and
-isolated file uploads (NFR-S7), and server-side sanitisation of member-supplied rich text (NFR-S8).
+The security work answers to NFR-S1 through NFR-S8 of §3.4. They are: ASVS level 2 conformance with every gap recorded (NFR-S1); adaptive password hashing (NFR-S2); rate limiting on authentication and API traffic (NFR-S3); database-enforced uniqueness of national identity number, mobile number and email (NFR-S4); session invalidation within one request of a credential or status change (NFR-S5); no cross-member disclosure by role or ownership (NFR-S6); validated and isolated file uploads (NFR-S7); and server-side sanitisation of member-supplied rich text (NFR-S8).
 Chapter 9's security testing, §9.8, is what checks these were met; this chapter states what was
 built to meet them and what was not.
 
@@ -33,15 +28,13 @@ bad faith, which is a governance question, not a control this chapter can supply
 credential and no cardholder data touch the system in production. §8.7 gives the security reasoning
 this assumption rests on.
 
-**The platform is not the returning officer.** §2.7 sets out why the system supports governance —
-publishing the constitution, maintaining the voter roll, running amendment votes and member polls —
-without conducting a binding election with the evidentiary guarantees Bernhard et al. require of one
-[27]. §8.8 restates the boundary this draws for security purposes specifically: what a poll result
+**The platform is not the returning officer.** §2.7 sets out why the system supports governance (publishing the constitution, maintaining the voter roll, running amendment votes and member polls) without conducting a binding election with the evidentiary guarantees Bernhard et al. require of one
+[24]. §8.8 restates the boundary this draws for security purposes specifically: what a poll result
 here is trusted to mean, and what it is not.
 
 ## 8.2 Threat Modelling (STRIDE)
 
-The model in Table 8.1 follows Shostack's STRIDE decomposition [26]: each row names a threat category,
+The model in Table 8.1 follows Shostack's STRIDE decomposition [23]: each row names a threat category,
 the asset and entry point it applies to, and the control that answers it, with a pointer to where that
 control lives in the code. The assets are member personal data (NID, date of birth, contact details,
 photographs), financial records (dues, payment history, payment-proof images), governance records
@@ -52,15 +45,12 @@ file server, and the two upload roots described in §8.5.
 Figure 8.1 draws the same boundaries as a data-flow diagram: the browser and mobile clients outside
 the trust boundary, the middleware pipeline as the checkpoint every request crosses before reaching a
 controller, and the database and file store as the two stores an attacker who defeats the pipeline
-would reach. Figure 8.5 later in this chapter shows one path through that pipeline in sequence form,
-for the specific case of a request that is rejected. Figure 8.2 traces the same threats to a concrete
+would reach.  Figure 8.2 traces the same threats to a concrete
 goal, an attacker after account takeover or a fraudulent payment credit, as an attack tree rather than
-a data-flow diagram. Figure 8.6 lays the controls answering these threats out as the layers a request
-must pass through in order, from the network up to the audit record.
+a data-flow diagram. The controls answering these threats are set out in §8.3 to §8.10.
 
 Two entries in Table 8.1 are marked partial rather than closed. Repudiation of governance actions
-carried out through `GovernanceService` — ending a committee member's term, recording a poll result —
-relies on the acting admin id being recorded on the row (§8.10's Class A discipline), not on a
+carried out through `GovernanceService` (ending a committee member's term, recording a poll result) relies on the acting admin id being recorded on the row (§8.10's Class A discipline), not on a
 cryptographic signature over the action, so a compromised admin account can repudiate less
 convincingly than it could forge. Denial of service against the two SignalR hubs has no rate limit of
 its own; the global rate limiter of §8.6 covers the HTTP surface, and the hubs are reachable
@@ -71,8 +61,8 @@ writing. Both are carried into Table 8.5, the residual risk register.
 
 Three threats against the session model are named here; §7.8 has the mechanism and the code for each.
 
-A JWT normally stays valid until it expires, so the threat is a token that should be dead — because
-the account was disabled, the password changed, or a security response demanded it — but is not,
+A JWT normally stays valid until it expires, so the threat is a token that should be dead (because
+the account was disabled, the password changed, or a security response demanded it) but is not,
 simply because it has not yet reached its expiry. The control is `SecurityStampMiddleware`
 (§7.8), which checks a rotating stamp against the database on every request and rejects the token the
 moment the two disagree, so revocation does not wait on token lifetime.
@@ -96,190 +86,61 @@ Authorisation has two independent layers, and NFR-S6 is met only where both agre
 carry a permitted role, and, for anything scoped to one member's own data, the caller must own the
 resource it names.
 
-**Role layer.** `GHCAA.Domain/Constants.cs` (lines 7-9) declares three roles: `SuperAdmin`, `Admin`
-and `Member`. `ServiceExtensions.AddAppAuthorization` (`GHCAA.API/Extensions/ServiceExtensions.cs`,
-lines 73-91) registers three cumulative policies from them — `SuperAdminOnly` accepts only
-`SuperAdmin`; `AdminOnly` accepts `SuperAdmin` or `Admin`; `MemberOnly` accepts any of the three roles
-— so an officer inherits an ordinary member's access rather than the two being separate grants that
-could drift apart. The same method sets a `FallbackPolicy` requiring an authenticated user for any
-endpoint that names no policy of its own (ticket 3d), so a controller action added without an explicit
-`[Authorize]` attribute is rejected by default rather than left open by omission. Figure 8.3 draws the
-three roles against the capability groups they reach; Table 8.2 gives the same mapping as a checklist.
+**Role layer.** Three roles exist: `SuperAdmin`, `Admin` and `Member`. Three cumulative policies are built from them. `SuperAdminOnly` accepts only `SuperAdmin`, `AdminOnly` accepts `SuperAdmin` or `Admin`, and `MemberOnly` accepts all three, so an officer inherits a member's access instead of holding a separate grant that could drift. A fallback policy requires an authenticated user on any endpoint that names no policy, so an action added without `[Authorize]` is refused by default. Table 8.2 gives the roles against the capability groups they reach.
 
-**Ownership layer.** A role check alone would let any `Member` read any other member's payment
-history or profile fields, which NFR-S6 forbids. Endpoints that return or modify one member's data
-compare the resource's owning member id against the id carried in the caller's own token as well,
-independently of role, before either masking the response (§8.9) or refusing it outright.
-§9.7's authorisation test suite is what exercises this against an unentitled principal; this section
-states that the check exists and where the two roles it depends on are defined, not that it has been
-measured — that measurement belongs to Chapter 9.
+**Ownership layer.** A role check alone would let any `Member` read another member's payment history or profile, which NFR-S6 forbids. Endpoints that return or change one member's data also compare the resource's owner with the id in the caller's own token, before the response is masked (§8.9) or refused. §9.7's authorisation tests exercise this against an unentitled principal. This section states that the check exists, not that it has been measured.
 
-**Communication history is scoped the same way.** `EmailLog` carries a `RecipientMemberId`, added
-alongside `Channel` and `DeliveryScope` in the migration
-`20260921032243_AddCommunicationVisibility.cs`, so that every logged email or SMS names the member it
-was sent to. `MemberCommunicationsController.GetMine` (`GHCAA.API/Controllers/MemberCommunicationsController.cs`,
-lines 13-21) never takes a member id from the request: it reads the caller's own id off the
-authenticated token through `CurrentMemberIdRaw()` and passes that value into
-`CommunicationService.GetLogsForMemberAsync` (`GHCAA.Infrastructure/Services/CommunicationService.cs`,
-lines 212-235), whose query filters `EmailLogs` on `RecipientMemberId == memberId` before it ever
-reaches the database. A member therefore has no parameter to alter to reach another member's
-communications, and the endpoint the mobile and web history screens call is `GET
-/api/communications/me`, not a member-id route. The one place a communication log can be fetched by an
-arbitrary member id is `CommunicationController.GetMemberLogs`
-(`GHCAA.API/Controllers/CommunicationController.cs`, lines 42-46), which sits under the controller's
-`[Authorize(Policy = Constants.Policies.AdminOnly)]` attribute and is unreachable by a plain `Member`
-token. The two facts together, own-identity scoping on the member route and role gating on the admin
-route, are what NFR-S9 requires and what makes a member's outbound-communication history a
-member-only view rather than a membership-wide one.
+**Communication history** is scoped the same way. Every logged email or SMS carries the id of the member it was sent to. The member route never takes a member id from the request. It reads the caller's id from the token and filters on it, so there is no parameter to alter to reach another member's messages. The one route that fetches logs for an arbitrary member sits under the admin policy and is unreachable with a member token. Together these meet NFR-S9.
 
 **Design consequence.** Two roles rather than a finer-grained permission table is a deliberate choice
 recorded as one of the anti-patterns considered and remediated in §6.9.19: a permission-per-feature
 matrix was judged unnecessary complexity for an association run by one maintainer, at the cost that a
-future need to grant a narrower administrative capability — treasurer access without member-approval
-access, for instance — would currently require a new role rather than a new permission flag.
+future need to grant a narrower administrative capability (treasurer access without member-approval
+access, for instance) would currently require a new role rather than a new permission flag.
 
 ## 8.5 Input Validation, Output Sanitisation and File Uploads
 
-NFR-S8 requires member-supplied rich text to be sanitised on the server before storage, not only
-filtered on the client, because a client-side filter protects nothing against a request sent directly
-to the API. Three services hold a shared, statically-constructed `HtmlSanitizer` instance and run
-every rich-text field through it before the value reaches the database: `NewsService` (news article
-bodies), `SiteContentService` (editable site content blocks) and `ForumService` (forum posts and
-replies) — the three surfaces in the system where a member or officer supplies HTML rather than plain
-text. The sanitisation calls in `NewsService` and `SiteContentService` are tagged to ticket 24.42; the
-`ForumService` call is tagged "1d". A static, shared instance rather than one constructed per call was
-a deliberate choice: `HtmlSanitizer`'s allowed-tag configuration is fixed once and cannot drift between
-call sites.
+NFR-S8 requires member-supplied rich text to be sanitised on the server before storage, because a client-side filter protects nothing against a request sent straight to the API. Three services run every rich-text field through one shared, statically built HTML sanitiser before it reaches the database: news article bodies, editable site content blocks, and forum posts and replies. These are the only surfaces where a member or officer supplies HTML. A single shared instance keeps the allowed-tag list from drifting between call sites.
 
-This closes the stored-XSS threat for the three rich-text surfaces named above. It does not, by
-itself, cover every field in the system: plain-text fields (names, addresses, messages) are not passed
-through `HtmlSanitizer`, on the reasoning that a plain-text field rendered as plain text in Angular's
-templates is not a script-injection vector the same way rich HTML is — Angular escapes interpolated
-text by default. That reasoning has not been independently verified against every template in
-`GHCAA.Web` for this chapter, so it is recorded as a gap in Table 8.5 rather than assumed closed.
+This closes stored XSS for those three surfaces. Plain-text fields (names, addresses, messages) are not sanitised, on the reasoning that Angular escapes interpolated text by default. That reasoning has not been checked against every template, so it is recorded as a gap in Table 8.5 and not assumed closed.
 
-Uploaded files are input too. NFR-S7 requires an uploaded file to be validated by declared type, actual content, and size, and
-stored outside the web root, served only through an endpoint that authorises the request. Two
-services divide that work.
+Uploaded files are input too. NFR-S7 requires validation by declared type, actual content and size, storage outside the web root, and serving only through an endpoint that authorises the request. Two services divide the work.
 
-`FileValidationService` (`GHCAA.Infrastructure/Services/FileValidationService.cs`) runs four checks
-before a file is accepted: the file is non-empty and under the configured size limit; its declared
-`Content-Type` is on an allowlist that differs by category (images only for photographs, images plus
-PDF for documents, only the OOXML spreadsheet type for spreadsheets); its filename extension is on a
-matching allowlist, checked independently of the declared content type (lines 34-38 record the reason
-— a genuine JPEG uploaded as `x.html` with `Content-Type: image/jpeg` would otherwise pass every
-earlier check and be served back as `text/html` from the application's own origin, an HTML-injection
-route); and its first bytes match the magic-byte signature for the type it claims to be (JPEG, PNG,
-WEBP, PDF and the XLSX zip-container signature are each checked explicitly in `MatchesSignature`,
-lines 64-84). A file that passes the content-type and extension checks but whose bytes do not match
-either is rejected regardless of what its name or header claim.
+The validation service runs four checks before a file is accepted. The file must be non-empty and under the size limit. Its declared content type must be on an allowlist for its category. Its extension must be on a matching allowlist, checked on its own, because a genuine JPEG named `x.html` would otherwise pass and be served back as `text/html` from the application's own origin. Its first bytes must match the signature for the type it claims (JPEG, PNG, WEBP, PDF, or the XLSX zip container). A file that fails any check is rejected whatever its name or header claim.
 
-`LocalFileStorageService` (`GHCAA.Infrastructure/Services/LocalFileStorageService.cs`) then decides
-where the accepted file is written. `IsSecureType` (lines 66-73, ticket 29B.6) routes `Certificate`,
-`PaymentProof` and `Signature` uploads to a separate secure root outside the publicly served uploads
-tree, on the reasoning that a certificate, a payment receipt or a signature image is either sensitive
-or forgeable and neither belongs behind an unauthenticated static-file route; every other upload type
-goes to the public root. The constructor (lines 36-55, ticket 82.51) checks at startup that the secure
-root does not resolve inside the web root and throws `InvalidOperationException` if it does, so a
-future configuration change that would silently expose Certificate/PaymentProof/Signature files
-through the static-files route fails loudly at boot rather than exposing them in production. Stored
-filenames are randomised with `Guid.NewGuid():N` rather than kept from the original upload (line 115),
-and files are nested by member id and upload type on disk.
-
-`IsCompressibleImageType` (lines 79-84) recompresses only `Photo`, `GalleryPhoto` and `NewsImage`
-uploads; `Certificate`, `PaymentProof` and `Signature` are never re-encoded regardless of their actual
-file content, because a payment-proof image or a signature is evidence and legal record respectively,
-and re-encoding it would alter the file being kept as proof.
+The storage service then decides where the file goes. Certificates, payment proofs and signatures go to a secure root outside the public uploads tree, because each is sensitive or forgeable. Every other type goes to the public root. At startup the service checks that the secure root does not resolve inside the web root and throws if it does, so a later configuration change cannot expose those files silently. Stored names are random GUIDs, and files are nested by member and upload type. Only photographs, gallery photographs and news images are recompressed. Certificates, payment proofs and signatures are never re-encoded, because re-encoding would alter the evidence.
 
 ## 8.6 Transport Security, Browser Policy and Rate Limiting
 
-`SecurityHeadersMiddleware` (`GHCAA.API/Middleware/SecurityHeadersMiddleware.cs`, lines 1-56) sets
-`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, a `Referrer-Policy`, and, only when the
-connection is HTTPS, `Strict-Transport-Security`. It also sets a Content-Security-Policy header, with
-an in-code comment recording why the policy allows script and style from `cdnjs.cloudflare.com` and
-fonts from Google Fonts specifically, rather than a blanket allowance. In `Program.cs` (lines 130-177)
-this middleware sits after HTTPS redirection is enforced and before the request reaches
-`AuditLogMiddleware` and the rate limiter, so a request that has not yet been upgraded to HTTPS in a
-non-development environment never reaches it.
+A security-headers middleware sets `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, a referrer policy and a Content-Security-Policy. The policy names the one CDN and font host it allows, not a blanket origin. `Strict-Transport-Security` is sent only over HTTPS. The middleware sits after HTTPS redirection and before the audit and rate-limit stages.
 
-Authentication cookies are set by a single shared helper, `AuthCookieExtensions.SetAuthCookie`
-(`GHCAA.API/Extensions/AuthCookieExtensions.cs`, lines 12-22, ticket 82.97), introduced after
-`AuthController` and `ProfileController` had each carried their own copy of the same cookie-setting
-logic. Every cookie it writes is `HttpOnly`, `Secure` outside Development, and `SameSite=Strict`. The
-CSRF-token cookie, `SetXsrfCookie` (lines 27-38), is deliberately not `HttpOnly` — Angular's
-`HttpClient` reads it and echoes it back as the `X-XSRF-TOKEN` header — and `XsrfMiddleware`
-(`GHCAA.API/Middleware/XsrfMiddleware.cs`) then checks the cookie value against that header on every
-state-changing request, rejecting a mismatch. The check runs only when an `access_token` cookie is
-present, so an unauthenticated request carries no double-submit obligation, and safe methods (`GET`,
-`HEAD`, `OPTIONS`) are exempted from it.
+Authentication cookies are written by one shared helper. Every cookie is `HttpOnly`, `Secure` outside Development, and `SameSite=Strict`. The CSRF-token cookie is deliberately not `HttpOnly`, because Angular reads it and echoes it back as the `X-XSRF-TOKEN` header. A middleware compares the two on every state-changing request that carries an access cookie and rejects a mismatch. Safe methods are exempt.
 
-CORS is configured as a single named policy, `AngularApp`, in `Program.cs` (lines 88-107): allowed
-origins come from configuration, credentials are permitted, and the application throws at startup if
-`AllowedOrigins` is empty outside Development — an empty allowlist in production is treated as a
-misconfiguration to fail on, not a default to fall back from. Outside Development the same startup
-check also refuses a list that contains `*`, an address that is not `https`, or an entry that is more
-than a scheme and host (a path, query, trailing slash or user info, which CORS would never match), and
-it refuses a `ClientUrl` that is not one of the listed origins. The rules are in `AllowedOriginsAudit`
-(`GHCAA.Infrastructure/Services/AllowedOriginsAudit.cs`) and are covered by `AllowedOriginsAuditTests`.
-The same class writes an activity-log row whenever the list differs from the one last recorded,
-because the list comes from an environment variable and the application cannot otherwise see who
-changed it. A development-only branch adds `localhost` origins so the Angular dev server can reach the
-API without a configuration change. A request for the `www` host is redirected to the `ClientUrl`
-origin by `WwwRedirectMiddleware` (§6.4, where the middleware pipeline is described). The redirect is
-not yet checked on the live site, because on 5 October 2026 the production and preprod domains did not
-resolve.
+CORS is one named policy. Allowed origins come from configuration, and the application refuses to start outside Development if the list is empty, contains `*`, holds a non-HTTPS address, or holds an entry that is more than a scheme and host. It also refuses a client URL that is not in the list. An audit class writes an activity-log row whenever the list differs from the last recorded one, because the list comes from an environment variable and the application cannot otherwise see who changed it. A `www` request is redirected to the client origin (§6.4). That redirect is not yet checked on the live site, because on 5 October 2026 the production and preprod domains did not resolve.
 
-Rate limiting sits in `RateLimitingExtensions` (`GHCAA.API/Extensions/RateLimitingExtensions.cs`),
-on `System.Threading.RateLimiting`. It names six fixed-window policies. Five are keyed per source
-IP: `Auth` (one minute, 10 in production, 500 under test), `Refresh` (one minute, 20),
-`PasswordReset` (fifteen minutes, 5, ticket 80.16), `ScholarshipStatus` (fifteen minutes, 10) and
-`CredentialVerification` (fifteen minutes, 30). `Registration` is one shared window of five
-minutes and 10 requests. A global limiter of 100
-requests a minute, with a queue of 2 served oldest-first, applies to every request as well. It used
-to be a named `Api` policy attached to `MapControllers()`, and ASP.NET Core resolves the last
-rate-limit attribute on an endpoint, so that policy silently replaced every narrower one, and the
-test for the shape of a 429 response could not pass. As a global limiter it now runs alongside a
-route's own policy (commit 44bd1c19), and that test passes. `UseRateLimiter` sits in the pipeline (`Program.cs`, line 161) after
-`AuditLogMiddleware` and before authentication, so a request over its limit is
-refused before the authentication and authorisation checks run. A comment dated 29 August 2026
-in the same file records a prior audit finding: the relaxed test-environment limits must depend only
-on `Development`, never on the `ASP_SEED_PROFILE` variable alone, after a review found that condition
-could be satisfied unintentionally outside a development environment.
+Rate limiting uses six fixed-window policies. Five are keyed per source IP: sign-in (10 a minute in production), token refresh (20 a minute), password reset (5 in fifteen minutes), scholarship status (10 in fifteen minutes) and credential verification (30 in fifteen minutes). Registration is one shared window of 10 requests in five minutes. A global limiter of 100 requests a minute applies to every request as well. It was once a named policy on the controller map, and ASP.NET Core resolves the last rate-limit attribute on an endpoint, so it silently replaced every narrower policy. As a global limiter it runs beside a route's own policy. The limiter sits before authentication, so a request over its limit is refused before any authorisation check. The relaxed test limits depend only on the Development environment, after an audit on 29 August 2026 found the seed-profile condition could be met outside it.
 
-One figure does not match across the two sources. NFR-S3 in §3.4 states that authentication attempts
-"shall be limited to 5 per minute per source." The `Auth` policy actually enforces a `PermitLimit` of
-10 per minute in production. The requirement and the implementation disagree, and this chapter records
-the disagreement rather than repeating the requirement's figure as fact: whichever number is correct,
-one of the two documents needs to change, and that correction is entered as an open item in Table 8.5
-rather than silently resolved here.
+One figure does not match. NFR-S3 in §3.4 limits sign-in attempts to 5 a minute per source. The sign-in policy enforces 10 a minute in production. One of the two documents must change. The mismatch is an open item in Table 8.5, not resolved here.
 
 ## 8.7 Payment-Related Risk and the No-Gateway-Keys Posture
 
 The system's payment model is manual by design: a member uploads proof of payment, and an officer
 verifies it against the Association's own bank or mobile-money record before the payment is recorded
-as received. This is the primary and only configured path in production. A gateway abstraction exists
-in code — `GHCAA.Domain/Enums.cs` declares a `PaymentGateway` enum including `Stripe`, `PayPal`,
-`SSLCommerz`, `BkashGateway`, `NagadGateway`, `RocketGateway`, `BankTransferGateway` and `DGePay`
-alongside `Manual`, and `GHCAA.Infrastructure/Gateways/` contains real, non-stub adapter classes
-(`BkashGateway`, `NagadGateway`, `SSLCommerzGateway`, `DGePayGateway`, built on a shared
-`BasePaymentGateway`, with `docs/PAYMENT_GATEWAY_WORKFLOW.md` documenting how a new one is wired in) —
-but none of these adapters is configured with live credentials, and none is reachable from the
-production system as it stands.
+as received. This is the primary and only configured path in production. A gateway abstraction exists in code. `GHCAA.Domain/Enums.cs` declares a `PaymentGateway` enum that includes `Stripe`, `PayPal`, `SSLCommerz`, `BkashGateway`, `NagadGateway`, `RocketGateway`, `BankTransferGateway` and `DGePay`, alongside `Manual`. `GHCAA.Infrastructure/Gateways/` holds real adapter classes for `BkashGateway`, `NagadGateway`, `SSLCommerzGateway` and `DGePayGateway`, built on a shared `BasePaymentGateway`. `docs/PAYMENT_GATEWAY_WORKFLOW.md` explains how to wire in a new one. None of these adapters has live credentials, and none is reachable from the production system as it stands.
 
 The security reasoning, recorded here per ADR-04 of §6.10, is that a gateway credential is itself an
 asset worth protecting, and the Association currently has none to protect: it holds no merchant
 account and cannot yet supply the banking relationship a gateway requires. Configuring a gateway
 without one would mean routing collections through an individual's personal account instead, which is
 the arrangement the manual, officer-verified path exists to end. The manual path therefore holds no
-gateway secret at all, at the accepted cost — quantified in §12.4 — of a permanent administrative
+gateway secret at all, at the accepted cost (quantified in §12.4) of a permanent administrative
 workload of some minutes per payment for officer verification, rather than the workload disappearing
 into an unverified automated credit.
 
 The residual risk is not in the manual path itself but in the schema that waits for the gateway path
 to be switched on. `docs/archive/ARCHITECTURE_AUDIT_2026-09.md`, Finding 9, records that `PaymentConfiguration`
 carries `GatewayPublicKey` and `GatewaySecretKey` as plain `[MaxLength(500)]` string columns with no
-column-level encryption or protection marker. The finding's own disposition lowers its severity today
-— the columns are empty because no live gateway is configured — but states plainly that the schema
+column-level encryption or protection marker. The finding's own disposition lowers its severity today (the columns are empty because no live gateway is configured) but states plainly that the schema
 invites a secret to be stored in plaintext the moment the Association does obtain gateway credentials.
 That item is carried into Table 8.5 rather than treated as closed, because the schema, not the current
 data, is what a future integration would inherit unless it is changed first.
@@ -296,11 +157,11 @@ Election Commission's election documents.
 
 The code matches that stated scope rather than exceeding it. `PollVote`
 (`GHCAA.Domain/Models/PollVote.cs`) records a member id, a poll option id and a timestamp against each
-vote — the vote is attributable to the member who cast it, not anonymous, which is appropriate for an
+vote, the vote is attributable to the member who cast it, not anonymous, which is appropriate for an
 internal poll of sentiment but would not by itself meet the secrecy a binding ballot requires. Neither
 `Poll` nor `PollVote` carries a cryptographic commitment, a hash chain, or any other tamper-evidence
 mechanism over the vote record: a poll result rests on the same protection as any other Class A row
-(§8.10) — an authorised, audited administrative account rather than a mathematically verifiable
+(§8.10), an authorised, audited administrative account rather than a mathematically verifiable
 count. Under the single-maintainer, single-database-account assumption of §8.1, that is a real
 limitation, and it is the reason §2.7 gives for keeping these features as sentiment and internal
 decision-making tools rather than presenting them as a secure-election system. The election engine adds phase checks, frozen-roll eligibility, conditional one-vote updates and
@@ -319,21 +180,12 @@ included in member communication history.
 system does not claim compliance with a specific law; instead it applies purpose limitation,
 minimisation, default non-disclosure and stated retention as design obligations, and this section
 records what that means concretely rather than leaving the claim abstract. Table 8.4 inventories the
-personal-data elements held, their purpose and their retention; Figure 8.4 traces the same elements
+personal-data elements held, their purpose and their retention; Figure 8.3 traces the same elements
 from capture at registration through to the retention and disclosure points named below.
 
 **Minimisation and default non-disclosure.** `Member` (`GHCAA.Domain/Models/Member.cs`, lines 41-45)
-carries five independent visibility flags — `IsMobilePublic`, `IsEmailPublic`, `IsAddressPublic`,
-`IsNIDPublic` and `IsFamilyPublic` — each defaulting to `false`. `MemberService_Search.cs` (lines
-179-192) and `NetworkingService.cs` (lines 161-162, 203-204, 224-254, 300-303) apply these flags at
-the point a directory or networking result is built: a field is returned in full only if the owning
-member opted in or the caller holds a privileged role, and is otherwise returned masked
-(`MaskPii`, partially redacting the value) or replaced outright with the literal string
-`"Confidential"`, depending on the endpoint. `NetworkingService.cs` (line 52) carries a comment
-recording a specific enumeration risk that was checked for and avoided: a directory search that
-behaved differently for a public versus a masked field regardless of `IsEmailPublic` would let an
-unprivileged caller infer a member's contact details existed even when they were not disclosed, so the
-search predicate itself, not only the returned value, respects the visibility flag.
+carries five independent visibility flags (`IsMobilePublic`, `IsEmailPublic`, `IsAddressPublic`,
+`IsNIDPublic` and `IsFamilyPublic`) each defaulting to `false`. `MemberService_Search.cs` (lines 179-192) and `NetworkingService.cs` (lines 161-162, 203-204, 224-254, 300-303) apply these flags when a directory or networking result is built. A field is returned in full only if the owning member opted in or the caller holds a privileged role. Otherwise it is masked (`MaskPii` redacts part of the value) or replaced with the literal string `"Confidential"`, depending on the endpoint. `NetworkingService.cs` (line 52) carries a comment about an enumeration risk that was checked and avoided. A directory search that treated a public field and a masked field differently, regardless of `IsEmailPublic`, would let an unprivileged caller infer that a member's contact details exist even when they are not disclosed. So the search predicate itself, and not only the returned value, respects the visibility flag.
 
 Work Package 37.2's scholarship review and Work Package 37.8's public credential check apply the same
 default-non-disclosure rule at the query level rather than in a view. `ScholarshipService`'s
@@ -349,7 +201,7 @@ member ID, whether the code is valid, expired, revoked or unrecognised.
 public registration form (`GHCAA.Web/src/app/public/register/register.html`, lines 396-413) presents
 these as two required checkboxes before submission: acceptance of the Association's registration
 terms, and an explicit statement of consent to processing personal information under the
-"Data Privacy & GDPR" heading the form uses — a label chosen for the form's own wording rather than a
+"Data Privacy & GDPR" heading the form uses, a label chosen for the form's own wording rather than a
 claim that GDPR itself applies to the Association. Both are recorded with a timestamp rather than only
 a boolean, so a consent event has a date attached to it.
 
@@ -357,7 +209,7 @@ a boolean, so a consent event has a date attached to it.
 the time of writing: a member's personal data persists for as long as the `Member` row exists, subject
 only to the archival (not deletion) discipline §8.10 describes for Class A entities. NFR-Po3 gives
 members a right to a full export of the Association's data on demand, but no corresponding right to
-erasure is implemented — deleting a Class A row is, by the same §8.10 discipline, deliberately not
+erasure is implemented; deleting a Class A row is, by the same §8.10 discipline, deliberately not
 offered through the interface at all, which protects financial and governance integrity at the direct
 cost of a subject-erasure capability. This is recorded here as an open gap rather than an omission: a
 retention policy and an erasure path for personal data that is not evidentiary (a rejected applicant's
@@ -370,24 +222,19 @@ Two separate mechanisms answer this, not one. `AuditLogMiddleware` (`GHCAA.API/M
 lines 20-56) is a generic HTTP-level log: it records any non-GET request, and any request under
 `/api/admin`, as an activity row through `IActivityService.LogActivityAsync` once the response
 succeeds and the caller's user id can be read from the token. It does not know or care what kind of
-data a request touched — that distinction is made separately, per entity.
+data a request touched; that distinction is made separately, per entity.
 
 `docs/ARCHITECTURE.md` (lines 118-149) sets that distinction as Class A and Class B. An entity is
 Class A "if a row of it is evidence: money received or spent, a governance decision, a membership
-status, or anything a member could later dispute" — currently `FinancialRecord`, `PaymentHistory`,
-`MembershipDue`, `MembershipHistory`, `Member`, `User`, `ECMember`, `Constitution` and `Poll`. A Class
-A row is never hard-deleted: it carries `HasQueryFilter(x => !x.IsArchived)` so an ordinary read
-already excludes it once archived, a caller that genuinely needs the archived rows back asks for them
-explicitly with `IgnoreQueryFilters()`, and a service method that archives a Class A row takes the
-acting admin's id as a required argument — the controller returns `Unauthorized()` rather than record
-the act as done by nobody when it cannot identify the caller. Everything else is Class B: content and
+status, or anything a member could later dispute"; currently `FinancialRecord`, `PaymentHistory`,
+`MembershipDue`, `MembershipHistory`, `Member`, `User`, `ECMember`, `Constitution` and `Poll`. A Class A row is never hard-deleted. It carries `HasQueryFilter(x => !x.IsArchived)`, so an ordinary read already excludes it once archived. A caller that needs archived rows asks for them with `IgnoreQueryFilters()`. A service method that archives a Class A row takes the acting admin's id as a required argument. If the controller cannot identify the caller, it returns `Unauthorized()` and does not record the act as done by nobody. Everything else is Class B: content and
 configuration that can be recreated if lost, which carries only a creation timestamp and can be hard-deleted
 without the same argument for keeping it. The `IsArchived` name was chosen deliberately: three
 Class A entities (`FinancialRecord`, `PaymentHistory`, `ECMember`) had used `IsDeleted` for the same
 soft-delete behaviour before the naming was unified under ticket 82.30.
 
-Non-repudiation for a Class A row therefore rests on the row itself — who archived it and when, kept
-rather than erased — and audit logging rests on `AuditLogMiddleware`'s separate, undifferentiated
+Non-repudiation for a Class A row therefore rests on the row itself (who archived it and when, kept
+rather than erased) and audit logging rests on `AuditLogMiddleware`'s separate, undifferentiated
 request log. Neither is aware of the other, and no test exercises `AuditLogMiddleware` directly; its
 coverage today is incidental, through the controller tests that call the endpoints it wraps.
 
@@ -398,7 +245,7 @@ every non-conformance recorded rather than omitted. The edition cited throughout
 ASVS 4.0.3, the version current when the work reported here was carried out; ASVS was revised to
 5.0.0 in May 2025, after that point, and §2.8 states why a conformance claim is not carried across a
 revision it was not assessed against. No formal, independently-audited ASVS assessment has been
-performed on this codebase — what follows is a self-assessment mapping the controls found elsewhere in
+performed on this codebase; what follows is a self-assessment mapping the controls found elsewhere in
 this chapter against ASVS 4.0.3's chapter structure, level 2, recorded honestly as a mapping rather
 than a certification. Table 8.3 gives the full mapping; the pattern is summarised here.
 
@@ -453,20 +300,14 @@ supply-chain controls are the areas where the next security effort should go.
 
 ## 8.12 Summary
 
-The controls in this chapter answer specific threats named against specific assets, not a generic
-security posture: session revocation and refresh-token reuse detection against a stale or stolen
-token (§8.3), role-and-ownership authorisation against cross-member disclosure (§8.4), server-side
-sanitisation against stored XSS in the three rich-text surfaces that carry it (§8.5), validated and
-separated file storage against a disguised or forged upload (§8.5), transport and header policy
-against network-level and browser-level attacks (§8.6), and rate limiting against credential-stuffing
-and abuse (§8.6). The payment model avoids holding a gateway credential at all by keeping manual
+The controls in this chapter answer specific threats against specific assets, not a generic security posture. Session revocation and refresh-token reuse detection answer a stale or stolen token (§8.3). Role-and-ownership authorisation answers cross-member disclosure (§8.4). Server-side sanitisation answers stored XSS in the three rich-text surfaces that carry it (§8.5). Validated and separated file storage answers a disguised or forged upload (§8.5). Transport and header policy answers network-level and browser-level attacks (§8.6). Rate limiting answers credential stuffing and abuse (§8.6). The payment model avoids holding a gateway credential at all by keeping manual
 verification primary (§8.7), and the governance features are scoped deliberately short of a binding
 election under a threat model that could not prove one honest (§8.8). Personal data is minimised and
 masked by default, with explicit, timestamped consent capture (§8.9), and Class A records are
 archived rather than erased so that a dispute always has a row to point to (§8.10). Measured against
 ASVS 4.0.3 level 2, the system is strong on authentication, session and transport, and has recorded
 rather than closed gaps in a fine-grained permission model, plain-text field sanitisation, malicious-code
-and business-logic verification, and — outside the ASVS mapping itself — retention, supply-chain
+and business-logic verification, and (outside the ASVS mapping itself) retention, supply-chain
 hardening and the gateway-credential schema (§8.11). Chapter 9 measures the controls this
 chapter describes; Chapter 12 revisits, in §12.6, whether the governance boundary was drawn in the
 right place.
@@ -521,33 +362,7 @@ flowchart LR
     B --> B3
 ```
 
-### Figure 8.3 — Role–permission matrix diagram
-
-```mermaid
-flowchart LR
-    subgraph ROLES["Roles (GHCAA.Domain/Constants.cs)"]
-      direction TB
-      SA[SuperAdmin]
-      AD[Admin]
-      MB[Member]
-    end
-    subgraph POLICIES["Cumulative policies (ServiceExtensions.AddAppAuthorization)"]
-      direction TB
-      P1[SuperAdminOnly]
-      P2[AdminOnly]
-      P3[MemberOnly]
-      FB["FallbackPolicy: any\nauthenticated user, ticket 3d"]
-    end
-    SA --> P1
-    SA --> P2
-    SA --> P3
-    AD --> P2
-    AD --> P3
-    MB --> P3
-    P3 --> FB
-```
-
-### Figure 8.4 — Personal-data classification and flow diagram, with retention points
+### Figure 8.3 — Personal-data classification and flow diagram, with retention points
 
 ```mermaid
 flowchart TB
@@ -557,44 +372,6 @@ flowchart TB
     VIS -->|not opted in| MASK["Directory / networking result:\nmasked or Confidential"]
     MEMBER --> ARCHIVE["Status change or removal:\nIsArchived = true (§8.10)\nno automated erasure or\nretention schedule (§8.9)"]
     MEMBER --> EXPORT["Full data export on request\n(NFR-Po3)"]
-```
-
-### Figure 8.5 — Sequence diagram: an unauthorised request rejected through the middleware chain
-
-```mermaid
-sequenceDiagram
-    participant C as Client
-    participant E as Edge (CORS, headers,\nrate limiter)
-    participant A as Auth + stamp
-    participant K as Controller
-
-    C->>E: Request, stale JWT
-    E->>A: Forwarded
-    A->>A: Check stamp vs DB
-    A-->>C: 401, stamp mismatch
-    Note over K: Controller never reached
-```
-
-### Figure 8.6 — Defence-in-depth layer diagram
-
-```mermaid
-flowchart TB
-    subgraph R1[" "]
-      direction LR
-      L1["1. Network: HTTPS, HSTS"] --> L2["2. Edge: CORS allowlist"] --> L3["3. Headers: CSP, X-Frame-<br/>Options, X-Content-Type-Options"]
-    end
-    subgraph R2[" "]
-      direction LR
-      L4["4. Abuse: rate-limit policies, §8.6"] --> L5["5. Identity: JWT, security stamp, §8.3"] --> L6["6. Integrity: CSRF check, §8.6"]
-    end
-    subgraph R3[" "]
-      direction LR
-      L7["7. Access: role, ownership, §8.4"] --> L8["8. Data: sanitised, uploads, §8.5"] --> L9["9. Record: Class A, audit log, §8.10"]
-    end
-    R1 --> R2 --> R3
-    style R1 fill:none,stroke:none
-    style R2 fill:none,stroke:none
-    style R3 fill:none,stroke:none
 ```
 
 ### Table 8.1 — STRIDE threat enumeration with mitigations and their implementation location

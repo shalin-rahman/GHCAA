@@ -1,9 +1,9 @@
 # Chapter 3 — Requirements Engineering
 
-This chapter is written to the structure of ISO/IEC/IEEE 29148 [21]. Requirements are stated in the
+This chapter is written to the structure of ISO/IEC/IEEE 29148 [19]. Requirements are stated in the
 "shall" form, each with an identifier, a source and a priority, and each traceable forward through
-the design and test artefacts in Table 3.4. Quality requirements are classified by ISO/IEC 25010
-characteristic [6] and cross-referenced to FURPS+ [23], and each is restated as a quality-attribute
+the design and test artefacts in Table 3.2. Quality requirements are classified by ISO/IEC 25010
+characteristic [6] and cross-referenced to FURPS+ [20], and each is restated as a quality-attribute
 scenario in §3.4 so that it can be tested rather than merely asserted.
 
 One property of this specification distinguishes it from a conventional one. A substantial part of
@@ -69,14 +69,13 @@ carry items that were never going to be built.
 
 ## 3.3 Requirements Specification
 
-The requirement catalogue is Table 3.1 and the non-functional catalogue Table 3.2; both are set as
-the tables of §3.3 and §3.4 rather than repeated at the end of the chapter.
+The functional catalogue is in §3.3 and the non-functional catalogue in §3.4.
 Priorities use MoSCoW as in §3.6: M must, S should, C could, W won't in this release. The Source
 column records D for document analysis with the clause cited where applicable, I for interview, O for
 observation, C for competitor analysis, and R for a dated stakeholder request recorded in the project
 tracker `docs/TODO.md` after the original elicitation had closed.
 
-Figures 3.8 and 3.9 draw the analysis-level domain model these requirements imply, before any
+Figures 3.3 and 3.4 draw the analysis-level domain model these requirements imply, before any
 persistence or transport concern is added to it. It is drawn in two halves, membership and money then
 participation and governance, because one diagram of all seventeen classes prints too small to follow.
 
@@ -254,28 +253,16 @@ shipped code afterwards.
 ## 3.4 Non-Functional Requirements and Quality-Attribute Scenarios
 
 Classified by ISO/IEC 25010:2011 characteristic [6], with the FURPS+ category in brackets for
-cross-reference [23]; Figure 3.11 shows the classification as a tree, and Figure 3.12 the goal model
-from which the quality requirements were derived.
+cross-reference [20]; Figure 3.5 shows the utility tree behind them.
 
-The edition matters, and the choice is deliberate. ISO/IEC 25010:2023 [74] supersedes the 2011
-edition and is not a cosmetic revision: it renames usability as interaction capability and
-portability as flexibility, adds safety as a ninth characteristic, and reorganises several
-subcharacteristics. This requirement set was classified against the 2011 edition before that revision
-was consulted, and the NFR identifiers, the utility tree of Figure 3.10 and the evaluation plan of
-§4.5 all carry that structure. Reclassifying against the 2023 edition would change identifiers used
-throughout the book for no gain in the argument, so the 2011 edition is retained and named
-explicitly wherever it is cited. A reader working from the 2023 edition should read NFR-U* as
-interaction capability and NFR-Po* as flexibility; nothing in this dissertation makes a safety claim,
-which is the one characteristic the older model has no place for. Every entry has a measurable acceptance criterion; entries that could not be
-given one were rejected rather than weakened, which is why there is no requirement here about the
-system being "intuitive".
+This set uses the 2011 edition. ISO/IEC 25010:2023 [59] renames usability as interaction capability and portability as flexibility and adds safety. Reclassifying would change identifiers used throughout the book for no gain, so a reader of the 2023 edition should read NFR-U* as interaction capability and NFR-Po* as flexibility. Every entry has a measurable acceptance criterion; entries that could not be given one were rejected.
 
 **Functional suitability** *(Functionality)*
 
 | ID | Requirement and acceptance criterion |
 | --- | --- |
-| NFR-F1 | Every functional requirement of priority M shall have at least one automated test asserting its principal behaviour. Criterion: coverage demonstrated in Table 3.4 with no M-priority requirement unmapped. |
-| NFR-F2 | No enforced constitutional rule shall exist in the implementation without a corresponding DC entry, and no DC entry of priority M shall be unimplemented. Criterion: the DC column of Table 3.4 is complete in both directions. |
+| NFR-F1 | Every functional requirement of priority M shall have at least one automated test asserting its principal behaviour. Criterion: coverage demonstrated in Table 3.2 with no M-priority requirement unmapped. |
+| NFR-F2 | No enforced constitutional rule shall exist in the implementation without a corresponding DC entry, and no DC entry of priority M shall be unimplemented. Criterion: the DC column of Table 3.2 is complete in both directions. |
 
 **Performance efficiency** *(Performance)*
 
@@ -299,9 +286,9 @@ system being "intuitive".
 
 | ID | Requirement and acceptance criterion |
 | --- | --- |
-| NFR-U1 | The system shall meet WCAG 2.1 level AA for all member-facing pages [24]. Criterion: automated audit clean, plus manual keyboard and contrast checks recorded in §9.9. |
+| NFR-U1 | The system shall meet WCAG 2.1 level AA for all member-facing pages [21]. Criterion: automated audit clean, plus manual keyboard and contrast checks recorded in §9.9. |
 | NFR-U2 | Registration shall be completable on a handset in a single sitting by a member without assistance. Criterion: task completion rate and time reported in §12.4. |
-| NFR-U3 | The system shall obtain a System Usability Scale score of at least 68, the published average, from member participants [33]. |
+| NFR-U3 | The system shall obtain a System Usability Scale score of at least 68, the published average, from member participants [29]. |
 | NFR-U4 | Every error presented to a user shall state what happened and what to do next, and shall not expose an internal identifier, stack trace or provider message. |
 | NFR-U5 | All member-facing text shall support Bengali content and shall render Bengali script correctly in all clients, including generated documents. |
 
@@ -313,22 +300,22 @@ system being "intuitive".
 | NFR-R2 | A daily backup of the production database shall be taken and its restoration verified at least quarterly. Criterion: restoration drill recorded in §10.5. |
 | NFR-R3 | No single user action shall be capable of destroying a membership or financial record; archival deletion per FR-44 shall be the only deletion available through the interface. |
 | NFR-R4 | A failed external dependency, being mail delivery or file storage, shall degrade the affected function only and shall not prevent authentication or read access. |
-| NFR-R5 | A vote cast by an eligible voter shall be recorded at most once, even where the casting request is submitted more than once for the same voter and election. Criterion: the whole ballot is written in one serializable transaction that first checks the voter has no seat-vote row, and a unique index on the seat-vote row stops a second write that races past that check, so a second submission for the same voter is rejected with an already-voted error; verified in `ElectionServiceTests.CastBallotAsync_RejectsReplayAfterTheFirstVote`, which exercises a first-then-second sequential resubmission rather than two literally simultaneous requests. |
-| NFR-R6 | The mobile client shall retain a rotating on-device log of recent API errors and notable app events, so that a crash or failed request can be diagnosed from the device that produced it. Criterion: the log is capped at 256 KB, dropping the oldest half of its content once the cap is crossed rather than truncating silently, and its tail is attached to the in-app error report sent to the administrator. |
+| NFR-R5 | A vote cast by an eligible voter shall be recorded at most once, even if the casting request is submitted more than once. Criterion: the ballot is written in one serializable transaction, and a unique index stops a write that races past the check; a replay is rejected with an already-voted error. |
+| NFR-R6 | The mobile client shall keep a rotating on-device log of recent API errors and app events, so a crash can be diagnosed from the device. Criterion: the log is capped at 256 KB and its tail is attached to the in-app error report. |
 
 **Security** *(Functionality, security sub-characteristic)*
 
 | ID | Requirement and acceptance criterion |
 | --- | --- |
 | NFR-S1 | The system shall satisfy OWASP ASVS level 2 for the control families applicable to it [7], with every non-conformance recorded rather than omitted (§8.4). |
-| NFR-S2 | Passwords shall be stored using an adaptive hash with a cost parameter reviewed annually [49]. |
+| NFR-S2 | Passwords shall be stored using an adaptive hash with a cost parameter reviewed annually [39]. |
 | NFR-S3 | Authentication attempts shall be limited to 5 per minute per source, registration to 10 per 5 minutes, and general API access to 100 per minute. |
 | NFR-S4 | National identity number, mobile number and email address shall each be unique across members, enforced in the database and not only in application code. |
 | NFR-S5 | A change of a member's credentials, roles or status shall invalidate all outstanding sessions for that member within one request. |
 | NFR-S6 | No resource shall be retrievable by a user not entitled to it by role or ownership. Criterion: the authorisation test suite of §9.7 exercises each protected endpoint with an unentitled principal. |
 | NFR-S7 | Uploaded files shall be validated by declared type, actual content signature and size, stored outside the web root, and served only through an authorising endpoint. |
 | NFR-S8 | Member-supplied rich text shall be sanitised on the server before storage. |
-| NFR-S9 | A member's request for his own communication history shall be scoped to that member's identity as carried in his own authenticated token, never by a client-supplied member identifier, and the equivalent view of another member's history shall be reachable only under the administrative authorisation policy. |
+| NFR-S9 | A member's request for their own communication history shall be scoped by the identity in their own token, never by a client-supplied id, and another member's history shall be reachable only under the administrative policy. |
 
 **Maintainability** *(Supportability)*
 
@@ -349,7 +336,7 @@ system being "intuitive".
 
 The requirements above are tested through quality-attribute scenarios, each stated in the six-part
 form of Bass, Clements and Kazman: source, stimulus, artefact, environment, response, response measure [13]. These are the scenarios carried into the
-utility tree of Figure 3.10 and into the design verification of §6.10. Eleven are given here; the
+utility tree of Figure 3.5 and into the design verification of §6.10. Eleven are given here; the
 remainder are in `docs/SRS.md`.
 
 | ID | NFR | Source | Stimulus | Artefact | Environment | Response | Response measure |
@@ -372,9 +359,7 @@ distinguishes this artefact from the configured alternatives assessed in §2.10.
 
 ## 3.5 Use Cases, User Stories and the Definition of Done
 
-The system-level model is Figure 3.1, decomposed by subsystem into membership (Figure 3.2), events
-(Figure 3.3), payments (Figure 3.4), governance (Figure 3.5) and administration (Figure 3.6). The actor
-hierarchy in Figure 3.7 matters because it is the model the authorisation policy implements: Guest
+The system-level model is Figure 3.1. The actor hierarchy in Figure 3.2 matters because it is the model the authorisation policy implements: Guest
 is unauthenticated; Member is an authenticated member in any tier; Voting Member is the subset
 admitted by DC-03; EC Member holds a position under Article IV; Admin exercises administrative
 functions; SuperAdmin holds configuration and role assignment. Generalisation here is genuine
@@ -382,27 +367,9 @@ inheritance of capability, with one deliberate exception noted in §5.3: an EC M
 capability derives from an assigned role and not from the position itself, so that a committee
 position can exist in the record without conferring system access.
 
-Table 3.3 gives the ten highest-value use cases in full. The remainder are in `docs/SRS.md`.
+Table 3.1 gives four of the highest-value use cases in full.
 
-Alongside the use cases, requirements were carried into delivery as user stories in the form Cohn describes [45], with
-acceptance criteria in given-when-then form. The stories do not replace this specification; they
-decompose it, and each cites the requirement it serves. Two representative examples:
-
-> **US-14** *(FR-22, FR-23)* As a member who has paid his subscription by bKash, I want to declare
-> the payment with the transaction reference and a screenshot, so that my standing is corrected
-> without my having to find an officer.
->
-> Given an outstanding obligation and a valid reference and image, when I submit the declaration,
-> then the declaration is recorded as unverified, appears in the administrative queue, and my
-> standing shows the payment as pending verification rather than as settled.
-
-> **US-31** *(FR-36, DC-03)* As the General Secretary I want the system to admit amendment votes only
-> from voting members in good standing, so that the count I report cannot be challenged on
-> eligibility.
->
-> Given an open proposal, when a member of Associate, Honorary or Advisory tier attempts to vote, or
-> a voting member in arrears attempts to vote, then the vote is refused with the reason stated, and
-> when an eligible member votes twice, then the second attempt is refused.
+Delivery used user stories in Cohn's form [35], each citing the requirement it serves and carrying given-when-then acceptance criteria.
 
 **Definition of done**, applied uniformly and reported against in §11.10, the record of quality-assurance activities: the acceptance criteria pass;
 automated tests exist at the appropriate level and the whole suite is green; the architecture test of
@@ -413,7 +380,7 @@ the documentation affected is updated in the same change rather than later.
 
 ## 3.6 Requirements Prioritisation and Traceability
 
-Table 3.5 records the prioritisation and what was negotiated to reach it. The counts are over
+This section records the prioritisation and what was negotiated to reach it. The counts are over
 FR-01 to FR-55 as they stand at the time of writing:
 
 | Priority | Count | Basis |
@@ -429,67 +396,31 @@ election balloting, statutory accounting output, offline-first mobile synchronis
 desktop client, machine-learning recommendation, an external language-model assistant, and
 multi-organisation tenancy. Each is recorded with its reason in §1.7 or §13.2.
 
-Two prioritisation decisions are worth exposing because they were contested. Real-time messaging
-(FR-31) was reduced from Should to Could, on the ground that members already have working messaging
-channels and the Association's need was for official communication rather than conversation.
-Gamification of engagement, requested with some enthusiasm, was excluded entirely: the engagement
-literature of §2.3 gives no support for points and badges as a driver of the behaviour the
-Association actually wants, and the maintenance cost is permanent.
+Real-time messaging (FR-31) fell from Should to Could, because members already have messaging channels. Gamification was excluded, since the engagement literature of §2.3 gives it no support.
 
-Each prioritised requirement was also traced. Traceability here is a working obligation, not a
-document produced at the end. Gotel and Finkelstein
-established that the traceability problem is principally one of pre-requirements-specification
-traceability, meaning the ability to establish where a requirement came from and why [47]. In this
-project the answer is frequently a constitutional clause, which makes the trace unusually verifiable:
-a reviewer can read Article III Section B and follow it to DC-03, to FR-36, to the rule in §5.5, to
-the guard in the governance service, and to the named test.
+Each prioritised requirement was also traced. Gotel and Finkelstein show that the hard part is pre-specification traceability, knowing where a requirement came from [37]. Here the source is often a constitutional clause, so a reviewer can follow Article III Section B to DC-03, FR-36, the rule in §5.5, the guard and the named test.
 
-Table 3.4 records requirement to use case to design element to implementation artefact to test case.
+Table 3.2 records requirement to use case to design element to implementation artefact to test case.
 It prints a representative extract; the full matrix is Appendix B, and §12.2 closes it by reporting
 any requirement not traced to a passing test.
 
-One limit of the chain as it currently stands has to be stated, because it bears on how far the
-traceability claim can be pressed. The trace is complete in one direction only. From a constitutional
-clause a reader can follow the matrix to the requirement, the rule and the test that pins it, but the
-tests themselves carry no requirement or constraint identifier, so the same trace cannot be started
-from the code and read back. The matrix is therefore maintained by hand and could drift from the
-suite without anything failing. §9.4.5 and Table 9.9 close the governance half of that gap by naming
-the test for each domain constraint; making the whole matrix machine-checkable would need the tests
-tagged, which is recorded as future work in §13.2 rather than claimed here.
+The trace runs one way only. Tests carry no requirement identifier, so the matrix is kept by hand and could drift from the suite unnoticed. §9.4.5 and Table 9.9 name the test for each domain constraint, and tagging the whole suite is future work in §13.2.
 
 ## 3.7 Domain Constraints
 
-These are the rules the software may not violate, listed in Table 3.6. They derive from the
+These are the rules the software may not violate, listed below. They derive from the
 constitution at version 4.2 and from the election documents, and each cites its source. Where the wording below abbreviates the
 clause, the clause governs.
 
-Each constraint also carries a class, and the classes matter more than the individual rules. Writing
-the constitution into software forces a question of every clause that reading it never asks: what is
-the software allowed to do with this rule. Answering it sixteen times produced five answers, and they
-are not a spectrum of how much automation is possible but five different kinds of relationship
-between a rule and a program.
+Each constraint carries one of five classes, which describe the relationship between a rule and a program:
 
-- **Deterministic.** The rule can be decided from data the system already holds, and deciding it is
-  arithmetic or a lookup. The software enforces it outright, and a human override would be an error
-  rather than a discretion.
-- **State.** The rule is a standing that follows from a history of recorded events. The software
-  computes and displays it, and the computation is only as good as the recording, so the failure mode
-  is a gap in the record rather than a wrong rule.
-- **Evidence.** The rule turns on a judgement about evidence that has no computable predicate.
-  The software collects the evidence, computes whatever part of the rule is computable, and presents
-  the rest to a person. Automating the judgement would convert it into an arithmetic that the
-  constitution never authorised.
-- **Procedural.** The rule is a sequence with notice periods, thresholds and rights attached. The
-  software supports the procedure by tracking its steps and its deadlines, and does not decide its
-  outcome.
-- **Authority.** The rule belongs to a body other than the platform's operator. The software may
-  publish, inform and record around it, and must not perform it, because performing it would move
-  authority to whoever administers the server.
+- **Deterministic.** Decided from data the system holds; the software enforces it outright.
+- **State.** A standing that follows from recorded events; the software computes and shows it.
+- **Evidence.** Turns on a judgement; the software collects evidence and leaves the decision to a person.
+- **Procedural.** A sequence with notices and deadlines; the software tracks the steps and not the outcome.
+- **Authority.** Belongs to a body other than the platform's operator; the software records around it and does not perform it.
 
-The classification is used again in §12.6 to answer RQ3, where the boundary it draws is the answer
-rather than a preliminary to it. Its value is that the line between what software may do and what it
-must leave alone stops being a matter of the designer's restraint and becomes a property of the rule,
-readable from the constitution before any code is written.
+The classes answer RQ3 in §12.6.
 
 | ID | Constraint | Class | Source | Enforced by |
 | --- | --- | --- | --- | --- |
@@ -510,175 +441,82 @@ readable from the constitution before any code is written.
 | DC-15 | The conduct of a ballot, its sealing, counting and the declaration of result rest with the Election Commission under the election documents, and not with the platform. | Authority | Art. V, election regulations, ballot sealing certificate, counting authorisation | FR-39, §8.8 |
 | DC-16 | The constitution in force is the latest ratified version by effective date; earlier versions are superseded and retained, not destroyed. | Deterministic | Art. VIII | FR-32, FR-33 |
 
-DC-04 and DC-05 are the pair that shows why the classification is not a matter of degree. They read
-almost identically, both being lists of qualifying conditions for a membership tier, and they fall on
-opposite sides of the line. Every condition in DC-05 is recorded somewhere: years since completion,
-existing membership, an attendance figure. The system computes it, which makes it State. DC-04
-carries the same computable years and adds "documented contribution to the Association", which is not
-a computable predicate at all, and one such term is enough to make the whole rule Evidence. The
-system records the evidence, computes the elapsed years, and presents the rest to a person. A system
-that scored the contribution would be converting a judgement into an arithmetic, which is the line
-§2.7 drew between eligibility as fact and adjudication.
-
-DC-12 and DC-15 are the only two constraints in the Authority class, and they are the reason the
-platform stops where it does. DC-15 leaves the conduct of a ballot, its sealing, its counting and the
-declaration of the result with the Election Commission. The platform publishes the election documents
-and the timetable, records who is eligible under DC-03, and does nothing else. That is a deliberate
-refusal rather than an unimplemented feature: a system that also counted the votes would make the
-Association's most contested decision depend on the integrity of whoever holds the server
-credentials, which in this deployment is one unpaid volunteer. Section 8.8 states the same boundary
-as a security position, and §12.6 treats it as the substantive answer to RQ3.
-
-DC-16 is the reason no page in this system names a constitution version. The reader always resolves
-the version in force, so a page cannot become stale by pointing at a superseded document, which was
-one of the observed failures of the Facebook-attachment era.
+DC-04 and DC-05 look alike but fall on opposite sides. Every condition in DC-05 is recorded, so it is State. DC-04 adds "documented contribution", which cannot be computed, so the whole rule is Evidence (§2.7). DC-12 and DC-15 are the only Authority rules and mark where the platform stops: it publishes the election documents and records eligibility under DC-03, and leaves counting to the Election Commission, as §8.8 states. DC-16 means no page names a constitution version, so none can go stale.
 
 ## 3.8 Feasibility Analysis and Requirements Validation
 
-Table 3.7 summarises the four dimensions assessed below.
+Table 3.3 summarises the five dimensions assessed.
 
-**Technical.** The maintainer already held working competence in the server platform, the web
-framework and the mobile framework selected, which was itself a selection criterion rather than a
-coincidence, and is recorded as such in §6.2. Nothing in the requirement set demands a capability
-outside a conventional transactional web system: the heaviest single computation is a paginated
-directory search, and the largest single artefact is a generated PDF. Feasible.
+**Technical.** The maintainer already knew the server platform and both client frameworks, a selection criterion (§6.2). Nothing required goes beyond a conventional transactional web system. Feasible.
 
-**Economic.** Development cost is the maintainer's unpaid time. Operating cost comprises a managed
-database, a container host, a domain name and outbound mail, for which §10.6 gives the model and the
-actual figures; the total is of the order of tens of dollars a year, against a commercial alternative
-whose annual licence exceeds the Association's annual income. The economic case is not marginal.
-Feasible.
+**Economic.** Development cost is the maintainer's unpaid time. Operating cost is a managed database,
+a container host, a domain name and outbound mail (§10.6), against a commercial alternative whose
+annual licence exceeds the Association's annual income. Feasible.
 
-**Operational.** The binding risk is not the software but the administrative workload the manual
-payment path creates, and the availability of officers to discharge it. Section 12.4 measures that
-workload rather than assuming it away, and §13.2 identifies it as the principal candidate for future
-reduction. Feasible with a stated and quantified reservation.
+**Operational.** The binding risk is the administrative workload of the manual payment path and the
+availability of officers to carry it. Section 12.4 measures it and §13.2 names it as the first
+candidate for reduction. Feasible, with that reservation.
 
-**Schedule.** Delivery was incremental with a working system after each increment, so schedule risk
-manifests as reduced scope rather than as no system, and the Could set of §3.6 is the declared
-shock absorber. Chapter 11 reports what was actually delivered against plan, including the two
-increments that slipped. Feasible.
+**Schedule.** Delivery was incremental, so schedule risk shows as reduced scope, which the Could set of §3.6 absorbs (Chapter 11). Feasible.
 
 **Legal and ethical.** The system holds national identity numbers, dates of birth, photographs and
 financial evidence for real people. Bangladesh's data protection statute was in draft at the time of
-writing, so the project cannot claim compliance with it and does not; instead §8.9 records the
-principles applied, being purpose limitation, minimisation, default non-disclosure and stated
-retention, and the front-matter declaration records the basis on which live data was handled during
-development. Use of the college's name and crest is governed by DC-01. Feasible, with the
-declarations made explicitly rather than implied.
+writing, so the project does not claim compliance with it. Section 8.9 records the principles applied
+instead, and DC-01 governs use of the college's name and crest. Feasible, with the declarations made
+explicitly.
 
-Once judged feasible, the requirements were validated by four means, each aimed at a defect class
-the others miss.
+The requirements were then validated four ways, each aimed at a defect class the others miss.
 
-**Constitutional cross-check.** Every DC entry was checked back against the clause it claims to
-derive from, and every article of the constitution was checked forward for software consequences not
-yet captured. The second direction is the one that found defects: two requirements, FR-27 on notice
-authorship and DC-11 on the exclusion of Advisory members from the quorum, exist because the forward
-pass found clauses the earlier analysis had classified as having no software consequence and which
-in fact had one.
+**Constitutional cross-check.** Every DC entry was checked back against its clause, and every article
+was checked forward for software consequences. The forward pass found defects: FR-27 on notice
+authorship and DC-11 on excluding Advisory members from the quorum exist because it found clauses
+first classed as having no software consequence.
 
-**Formal technical review** in the sense Fagan established [48], conducted as a structured
-walkthrough of the specification with an officer of the Association acting as domain reviewer.
-Defect classes sought were ambiguity, omission, inconsistency, untestability and over-specification.
-One session was held, on 3 July 2026, working through the specification module by module against the
-implementation of the day. The record is the findings log kept in the repository at
-`docs/BUSINESS_FINDINGS.md`, supplemented by the consolidation report at
-`docs/archive/BACKEND_REVIEW_2026-07-03.md`. The log has not grown since: its row count is unchanged in every
-commit that has touched the file after 3 July, which is itself the evidence that no later session
-added findings to it. Most entries belong
-to the implementation rather than to the specification, and are reported in that character in
-Chapter 11. Five are attributable to the specification itself, and those are the ones this section is
-answerable for.
+**Formal technical review** in the sense Fagan established [38], a structured walkthrough of the
+specification with an officer of the Association as domain reviewer. One session was held, on
+3 July 2026, module by module against the implementation of the day. The record is
+`docs/BUSINESS_FINDINGS.md`, which has not grown since. Most entries concern the implementation and
+are reported in Chapter 11. Five concern the specification, and Table 3.4 gives them by defect class.
+None was an error of fact. Four were places where the specification was silent and the author, writing
+the code weeks later, decided differently each time. Three changed the specification: automatic
+termination was reduced (§3.2), the membership number moved from application to approval, and the
+directory default was inverted from disclose to withhold.
 
-Table 3.8 gives them by defect class. The pattern is worth naming: not one of the five was an
-outright error of fact. Four were places where the specification was silent on something a reader had
-to decide anyway, and the reader — the author, writing the code weeks later — decided differently
-each time. That is the failure mode a walkthrough catches and a reading does not.
+**Testability audit.** Each non-functional requirement was read against the measurement that would falsify it. Four failed and were restated or removed.
 
-Three outcomes changed the specification materially: the automatic termination
-requirement was reduced as recorded in §3.2; the membership number was moved from allocation at
-application to allocation at approval; and the directory default was inverted from disclose to
-withhold.
+**Prototype validation.** The registration wizard and the payment declaration path were put in front
+of members early. The staged save in FR-01 and the plain-language failure requirement in FR-52 come
+from that exercise.
 
-**Testability audit.** Each non-functional requirement was read with the single question of what
-measurement would falsify it. Four candidate requirements failed that test and were either restated
-measurably, which produced NFR-P3 and NFR-U3, or removed. Nothing survives in §3.4 that cannot be
-checked.
+One finding was deliberately left open. Both clients enforce a ten-minute idle timeout and the API
+enforces none, so a captured token stays valid until it expires. Closing it needs server-side session
+state, which the stateless token design of §8.3 avoids, so NFR-S5 is worded around credential change.
 
-**Prototype validation.** The registration wizard and the payment declaration path were built early
-and put in front of members, on the reasoning that these are the two flows where a requirement error
-is most expensive and least likely to be caught by inspection. The staged-save behaviour in FR-01
-and the plain-language failure requirement in FR-52 both come from that exercise rather than from
-the interviews.
-
-One finding was recorded and deliberately not resolved. Entry P3-F2 observes that both clients
-enforce a ten-minute idle timeout while the API enforces none, so a captured token remains valid
-until it expires on its own schedule. The specification never stated an idle-expiry requirement, and
-adding one at this stage would have meant server-side session state that the stateless token design
-of §8.3 was chosen to avoid. It is carried as a known gap rather than closed, and it is the reason
-NFR-S5 is worded around credential change rather than around inactivity.
-
-Residual risks carried forward: the participant sample is small and purposive, so the requirement
-set reflects the officers' view of the membership more strongly than the membership's own; the
-Association has not yet run an election under the new constitution, so the election-adjacent
-requirements FR-38 and FR-39 are validated against documents rather than against practice; and the
-volume assumptions behind NFR-P1 and NFR-P5 are estimates, since the true membership size was
-unknown at specification time, which was itself one of the problems the project set out to solve.
+Residual risks: the sample is small and purposive and so reflects the officers more than the members, no election has yet run under the new constitution, and the volumes behind NFR-P1 and NFR-P5 are estimates.
 
 ## 3.9 Specification-Driven Development and the Spec Kit Artefacts
 
-The requirements in §3.3 and §3.4 are written at the level an examiner or an officer of the
-Association reads. A second, finer specification sits beside them in the repository under
-`docs/specs/`, written with GitHub's Spec Kit [77]. Spec Kit makes the specification the main
-artefact of development. A feature starts as a written spec, is clarified, becomes a plan and a task
-list, and is then implemented, and the spec stays in the repository as the statement the code is
-checked against. This section records how the approach was used here, what it produced, and where
-the use falls short of the method.
+A finer specification sits beside §3.3 and §3.4 in `docs/specs/`, written with GitHub's Spec Kit [62].
+A feature starts as a written spec, is clarified, planned and implemented, and the spec stays as the
+statement the code is checked against. Its governing file is a short set of five engineering
+principles, distinct from the Association's Constitution v4.2 of §3.7: preserve the product contract,
+trace shared behaviour across all clients, keep boundaries clear, treat security and privacy as
+requirements, and verify with repository checks.
 
-The toolkit is installed at version 1.0.9.dev0 under `docs/specs/.specify`, with the commands
-specify, clarify, plan, tasks, analyze, checklist, implement, converge, constitution and
-taskstoissues. Its governing file is a specification constitution at
-`docs/specs/.specify/memory/constitution.md`. This is not the Association's Constitution v4.2 of
-§3.7, where the domain constraints come from. It is a short set of five engineering principles
-that every spec must respect: preserve the existing product contract, trace shared behaviour across
-all clients, keep boundaries clear, treat security and privacy as requirements, and verify with
-repository checks. The second and fifth principles shape the specs most. A requirement that touches
-shared data has to name its effect on the API, the web client and the mobile client, and a claim
-about behaviour has to point at a file or a test rather than at an intention.
+There are twenty-one spec folders. Spec 001 is the index. Specs 002 to 011 each cover one feature or
+change. Specs 012 to 020 are as-built domain specs that place each of the 45 API controllers in
+exactly one spec (Table 3.5). Each follows the template: prioritised user stories, edge cases,
+requirements in the "shall" form numbered locally from FR-001, entities and success criteria, plus an
+Evidence table mapping each requirement to its code and test and a Gaps section listing every
+requirement with no test. The local numbers are not the FR-1 to FR-55 of §3.3.
 
-There are twenty-one spec folders under twenty numbers. Number 010 was issued twice, which is
-tracked as TODO 84.31 rather than quietly renumbered. The folders fall into three groups. Spec 001
-is the index: it keeps the cross-layer requirements and measurable outcomes, and points each user
-story at the spec that now owns it. Specs 002 to 011 each cover one feature or change, among them
-the idempotent member import (008), campaigns, scholarships and the archive (009), ad-hoc reporting
-(010) and the election module redesign (011). Specs 012 to 020 are as-built domain specs, one per
-domain, and between them they place each of the 45 API controllers in exactly one spec. Table 3.9
-lists them.
-
-Each domain spec follows the Spec Kit template: prioritised user stories with acceptance scenarios,
-edge cases, functional requirements in the "shall" form numbered locally from FR-001, key entities
-and measurable success criteria. Two sections are added to the template. An Evidence table maps
-each requirement to its controller, service, Angular route, Flutter screen and test. A Gaps section
-lists every requirement with no test, and any behaviour the code leaves unclear is marked
-`[NEEDS CLARIFICATION]` rather than guessed. The local FR numbers are not the FR-1 to FR-55 of
-Table 3.1. The book's catalogue states what the platform must do, and each subsection of §3.3
-corresponds to one or more domain specs that state the same ground as requirements small enough to
-be tested one at a time.
-
-The limit has to be stated plainly. Spec Kit was adopted late. The first specs were committed on
-21 September 2026 and the domain specs on 26 September 2026, after most of the platform had been
-built. For most of the system the order the method prescribes was reversed: the code came first, and
-the spec was reverse-engineered from it in a fixed reading order of entities, DTOs and validators,
-services, controllers, clients and tests. The domain specs are therefore a record of what the
-platform does, not evidence that a specification drove its construction, and this dissertation does
-not claim the second. What the late adoption does give is the trace of §3.6 started from the other
-end. An Evidence row begins at a requirement and names the code and the test, and a Gaps entry makes
-an untested requirement visible instead of leaving it to be found. Writing the specs also found real
-defects. Seven were fixed and tested on 26 September 2026 under TODO 84.15, 84.24, 84.26, 84.30,
-84.32, 84.33 and 84.34, among them a race that let a concurrent duplicate vote surface as a server
-error and a gallery upload that refused system administrators. An eighth, TODO 84.36, is still open:
-the FluentValidation validators are registered but never run on a request, so the rules they state
-are not enforced at the boundary.
+Spec Kit was adopted late. The first specs were committed on 21 September 2026 and the domain specs
+on 26 September 2026, after most of the platform existed, so they were reverse-engineered from the
+code. They record what the platform does and are not evidence that a specification drove its
+construction. They did find real defects: seven were fixed and tested on 26 September 2026 (TODO
+84.15, 84.24, 84.26, 84.30, 84.32, 84.33 and 84.34), among them a race that let a duplicate vote
+surface as a server error. TODO 84.36 is still open: the FluentValidation validators are registered
+but never run on a request.
 
 ## 3.10 Summary
 
@@ -745,162 +583,7 @@ flowchart LR
     classDef a fill:#eef,stroke:#446
 ```
 
-### Figure 3.2 — Membership subsystem use cases
-
-```mermaid
-flowchart TB
-    subgraph RG[" "]
-      direction TB
-      G(( Guest )):::a --> U1(Submit application)
-      G --> U2(Resume saved application)
-      G --> U3(Track application status)
-    end
-    subgraph RM[" "]
-      direction TB
-      M(( Member )):::a --> U4(Maintain profile)
-      M --> U5(Set field visibility)
-      M --> U6(Search directory)
-      M --> U7(View own standing)
-      M --> U8(Obtain digital ID card)
-    end
-    subgraph RA[" "]
-      direction TB
-      AD(( Admin )):::a --> U9(Review pending application)
-      AD --> U10(Approve or reject application)
-      AD --> U11(Assign membership tier)
-      AD --> U12(Change membership status with reason)
-      U10 -.->|includes| U11
-    end
-    RG --> RM --> RA
-    linkStyle 13,14 stroke:none
-    style RG fill:none,stroke:none
-    style RM fill:none,stroke:none
-    style RA fill:none,stroke:none
-    classDef a fill:#eef,stroke:#446
-```
-
-### Figure 3.3 — Events subsystem use cases
-
-```mermaid
-flowchart LR
-    M(( Member )):::a
-    AD(( Admin )):::a
-    subgraph S["Events"]
-      U1(Publish event)
-      U2(Amend or cancel event)
-      U3(Register for event)
-      U4(Cancel registration)
-      U5(Join waiting list)
-      U6(Promote from waiting list)
-      U7(Record attendance by code scan)
-      U8(Manage event gallery)
-      U9(Report event outcome)
-    end
-    AD --> U1
-    AD --> U2
-    AD --> U6
-    AD --> U7
-    AD --> U8
-    AD --> U9
-    M --> U3
-    M --> U4
-    U3 -.->|extends| U5
-    U4 -.->|triggers| U6
-    classDef a fill:#eef,stroke:#446
-```
-
-### Figure 3.4 — Payments subsystem use cases
-
-```mermaid
-flowchart LR
-    M(( Member )):::a
-    T(( Treasurer / Admin )):::a
-    subgraph S["Payments and Finance"]
-      U1(Raise admission and first subscription)
-      U2(Raise annual subscription)
-      U3(Declare external payment with evidence)
-      U4(View own ledger)
-      U5(Review verification queue)
-      U6(Verify or reject a declaration)
-      U7(Issue receipt)
-      U8(Post compensating entry)
-      U9(Report collections and arrears)
-    end
-    M --> U3
-    M --> U4
-    T --> U5
-    T --> U6
-    T --> U8
-    T --> U9
-    U6 -.->|includes| U7
-    U1 -.->|on approval| U4
-    classDef a fill:#eef,stroke:#446
-```
-
-### Figure 3.5 — Governance subsystem use cases
-
-```mermaid
-flowchart LR
-    P(( Public )):::a
-    M(( Member )):::a
-    V(( Voting Member )):::a
-    E(( EC Member )):::a
-    EC(( Election Commission )):::a
-    subgraph S["Governance"]
-      U1(Read constitution in force)
-      U2(Read amendment history)
-      U10(Run non-binding poll)
-      U5(Cast amendment vote)
-      U9(Publish candidate information and results)
-      U8(Produce voter roll)
-      U3(Publish a ratified version)
-      U4(Open amendment proposal for voting)
-      U7(Maintain Executive Committee record)
-      U6(Report amendment vote counts)
-    end
-    P --> U1
-    P --> U2
-    P --> U9
-    M --> U1
-    M --> U10
-    V --> U5
-    U5 -.->|guarded by DC-03| U8
-    U3 --> E
-    U4 --> E
-    U7 --> E
-    U6 --> E
-    U8 --> EC
-    U9 --> EC
-    classDef a fill:#eef,stroke:#446
-```
-
-### Figure 3.6 — Administration subsystem use cases
-
-```mermaid
-flowchart LR
-    AD(( Admin )):::a
-    SA(( SuperAdmin )):::a
-    subgraph S["Administration and Content"]
-      U1(Edit configuration parameters)
-      U2(Edit public page content)
-      U3(Select presentation theme)
-      U4(Assign roles)
-      U5(Review administrative action log)
-      U6(Archive and restore records)
-      U7(Compose segmented communication)
-    end
-    AD --> U1
-    AD --> U2
-    AD --> U3
-    AD --> U6
-    AD --> U7
-    SA --> U1
-    SA --> U4
-    SA --> U5
-    classDef a fill:#eef,stroke:#446
-```
-
-### Figure 3.7 — Actor generalisation hierarchy
+### Figure 3.2 — Actor generalisation hierarchy
 
 ```mermaid
 flowchart BT
@@ -920,7 +603,7 @@ flowchart BT
 Administrative capability attaches to Admin by role assignment, not to EC Member by virtue of
 position. The two are drawn as separate specialisations of Member for exactly that reason.
 
-### Figure 3.8 — Domain model, analysis level: membership, obligations and payment
+### Figure 3.3 — Domain model, analysis level: membership, obligations and payment
 
 ```mermaid
 classDiagram
@@ -943,7 +626,7 @@ classDiagram
     Verification "1" -- "0..1" Receipt
 ```
 
-### Figure 3.9 — Domain model, analysis level: participation, governance and content
+### Figure 3.4 — Domain model, analysis level: participation, governance and content
 
 ```mermaid
 classDiagram
@@ -971,8 +654,7 @@ classDiagram
 
 
 Attributes are omitted from both halves so the classes and their multiplicities print legibly; they are
-given per class in the data dictionary of Table 6.2 and, for the classes that survive into the design
-model, in Figure 6.10.
+given per class in the data dictionary of Table 6.2 and the ER sub-models of §6.5.
 
 
 This is an analysis model and deliberately omits identity, authentication, notification,
@@ -984,7 +666,7 @@ arrears unanswerable. `AmendmentVote` carries `eligibilityBasis`, recording why 
 admitted at the moment of voting, so that a later change in the member's standing cannot retroactively
 call the count into question.
 
-### Figure 3.10 — Quality-attribute utility tree
+### Figure 3.5 — Quality-attribute utility tree
 
 ```mermaid
 flowchart LR
@@ -1017,162 +699,19 @@ flowchart LR
 ```
 
 Annotations are (business value, technical risk) on a high, medium, low scale, in the ATAM convention
-[34]. The four (H, H) and (H, M) items with highest combined weight, being QAS-02, QAS-04, QAS-08 and
+[30]. The four (H, H) and (H, M) items with highest combined weight, being QAS-02, QAS-04, QAS-08 and
 QAS-09, are the scenarios the architectural evaluation of §6.9 examines in detail.
 
-### Figure 3.11 — Requirements classification, FURPS+
+### Table 3.1 — Use-case descriptions, four highest-value cases
 
-```mermaid
-flowchart LR
-    R[Requirements]
-    R --> F["Functionality<br/>FR-01…FR-54, NFR-F1…F2, NFR-S1…S8"]
-    R --> Us["Usability<br/>NFR-U1…U5"]
-    R --> Re["Reliability<br/>NFR-R1…R6"]
-    R --> Pe["Performance<br/>NFR-P1…P5"]
-    R --> Su["Supportability<br/>NFR-M1…M4, NFR-C1…C3, NFR-Po1…Po3"]
-    R --> Plus["+ Constraints"]
-    Plus --> D["Design constraints<br/>DC-01…DC-16"]
-    Plus --> I["Implementation constraints<br/>single maintainer, no licence budget"]
-    Plus --> In["Interface constraints<br/>MFS and bank channels are out-of-band"]
-    Plus --> Ph["Physical constraints<br/>single hosted deployment tier"]
-```
+| Use case | Actor and requirements | Main flow | Exceptions | Postcondition |
+|---|---|---|---|---|
+| UC-01 Submit membership application | Guest; FR-01, FR-02, FR-04 | The applicant completes the wizard (personal particulars, one college record, one professional record, photograph), reviews a summary and submits. Each step is validated on advance. | Duplicate national identity number, mobile number or email is refused with the reason; a missing mandatory particular blocks the step; an oversized image is compressed or refused (FR-50). | An application in Applied status is in the queue of FR-23, and the applicant holds a tracking reference. |
+| UC-02 Approve or reject an application | Admin; FR-19, FR-23, DC-06, DC-08 | The administrator opens the queue, checks the particulars and evidence, assigns a tier and approves. The system issues the next `GHC-[Year]-[Serial]` number, sets Active, raises the admission fee and first subscription, and notifies the applicant. | A tier needing a committee decision (DC-06) cannot be assigned by one administrator. Rejection records a reason. | An active member with two outstanding obligations, or a rejected application, with the act logged. |
+| UC-03 Declare an external payment | Member; FR-21, FR-22 | The member picks an obligation, pays outside the platform, then records amount, channel, date and reference and uploads evidence. The declaration is queued as unverified. | Invalid or oversized evidence is refused with guidance; a lost connection keeps the entered data (FR-52). | An unverified declaration exists and the standing shows the payment as pending. |
+| UC-08 Open an amendment proposal for voting | EC Member; FR-35, DC-13 | The officer records the proposal, its route (committee or a petition of twenty percent of voting members), its circulation date and the voting window. The system makes it visible to eligible voters on opening. | A window opening less than fourteen days after circulation is refused; an overlapping open proposal on the same article is warned, not refused. | An open proposal with a recorded circulation date and window. |
 
-### Figure 3.12 — Goal model
-
-```mermaid
-flowchart LR
-    G1["Stakeholder goal:<br/>the Association knows who its members are"]
-    G2["Stakeholder goal:<br/>money is accounted for without personal trust"]
-    G3["Stakeholder goal:<br/>governance is visible and procedurally sound"]
-    G4["Stakeholder goal:<br/>the platform outlives its maintainer's attention"]
-
-    G1 --> S1[Authoritative roll with verified applications]
-    G1 --> S2[Computed standing per member]
-    G2 --> S3[Append-only ledger with evidence]
-    G2 --> S4[Separation of declaring and verifying]
-    G3 --> S5[Always-current constitution with retained history]
-    G3 --> S6[Eligibility decided by rule, adjudication left to people]
-    G4 --> S7[Low operating cost, substitutable hosting]
-    G4 --> S8[Low routine-change cost, enforced structure]
-
-    S1 --> FR01[FR-01, FR-02, FR-23, DC-08]
-    S2 --> FR24[FR-07, FR-24]
-    S3 --> FR21[FR-21, FR-25, FR-44, DC-14]
-    S4 --> FR22[FR-22, FR-23, NFR-S6]
-    S5 --> FR32[FR-32, FR-33, DC-16]
-    S6 --> FR36[FR-36, FR-37, FR-39, DC-03, DC-15]
-    S7 --> NPo[NFR-Po1…Po3, Ch. 10]
-    S8 --> NM[NFR-M1…M4, Ch. 6]
-```
-
-### Table 3.1 — Functional requirement catalogue
-
-The catalogue is given in full in the tables of §3.3, which carry the ID, statement, source and
-priority for each of FR-01 to FR-55 grouped by subsystem, and is not repeated here. The RQ linkage
-is as follows: FR-01 to FR-31 and FR-41 to FR-55 answer RQ1 as the characterisation of the
-requirement set; FR-19 to FR-25 additionally bear on RQ2 through the manual-payment design position;
-FR-32 to FR-40 answer RQ3.
-
-### Table 3.2 — Non-functional requirement catalogue
-
-Given in full in §3.4, organised by ISO/IEC 25010 characteristic with the measurable acceptance
-criterion stated for each of the thirty-four entries.
-
-### Table 3.3 — Use-case descriptions, ten highest-value cases
-
-**UC-01 Submit membership application** — *Actor:* Guest. *Priority:* M. *Requirements:* FR-01,
-FR-02, FR-04. *Preconditions:* none. *Main flow:* the applicant opens the registration wizard;
-supplies personal particulars; supplies at least one college academic record; supplies at least one
-professional record; uploads a photograph; reviews a summary; submits. The system validates each
-step on advance, creates the application in status Applied, records the submission time, and
-acknowledges with a reference the applicant can use to track status. *Alternates:* the applicant
-saves and resumes later, with entered data retained. *Exceptions:* a duplicate national identity
-number, mobile number or email address is refused with the reason stated; a missing mandatory
-particular blocks advance from the step concerned; an oversized image is compressed or refused per
-FR-50. *Postconditions:* an application exists in Applied status and appears in the administrative
-queue of FR-23.
-
-**UC-02 Approve or reject an application** — *Actor:* Admin. *Priority:* M. *Requirements:* FR-19,
-FR-23, DC-06, DC-08. *Preconditions:* an application in Applied status. *Main flow:* the
-administrator opens the queue, ordered by age with items older than thirty days flagged; examines the
-particulars and the uploaded evidence; assigns a membership tier; approves. The system allocates the
-next membership number in `GHC-[Year]-[Serial]` form, sets status Active, raises the admission fee
-and the first annual subscription as obligations, records the acting administrator and the time, and
-notifies the applicant. *Alternates:* rejection with a recorded reason and notification. *Exceptions:*
-a tier requiring a committee decision, per DC-06, cannot be assigned by a single administrator.
-*Postconditions:* an active member with a membership number and two outstanding obligations, or a
-rejected application, with the administrative act logged.
-
-**UC-03 Declare an external payment** — *Actor:* Member. *Priority:* M. *Requirements:* FR-22,
-FR-21. *Preconditions:* an authenticated member with at least one outstanding obligation. *Main
-flow:* the member selects the obligation, sees the channel particulars and instructions drawn from
-configuration, makes the payment outside the platform, then records the amount, channel, date and
-transaction reference and uploads the evidence. The system records the declaration as unverified and
-places it in the verification queue. *Alternates:* declaration against more than one obligation.
-*Exceptions:* invalid or oversized evidence is refused with guidance; a lost connection does not
-discard entered data, per FR-52. *Postconditions:* an unverified declaration exists; the member's
-standing shows the payment as pending.
-
-**UC-04 Verify a payment declaration** — *Actor:* Treasurer or Admin. *Priority:* M.
-*Requirements:* FR-21, FR-23, FR-25, DC-14. *Preconditions:* an unverified declaration. *Main flow:*
-the officer opens the queue, examines the evidence and the reference against the channel's own
-record, and verifies. The system settles the obligation to the extent of the amount, records the
-verifying officer and the time, generates a receipt, and notifies the member. *Alternates:* rejection
-with a reason, leaving the obligation outstanding. *Exceptions:* an attempt to amend or delete a
-verified record is refused; a correction requires a compensating entry. *Postconditions:* the
-obligation is settled or part-settled, a receipt exists, and the verification is attributable.
-
-**UC-05 Register for an event with a waiting list** — *Actor:* Member. *Priority:* M.
-*Requirements:* FR-14, FR-15. *Preconditions:* a published event before its deadline. *Main flow:*
-the member registers; if capacity remains, the registration is confirmed; otherwise the member is
-placed at the tail of the waiting list with his position shown. *Alternates:* cancellation, which
-promotes the head of the waiting list and notifies that member. *Exceptions:* the deadline has
-passed; the member is already registered. *Postconditions:* the registration is confirmed or
-waitlisted, and the counts of FR-18 reflect it.
-
-**UC-06 Record attendance** — *Actor:* Admin. *Priority:* S. *Requirements:* FR-16. *Preconditions:*
-an event in progress and a member holding a valid registration. *Main flow:* the administrator scans
-the member's identity code; the system resolves it to the member, confirms a valid registration for
-that event, records attendance and confirms. *Exceptions:* no registration for this event; already
-recorded; unresolvable code. *Postconditions:* attendance recorded once.
-
-**UC-07 Read the constitution in force** — *Actor:* Public or Member. *Priority:* M.
-*Requirements:* FR-32, DC-16. *Preconditions:* at least one ratified version exists. *Main flow:*
-the reader opens the constitution page; the system resolves the version in force by effective date
-and presents it with its version identifier and effective date, together with a link to the retained
-history and to the authoritative document file. *Exceptions:* the document file is unavailable, in
-which case the stored text is presented and the condition is reported. *Postconditions:* none; the
-read is stateless and no page names a version.
-
-**UC-08 Open an amendment proposal for voting** — *Actor:* EC Member. *Priority:* M.
-*Requirements:* FR-35, DC-13. *Preconditions:* a proposal originating from the Executive Committee or
-from a petition of twenty percent of voting members. *Main flow:* the officer records the proposal,
-its originating route and its circulation date, and sets the voting window. The system refuses a
-window opening less than fourteen days after circulation, and on opening makes the proposal visible
-to eligible voters. *Exceptions:* insufficient circulation period; an overlapping open proposal on
-the same article, which is warned rather than refused. *Postconditions:* an open proposal with a
-recorded circulation date and window.
-
-**UC-09 Cast an amendment vote** — *Actor:* Voting Member. *Priority:* M. *Requirements:* FR-36,
-DC-03. *Preconditions:* an open proposal within its window. *Main flow:* the member opens the
-proposal; the system evaluates eligibility from tier and standing at that moment; an eligible member
-records for or against; the system stores the vote together with the basis on which eligibility was
-established. *Exceptions:* a non-voting tier is refused with the constitutional ground stated; a
-member in arrears is refused with the standing stated; a second vote by the same member is refused.
-*Postconditions:* exactly one vote per eligible member, each carrying its eligibility basis.
-
-**UC-10 Produce the voter roll** — *Actor:* Election Commission. *Priority:* M. *Requirements:*
-FR-38, DC-03, DC-12, DC-15. *Preconditions:* an election has been called. *Main flow:* the
-Commission requests the roll as at a stated date; the system derives it from tier and standing,
-including for each entry the membership number, name, tier and the basis of inclusion, and produces
-it in a form that can be published and challenged. *Alternates:* a challenge is resolved by
-correcting the underlying membership or payment record and reissuing the roll, with both versions
-retained. *Exceptions:* none. *Postconditions:* a published roll; the ballot itself proceeds under
-the election documents and outside this system.
-
-The remaining use cases are in `docs/SRS.md`.
-
-### Table 3.4 — Requirements traceability matrix
+### Table 3.2 — Requirements traceability matrix
 
 The columns are requirement, constitutional source where applicable, use case, design element,
 implementation artefact and test case. A representative extract follows; the full matrix appears as
@@ -1197,18 +736,7 @@ table is edited out of step with those tags.
 | FR-44 | DC-14 | UC-02, UC-04 | Archival deletion, §6.7 | Global filter on archived records | DeletePaymentAsync_ShouldRemovePaymentAndLogActivity (+5 more) |
 | NFR-S5 | DC-07 | UC-02 | Session invalidation, §8.5 | Security-stamp check per request | RotateRefreshToken_ReplayOfARotatedToken_RevokesWholeFamilyAndRotatesStamp (+1 more) |
 
-### Table 3.5 — MoSCoW prioritisation and negotiation outcome
-
-Given in §3.6, with the count per priority band, the basis on which the band was assigned, the
-enumerated Won't set, and the two contested reclassifications recorded with their reasons. The three
-negotiated conflicts and their resolutions are in §3.2.
-
-### Table 3.6 — Domain constraints, their class and their constitutional article
-
-Given in §3.7, with the sixteen DC entries, each stating the constraint, its source article and
-section, and the requirement or design element by which it is enforced.
-
-### Table 3.7 — Feasibility summary
+### Table 3.3 — Feasibility summary
 
 | Dimension | Principal finding | Verdict | Residual concern | Treated in |
 | --- | --- | --- | --- | --- |
@@ -1219,7 +747,7 @@ section, and the requirement or design element by which it is enforced.
 | Legal | Bangladesh's data protection statute was in draft; no compliance claim is made | Feasible | Obligations may change on enactment | §8.9 |
 | Ethical | Live personal data handled under a stated declaration; college identity used per DC-01 | Feasible | Sole-maintainer access to production data is an unresolved structural risk | Front matter, §8.9, §13.2 |
 
-### Table 3.8 — Specification defects found by the formal technical review
+### Table 3.4 — Specification defects found by the formal technical review
 
 Log identifiers refer to the findings record at `docs/BUSINESS_FINDINGS.md`. Severity as recorded
 there. Classes follow the set stated in §3.8.
@@ -1232,7 +760,7 @@ there. Classes follow the set stated in §3.8.
 | COV-004 | Omission | The registration fee was specified as payable before approval without stating the effect of its absence at the moment of approval | Same treatment as COV-003; gate specified, negative case logged as open |
 | P3-F2 | Omission | Idle-session expiry was implemented in both clients and in neither the specification nor the API. No requirement stated whether inactivity is a client concern or a server one | Not resolved. Carried as a known gap for the reason given in §3.8 |
 
-### Table 3.9 — As-built domain specifications under docs/specs
+### Table 3.5 — As-built domain specifications under docs/specs
 
 Counts taken on 26 September 2026 from each `spec.md`: distinct FR identifiers, `### User Story`
 headings, and lines carrying a `NEEDS CLARIFICATION` marker.

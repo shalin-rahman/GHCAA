@@ -36,12 +36,7 @@ against stated criteria [4]. Hevner et al. organise this around three cycles tha
 the work is complete [4].
 
 The **relevance cycle** connects the environment, meaning the Association, its constitution and its
-current practice, to the research. It supplies the requirements of Chapter 3 and receives the
-artefact back for field testing; Figure 4.1 labels the three cycles with what each carried in this
-project, and Figure 4.2 shows the process as it was actually executed rather than as the model
-prescribes it; the formal technical review session of 3 July 2026, recorded
-in §3.8 with an officer of the Association acting as domain reviewer, is this cycle closing partway
-through the project rather than only at the end. The three implementation reviews in
+current practice, to the research. It supplies the requirements of Chapter 3 and receives the artefact back for field testing. Figure 4.1 labels the three cycles with what each carried in this project. The formal technical review of 3 July 2026, recorded in §3.8 with an officer of the Association as domain reviewer, closed this cycle partway through the project and not only at the end. The three implementation reviews in
 `docs/materials/IMPLEMENTATION_REVIEW_1.md` through `IMPLEMENTATION_REVIEW_3.md` supplement that
 session with the same cycle read at finer grain: each reconstructs one real instruction from
 `docs/TODO.md` against what was actually built, covering error handling and logging, the security
@@ -56,8 +51,8 @@ was rejected and why.
 The **design cycle** is the inner loop of building and evaluating, repeated across the increments
 Chapter 7 reports and gated, in every increment, by the verification discipline described in §4.4.
 This is the cycle that ran most often. It is also the cycle for which the repository itself is the
-clearest evidence, since every one of the three hundred and eighty-four commits between 9 February and
-2 November 2026 is a turn of it.
+clearest evidence, since every one of the 437 commits between 9 February and
+21 December 2026 is a turn of it.
 
 ## 4.3 Mapping Design Science Activities to the Work Performed
 
@@ -75,19 +70,18 @@ document.
 | Communication | This dissertation, and the documentation corpus in `docs/` that a successor maintainer would read first | Whole document |
 
 The "design and development" row understates nothing by omission and nothing by exaggeration: the
-ninety-nine work packages are `docs/TODO.md`'s own numbering, several of them opened explicitly "raised by
+one hundred work packages are `docs/TODO.md`'s own numbering, several of them opened explicitly "raised by
 user" on a dated request, which is the clearest documentary evidence available that the relevance
 cycle kept running throughout construction rather than only at the requirements stage. This chapter
-and Chapter 11 count the same project by five different units — commit, tracker task, work package,
-WBS activity, feature — and a number that looks inconsistent between them usually means the unit
+and Chapter 11 count the same project by five different units (commit, tracker task, work package,
+WBS activity, feature) and a number that looks inconsistent between them usually means the unit
 changed, not the fact; §11.2, where the schedule and effort figures are built, defines all five once
 so neither chapter has to repeat the definition.
 
 ## 4.4 Software Process Model and its Justification
 
 Three conventional alternatives were considered and rejected, each for a reason specific to this
-project's constraints rather than as a general criticism of the alternative. Figure 4.3 sets out the
-research design that resulted, phase by phase, with its inputs, outputs and evaluation points.
+project's constraints rather than as a general criticism of the alternative. 
 
 **Waterfall** requires a requirements specification to be frozen before design begins. Section 3.8
 shows that the specification itself changed on formal technical review, after code already existed
@@ -108,17 +102,17 @@ ceremonies, a product owner distinct from the developer, and story-point estimat
 of team capacity planning, has no referent when the team is one person who is also the sole
 stakeholder for every technical decision. What survived from the agile literature was the principle
 behind it rather than its ceremonies: working software after every increment, and requirements that
-change in response to what the working software reveals [53], [54].
+change in response to what the working software reveals [43], [44].
 
 What was actually followed is incremental and evolutionary delivery in the sense Lehman describes
 software's continuing growth and increasing complexity as inherent to a live system rather than as a
-process failure [55]: ninety-nine work packages, opened as problems were found or requested, each closed
+process failure [45]: one hundred work packages, opened as problems were found or requested, each closed
 against a gate rather than against a date. The gate is stated plainly in `docs/TODO.md`'s own
 verification standard: "no task marked done until its test passes", and the phased remediation plans
 in `docs/FORUM_PLAN_2026-05.md` end each phase with an explicit gate line, for example `dotnet test` (API),
 `flutter analyze` and `ng build` all green before Phase 1 of the July 2026 review remediation could be
 considered closed. That is a borrowed piece of the V-model, verification tied to the unit of work
-that produced the thing being verified, grafted onto an otherwise incremental lifecycle. Figure 4.4
+that produced the thing being verified, grafted onto an otherwise incremental lifecycle. Figure 4.2
 draws the loop as it actually ran.
 
 The rest of the project's software-engineering standards, being architectural conformance, coding
@@ -126,11 +120,7 @@ convention and definition of done, are stated once in §3.5 and enforced at ever
 than only at a phase boundary; this is what the incremental choice cost in process overhead and what
 it bought in resilience to interruption.
 
-Specification-driven development in the Spec Kit sense came late to this lifecycle. The first spec
-was committed on 21 September 2026, when most of the platform already existed, so for most work
-packages the spec was written from the code rather than the code from the spec. §3.9, on the Spec
-Kit artefacts, states what that produced and why it is reported as a record of the built system
-rather than as the process that built it.
+Specification-driven development in the Spec Kit sense came late to this lifecycle. The first spec was committed on 21 September 2026, when most of the platform already existed. For most work packages the spec was written from the code, not the code from the spec. §3.9, on the Spec Kit artefacts, says what that produced. It is reported as a record of the built system and not as the process that built it.
 
 ## 4.5 Evaluation Strategy and Metrics
 
@@ -151,7 +141,7 @@ against the outcome. The gap between them is a result and is discussed in §12.9
 
 ### 4.5.1 Functional evaluation
 
-Requirement coverage is read off the traceability matrix established in §3.6 as Table 3.4. A
+Requirement coverage is read off the traceability matrix established in §3.6 as Table 3.2. A
 requirement of priority Must is scored as covered only if it traces to a passing automated test; a
 requirement traced to code with no test is reported as uncovered, not as covered by inspection. The
 matrix is closed, meaning every requirement given a final verdict, in §12.2.
@@ -185,7 +175,7 @@ Two instruments, run together rather than as alternatives. The threat model of C
 STRIDE walk-through of the data-flow diagrams of §5.2, gives coverage of *attack classes*. The
 OWASP ASVS level 2 checklist [7] gives coverage of *control families*. The edition used is 4.0.3 of
 2021, which is the edition the security work of Chapter 8 was carried out against; ASVS 5.0.0 was
-released in May 2025 [75] and restructures the standard into seventeen chapters, so a conformance
+released in May 2025 [60] and restructures the standard into seventeen chapters, so a conformance
 claim under 4.0.3 does not transfer to it and is not presented as though it did. Section 9.8 reports
 the testing and §8.11 the control-by-control assessment, and a control is scored conformant only
 where a specific code location or configuration enforces it, in the same style as the
@@ -200,8 +190,8 @@ verified, and §12.9, threats to validity, records the difference.
 ### 4.5.5 Usability evaluation
 
 Three instruments: task-based testing against the completion criterion of NFR-U2, the System
-Usability Scale against the published benchmark of 68 [33] per NFR-U3, and a heuristic walkthrough
-against Nielsen's heuristics [35] for the flows the task sessions do not reach.
+Usability Scale against the published benchmark of 68 [29] per NFR-U3, and a heuristic walkthrough
+against Nielsen's heuristics [31] for the flows the task sessions do not reach.
 
 The task script is not one script. The Association's work divides by office, so there are four: one
 for ordinary members covering registration, profile, payment declaration, event registration, the
@@ -235,13 +225,13 @@ numbers.
 | --- | --- | --- | --- |
 | Statement and branch coverage | Lines and branches exercised ÷ total, per test run | `coverlet.collector` 10.1.0 via `dotnet test`, per NUnit 4.2.2 project | Risk-weighted by module criticality; see §9.12.5 |
 | Mutation score | Mutants killed ÷ mutants generated | Planned, not run; §9.12.5 states why | Not reported |
-| Cyclomatic complexity | McCabe's independent-path count per method [57] | Static analysis over the solution | Flagged above 10 per method |
-| Coupling between objects (CBO), afferent/efferent coupling, instability | Chidamber and Kemerer's suite [56]; instability = efferent ÷ (afferent + efferent) | Static analysis over the solution | Plotted against Martin's main sequence, §9.12.3 |
-| Maintainability index | Oman and Hagemeister's composite of volume, complexity and comment ratio [58] | Static analysis over the solution | No fixed target; trended across the increments recorded in `docs/TODO.md` |
+| Cyclomatic complexity | McCabe's independent-path count per method [47] | Static analysis over the solution | Flagged above 10 per method |
+| Coupling between objects (CBO), afferent/efferent coupling, instability | Chidamber and Kemerer's suite [46]; instability = efferent ÷ (afferent + efferent) | Static analysis over the solution | Plotted against Martin's main sequence, §9.12.3 |
+| Maintainability index | Oman and Hagemeister's composite of volume, complexity and comment ratio [48] | Static analysis over the solution | No fixed target; trended across the increments recorded in `docs/TODO.md` |
 | Response latency | Wall-clock time from request to first byte, 95th percentile | Sequential requests from one client against pre-production, §9.9; not a load test | Per NFR-P1, NFR-P2, NFR-P5 |
-| System Usability Scale | Ten-item questionnaire, Brooke's scoring [33] | Form in `docs/book/instruments/`, one per participant after their tasks | ≥ 68 |
+| System Usability Scale | Ten-item questionnaire, Brooke's scoring [29] | Form in `docs/book/instruments/`, one per participant after their tasks | ≥ 68 |
 | ASVS conformance | Control satisfied / not satisfied / not applicable, by control family | Author's self-assessment against ASVS 4.0.3 [7]; not an audit | Full level 2 coverage of applicable families |
-| Requirement coverage | Requirements traced to a passing test ÷ total Must requirements | Traceability matrix, Table 3.4 | 100% of Must |
+| Requirement coverage | Requirements traced to a passing test ÷ total Must requirements | Traceability matrix, Table 3.2 | 100% of Must |
 
 ## 4.6 Data Collection and Analysis Procedures
 
@@ -275,7 +265,7 @@ description of whatever software he has last used.
 **Observation of current practice** followed, because two of the most consequential findings could
 not have been obtained by asking. The first was that application forms were routinely accepted with
 the certificate field unfilled, on the strength of an officer recognising the applicant, which is the
-recognition gateway visible in Figure 2.3 and the origin of the thirty-day verification requirement
+recognition gateway visible in Figure 2.2 and the origin of the thirty-day verification requirement
 in FR-23. The second was that the treasurer's ledger recorded receipts but not the identity of the
 receiving officer, so a discrepancy could not be attributed. That produced FR-21 and the
 separation-of-duty property in §8.7.
@@ -338,14 +328,14 @@ supports.
 ## 4.7 Risk Management: the RMMM Plan
 
 The structure of this section, being risk identification, projection by probability and impact,
-mitigation, monitoring and management, follows Pressman and Maxim's RMMM plan [54], and Table 4.2
+mitigation, monitoring and management, follows Pressman and Maxim's RMMM plan [44], and Table 4.2
 uses their columns.
 
 Risk was not managed through a separate formal apparatus running alongside development. It was
 managed through the same mechanism that managed everything else: a numbered, dated work item in
 `docs/TODO.md`, closed against a test. That is disclosed here rather than dressed up, and Table 4.2
 is built from the actual severity classifications the project used at the time, not reconstructed
-after the fact to look tidier than the record. Figure 4.5 plots the same risks by probability against
+after the fact to look tidier than the record. Figure 4.3 plots the same risks by probability against
 impact. The two the project scored at high probability, date-format drift and stale schema and seed
 data, are also the two that went on to happen.
 
@@ -370,8 +360,7 @@ Association's size and volunteer structure rather than of the software.
 
 ## 4.8 Research Ethics
 
-Two distinct ethical questions arise in this project, and they are kept separate rather than
-answered by one paragraph that quietly covers both.
+Two ethical questions arise, and they are kept separate.
 
 The first concerns the people who took part in the elicitation reported in §4.6. That study was not
 reviewed by a university ethics committee. Permission to conduct it, to use the
@@ -380,47 +369,20 @@ Government Haraganga College Alumni Association itself. No written approval was 
 number exists, and no date of approval was recorded. That is stated rather than presented as an
 equivalent to institutional review, because it is not one.
 
-Consent from interview participants was verbal and was not documented. Participation was voluntary
-and unpaid, and participants were told what the material would be used for. No written consent form
-was signed, no consent record was retained, and no participant is named in this dissertation or its
-appendices. Consent from the members whose real records the live system holds was obtained the same
-way, verbally, at Association gatherings, with no written record and no formal notice.
+Consent from interview participants was verbal and not documented. Participation was voluntary and unpaid, and participants were told how the material would be used. No participant is named in this dissertation. Consent from the members whose records the live system holds was obtained the same way, verbally, at Association gatherings.
 
-Three consequences follow, and they are limitations of this work rather than features of it. A
-participant who wished to withdraw consent has no documented statement to withdraw. Because consent
-was never recorded, its scope cannot be demonstrated to a reader, only asserted by the author. And a
-future study reusing this material could not establish that the people concerned had agreed to that
-reuse. §4.9 carries this forward as a limitation of the method, and the recommendation in §13.2
-that the Association adopt a written consent line in its registration form comes directly from this
-gap.
+Three limitations follow. A participant who wished to withdraw has no documented statement to withdraw. The scope of consent can only be asserted, not shown. And a later study could not establish that the people concerned agreed to reuse. §4.9 carries this forward, and the recommendation in §13.2 that the Association add a written consent line to its registration form comes from this gap.
 
-The second concerns the personal data of the Association's real members, which the platform holds in
-production and which the maintainer necessarily saw during development and testing. That question is
-answered, not deferred, in the front matter's Ethics Statement and Data-Protection Declaration and
-expanded in §8.9: the principles applied are purpose limitation, minimisation, default
-non-disclosure and a stated retention position, applied because Bangladesh's data-protection statute
-was in draft rather than in force at the time of writing, and because no third-party ethics body
-governs a single volunteer's handling of his own association's data. No production member data
-appears anywhere in this dissertation; every figure, screenshot and test fixture quoted from this
-point forward is synthesised. In the running system that data sits behind the access controls of
-§8.4.
+The second concerns the personal data of the Association's members, which the platform holds in production and which the maintainer saw during development. The front matter's Ethics Statement and §8.9 answer it: purpose limitation, minimisation, default non-disclosure and a stated retention position, applied because Bangladesh's data-protection statute was in draft and no third-party ethics body governs a volunteer's handling of his own association's data. No production member data appears in this dissertation. Every figure, screenshot and fixture quoted is synthesised.
 
 ## 4.9 Limitations of the Chosen Method
 
 The dual role of researcher and sole developer is the limitation that most affects how the rest of
 this document should be read. Every finding in Chapter 9, and every judgement in §12.7 about whether
 this project's answer to RQ3 is the right one, was reached by the same person who wrote the code
-being judged. The formal technical review of §3.8 is the one point at which an independent party,
-an officer of the Association, checked the work against something other than the author's own
-standard, and its five specification defects and the pattern among them, that a walkthrough catches
-what a re-reading does not, are reported for that reason rather than suppressed as evidence the
-author's judgement was imperfect.
+being judged. The formal technical review of §3.8 is the one point where an independent party, an officer of the Association, checked the work against something other than the author's own standard. Its five specification defects are reported for that reason. So is the pattern among them: a walkthrough catches what a re-reading does not. They are not hidden as signs that the author's judgement was imperfect.
 
-The incremental process, chosen for the reasons of §4.4, also means the requirement set of Chapter 3
-and the architecture of Chapter 6 were not fixed before construction began in the sense a waterfall
-study would fix them; the version presented in this dissertation is the state reached by 28 August
-2026, and §11.8 records the changes of scope that occurred on the way there rather than presenting
-the final state as though it had been the plan from the start.
+The incremental process, chosen for the reasons of §4.4, means the requirements of Chapter 3 and the architecture of Chapter 6 were not fixed before building began, as a waterfall study would fix them. This dissertation presents the state reached by 28 August 2026. §11.8 records the changes of scope on the way there. It does not present the final state as though it had been the plan from the start.
 
 Finally, this is a single-case design science study in Runeson and Höst's sense [10]. The evaluation
 plan of §4.5 is thorough for this case, but generalising its results to another association requires
@@ -461,46 +423,7 @@ flowchart TB
     DSR <-->|"Rigour cycle: theories<br/>and methods up, additions<br/>to knowledge down, §13.1"| KB
 ```
 
-### Figure 4.2 — Design Science process model as executed
-
-```mermaid
-flowchart LR
-    A1[1 Identify problem<br/>§1.2, §1.3] --> A2[2 Define<br/>objectives, §1.6] --> A3[3 Design and<br/>develop, Chs 5–7] --> A4[4 Demonstrate<br/>§3.8, Ch 10] --> A5[5 Evaluate<br/>§4.5, Chs 8, 12] --> A6[6 Communicate<br/>this dissertation]
-    A5 -.->|finding| A2
-    A4 -.->|spec defect| A2
-```
-
-### Figure 4.3 — Research design overview: phases, inputs, outputs, evaluation points
-
-```mermaid
-flowchart TB
-    subgraph R1[" "]
-      direction LR
-      subgraph P1["Problem and context"]
-        I1[(Constitution, election papers,<br/>interviews, observation)] --> O1[Requirements, Ch 3]
-      end
-      subgraph P2["Method and design"]
-        O2[Architecture and models, Ch 5–6]
-      end
-      O1 --> O2
-    end
-    subgraph R2[" "]
-      direction LR
-      subgraph P3["Construction"]
-        O3[Artefact, Ch 7] --> V1{{Gate: tests pass}}
-        V1 -->|no| O3
-      end
-      subgraph P4["Evaluation"]
-        O4[Verification, Ch 9] --> O5[Evaluation against RQs, Ch 12]
-      end
-      V1 -->|yes| O4
-    end
-    R1 -->|design goes to construction| R2
-    style R1 fill:none,stroke:none
-    style R2 fill:none,stroke:none
-```
-
-### Figure 4.4 — Process model diagram of the adopted incremental lifecycle
+### Figure 4.2 — Process model diagram of the adopted incremental lifecycle
 
 ```mermaid
 flowchart LR
@@ -510,7 +433,7 @@ flowchart LR
     R -.->|next item| S
 ```
 
-### Figure 4.5 — Risk exposure matrix
+### Figure 4.3 — Risk exposure matrix
 
 ```mermaid
 quadrantChart
@@ -535,7 +458,7 @@ quadrantChart
 
 | Research question | Criterion | Metric | Instrument | Threshold |
 | --- | --- | --- | --- | --- |
-| RQ1 | Requirement set fit for the domain | Requirement coverage; FTR defect count | Traceability matrix, Table 3.4; findings log | 100% of Must traced; FTR defects resolved or recorded |
+| RQ1 | Requirement set fit for the domain | Requirement coverage; FTR defect count | Traceability matrix, Table 3.2; findings log | 100% of Must traced; FTR defects resolved or recorded |
 | RQ2 | Architecture satisfies quality-attribute scenarios at bounded cost | Coupling, cohesion, maintainability index; operating cost | Static analysis, §9.12; cost model, §10.6 | Thresholds of Table 4.1; cost within Association's stated means |
-| RQ3 | Governance rules encoded without loss of procedural legitimacy | DC-to-code trace completeness; ASVS conformance on governance endpoints | Table 3.4 DC column; §8.11 | Every DC of priority M traced and enforced |
+| RQ3 | Governance rules encoded without loss of procedural legitimacy | DC-to-code trace completeness; ASVS conformance on governance endpoints | Table 3.2 DC column; §8.11 | Every DC of priority M traced and enforced |
 | RQ4 | Measured quality against ISO/IEC 25010 | All metrics of Table 4.1 | As listed | As listed |

@@ -49,8 +49,6 @@ BOOK = os.path.dirname(HERE)
 # Word's own navigation instead of shipping numbers already known to be wrong.
 SKIP_FOLIO_HEADINGS = {
     "vii. table of contents",
-    "viii. list of figures",
-    "ix. list of tables",
 }
 
 # Same four spans as build.inline(), renumbered for one combined pattern:

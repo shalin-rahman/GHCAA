@@ -16,6 +16,7 @@ chapter page breaks, Times body text) are applied here at build time.
 """
 
 import argparse
+import base64
 import datetime
 import html
 import io
@@ -137,6 +138,7 @@ CAPTION_RE = re.compile(r"^(Figure|Table)\s+([0-9]+\.[0-9]+)\s*[—–-]\s*(.+)$
 # A caption may end with "{landscape}" to mark a diagram too wide for the
 # portrait column width — it is set on its own A4 landscape page instead of
 # being shrunk further. Stripped from the text that becomes the caption.
+IMAGE_RE = re.compile(r"^!\[([^\]]*)\]\(([^)]+\.png)\)$")
 LANDSCAPE_RE = re.compile(r"\s*\{landscape\}\s*$")
 
 
@@ -299,6 +301,13 @@ class Renderer(object):
                 '<noscript><div class="diagram-fallback">%s</div></noscript></div>'
                 % (esc, esc))
 
+    def image_html(self, text):
+        m = IMAGE_RE.match(text)
+        path = os.path.join(os.path.dirname(HERE), m.group(2))
+        data = base64.b64encode(open(path, "rb").read()).decode("ascii")
+        return ('<div class="shot"><img src="data:image/png;base64,%s" alt="%s" /></div>'
+                % (data, html.escape(m.group(1))))
+
     def figure(self, num, caption, body_html, note=None, landscape=False):
         self.figures += 1
         self.w('<figure class="fig%s" id="fig-%s">%s'
@@ -335,6 +344,10 @@ class Renderer(object):
                 if nxt[0] == "p" and i + 2 < n and blocks[i + 2][0] in ("fence", "table"):
                     note, nxt, step = nxt[1], blocks[i + 2], 2
 
+                if what == "Figure" and nxt[0] == "p" and IMAGE_RE.match(nxt[1].strip()):
+                    self.figure(num, caption, self.image_html(nxt[1].strip()), None, landscape)
+                    i += 2
+                    continue
                 if what == "Figure" and nxt[0] == "fence":
                     self.figure(num, caption, self.diagram_html(nxt[1][1]), note, landscape)
                     i += step + 1

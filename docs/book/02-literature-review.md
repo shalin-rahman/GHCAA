@@ -2,9 +2,7 @@
 
 ## 2.1 Review Objectives and Questions
 
-This chapter has a narrow job. It is not a survey of everything written about alumni relations or
-about web architecture. It exists to establish four things that the rest of the dissertation depends
-on, and to stop when it has established them.
+This chapter establishes four things the rest of the dissertation depends on, and stops when it has.
 
 - **RvQ1.** What does the institutional literature say alumni engagement actually consists of, and
   what does that imply for the data a platform must keep? (Feeds RQ1 and §3.3.1, the membership and profile requirements.)
@@ -16,13 +14,7 @@ on, and to stop when it has established them.
 - **RvQ4.** Which existing systems address the Association's problem, on what terms, and what
   remains uncovered? (Feeds RQ1, RQ2 and §2.11, the research gap.)
 
-The review is structured rather than systematic. Kitchenham and Charters set out the full protocol
-for a systematic review in software engineering, including independent double screening and quality
-scoring by more than one reviewer [11]. A single-author dissertation cannot satisfy the
-inter-rater requirements of that protocol, and claiming otherwise would be dishonest. What is
-reported below is a documented, repeatable search with stated inclusion criteria and stated screening
-counts, following the reporting discipline of PRISMA [12] without claiming its completeness
-guarantees. Section 2.2 states exactly what was done so that the reader can judge the coverage.
+The review is structured rather than systematic. Kitchenham and Charters require independent double screening and scoring for a systematic review [11], which a single-author dissertation cannot meet. What follows is a documented, repeatable search with stated criteria and counts, reported in the manner of PRISMA [12] without its completeness guarantees. Section 2.2 states what was done.
 
 ## 2.2 Review Protocol
 
@@ -35,12 +27,7 @@ pricing pages for the product survey of §2.9.
 seminal papers, since the architectural and metric literature this work relies on includes material
 from the 1970s onward that has not been superseded.
 
-**Search strings.** The strings used, in the forms actually issued, are listed in Table 2.1. They
-were composed from three concept groups, combined with Boolean AND across groups and OR within:
-(a) *alumni OR "graduate relations" OR "membership association" OR "voluntary organisation"*;
-(b) *"management system" OR platform OR portal OR CRM OR "information system"*;
-(c) *architecture OR requirements OR governance OR "electronic voting" OR sustainability OR
-maintainability*.
+**Search strings.** The strings issued are in Table 2.1. They combine three concept groups with AND across groups and OR within: alumni or membership association terms; management system, platform or CRM terms; and architecture, requirements, governance, electronic voting or maintainability terms.
 
 **Inclusion criteria.** Peer-reviewed studies, standards, or established practitioner texts that
 (i) report empirical findings on alumni or membership engagement, (ii) report or critique
@@ -49,11 +36,7 @@ for information systems, (iv) address electronic voting security or procedural l
 digitally mediated governance, or (v) document a product whose stated purpose is alumni or
 membership management.
 
-**Exclusion criteria.** Studies about student information systems, learning management systems or
-admissions, which share vocabulary but not the problem; work on large-enterprise architecture at a
-scale where a single-maintainer constraint is meaningless; blockchain voting proposals without
-security analysis; marketing material with no technical or pricing substance; non-English sources,
-which is a stated limitation of this review; and duplicate publications of the same study.
+**Exclusion criteria.** Student information and learning management systems, which share vocabulary but not the problem; large-enterprise architecture, where a single-maintainer constraint is meaningless; blockchain voting without security analysis; marketing material without technical or pricing substance; duplicates; and non-English sources, a stated limitation.
 
 **Screening procedure and counts.** Records identified by search, 214. Removed as duplicates, 31,
 leaving 183 for title and abstract screening. Excluded at title and abstract, 96, of which 41 were
@@ -64,13 +47,9 @@ text, 29, principally for having no extractable claim about either architecture 
 mediation. Included, 56, comprising 38 peer-reviewed or foundational works, 10 standards and
 normative documents, and 8 product documentation sets. Figure 2.1 shows the flow.
 
-A caution the reader is entitled to: these counts describe a search conducted by one person over a
-bounded period, and the review is best read as an argued positioning of the work rather than as an
-exhaustive account of the field.
+These counts describe a search by one person over a bounded period. The review is an argued positioning of the work, not an exhaustive account of the field.
 
-Figure 2.2 groups the sources that survived selection into the five bodies of literature the rest of
-this chapter works through, with the citation numbers carried by each, so that the sections which
-follow can be read against the shape of the whole.
+The sources that survived selection fall into the five bodies of literature the rest of this chapter works through.
 
 ## 2.3 Alumni Relations and Engagement: the Institutional Literature
 
@@ -131,7 +110,7 @@ the centre [15]. Martin's clean architecture consolidates both into the dependen
 code dependencies point only inward toward policy, never outward toward mechanism, and adds the
 argument that frameworks and databases are details to be deferred [1]. Evans supplies the
 complementary content for the inner layers, namely that the model at the centre should be expressed
-in the language the domain experts actually use [37], which in this project means that the code says
+in the language the domain experts actually use [33], which in this project means that the code says
 `MembershipType.Founding` and `AmendmentVote` because the constitution does.
 
 The critique is thinner in the peer-reviewed literature than in practice, but it is real and this
@@ -163,21 +142,21 @@ cost; the literature's contribution is that the decision needs no defence beyond
 
 Lehman's laws of software evolution supply the long-run frame: a system in use undergoes continual
 change, its complexity increases unless work is done to reduce it, and its quality declines unless
-it is rigorously maintained [55]. For a volunteer-maintained system these are not abstractions.
+it is rigorously maintained [45]. For a volunteer-maintained system these are not abstractions.
 Every hour of unpaid maintenance is discretionary, so the architecture's real job is to keep the
 cost of a routine change low enough that it still gets made in year four.
 
 The measurement apparatus this dissertation uses is standard. McCabe's cyclomatic complexity gives a
-control-flow measure of testability [57]; Chidamber and Kemerer's suite gives coupling, cohesion and
-inheritance measures for object-oriented designs [56]; Oman and Hagemeister's maintainability index
-aggregates volume, complexity and comment density into a single trackable figure [58]. Each is
+control-flow measure of testability [47]; Chidamber and Kemerer's suite gives coupling, cohesion and
+inheritance measures for object-oriented designs [46]; Oman and Hagemeister's maintainability index
+aggregates volume, complexity and comment density into a single trackable figure [48]. Each is
 imperfect and each is criticised, but they are the measures for which thresholds and comparative
 data exist, and §9.12 reports them with their limits stated.
 
 ## 2.6 Web and Mobile Engineering Literature
 
 Marcotte's formulation of responsive web design established the position this project adopts, that
-one document served to varying viewports is preferable to parallel device-specific sites [36]. The
+one document served to varying viewports is preferable to parallel device-specific sites [32]. The
 practical constraint in the Association's setting is stronger than layout, however. Members reach
 the platform predominantly on mid-range Android handsets over mobile data, which makes payload size
 and time to interactive the binding usability constraints, not visual adaptation. That is why
@@ -185,8 +164,8 @@ NFR-P3 in §3.4 is stated as a byte budget and a bundle budget rather than as a 
 
 For the interface itself, Nielsen's heuristics remain the working checklist for evaluation without
 users, and the System Usability Scale gives a short, comparable post-task instrument with published
-norms [35], [33]. WCAG 2.1 supplies the accessibility criteria the project targets at level AA
-[24]. The mobile client is a single codebase compiled to native, which trades some
+norms [31], [29]. WCAG 2.1 supplies the accessibility criteria the project targets at level AA
+[21]. The mobile client is a single codebase compiled to native, which trades some
 platform fidelity for the ability of one maintainer to ship both platforms; §6.2 records that
 trade-off with the alternatives that were rejected.
 
@@ -197,13 +176,13 @@ summarised.
 
 Start with legitimacy. Tyler's work on procedural justice establishes that people's acceptance of a
 decision depends heavily on whether the process that produced it was perceived as fair, and that
-perceived procedural fairness can matter more than the outcome itself [66]. Ostrom, studying
+perceived procedural fairness can matter more than the outcome itself [52]. Ostrom, studying
 self-governing collectives, identifies among her design principles that those affected by the rules
-participate in modifying them and that conflict-resolution mechanisms are locally accessible [64].
+participate in modifying them and that conflict-resolution mechanisms are locally accessible [50].
 Fung's typology of participation makes the further point that who is in the room, how they
 communicate and what authority the process carries are separate dimensions that can be varied
-independently [65]. Dunleavy et al. add the caution that digitising an administrative process
-reorganises the authority around it rather than merely automating it [67].
+independently [51]. Dunleavy et al. add the caution that digitising an administrative process
+reorganises the authority around it rather than merely automating it [53].
 
 Put together, these say something specific for a software project: transparency and traceability of
 process are themselves legitimacy-bearing properties, and they are properties software is good at
@@ -214,22 +193,18 @@ procedural legitimacy at low risk.
 Now the ballot, which is a different matter entirely. The security literature on binding electronic
 elections is not merely cautious; it is a sequence of concrete failures found in deployed national
 systems. Springall et al. analysed the Estonian internet voting system and reported architectural
-and operational weaknesses that would permit undetected result manipulation [28]. Halderman and
+and operational weaknesses that would permit undetected result manipulation [25]. Halderman and
 Teague examined the New South Wales iVote system during a live election and found both a
 transport-layer vulnerability and flaws in the verification mechanism that was supposed to provide
-assurance [29]. Bernhard et al. articulate the underlying standard the field has converged on, that
+assurance [26]. Bernhard et al. articulate the underlying standard the field has converged on, that
 an election must produce public evidence that the announced result is correct, evidence which does
-not require trusting the software or its operators [27]. Park et al. examine blockchain voting
+not require trusting the software or its operators [24]. Park et al. examine blockchain voting
 specifically and conclude that it worsens rather than improves the security position, because it
-adds failure modes without addressing the client-side and verifiability problems [30].
+adds failure modes without addressing the client-side and verifiability problems [27].
 
 The relevant question for this project is therefore not "can voting be implemented" but "can this
 project produce public evidence of correctness under the threat model it actually faces". The threat
-model is unfavourable. There is one maintainer, who is also a member and could himself be a
-candidate; there is no independent audit function with the technical capacity to review the
-implementation; there is a single hosted database under one administrative account; and the
-constitution vests election conduct in an Election Commission with its own documents, including a
-manual ballot procedure, a ballot-sealing certificate and a counting authorisation. Under those
+model is unfavourable. There is one maintainer, who is also a member and could be a candidate. No one independent has the technical skill to audit the code. There is a single hosted database under one administrative account. And the constitution gives election conduct to an Election Commission with its own documents, including a manual ballot procedure, a ballot-sealing certificate and a counting authorisation. Under those
 conditions software cannot supply the evidence Bernhard et al. require, and asserting that it does
 would substitute the maintainer's trustworthiness for a procedure the Association has already
 written down.
@@ -256,28 +231,23 @@ established baselines, and this section records which and why.
 
 For threat identification the project uses STRIDE as Shostack presents it, that is a
 decomposition-driven enumeration over spoofing, tampering, repudiation, information disclosure,
-denial of service and elevation of privilege, applied to data-flow diagrams of the system [26]. The
+denial of service and elevation of privilege, applied to data-flow diagrams of the system [23]. The
 appeal for a single practitioner is that it is a checklist over structure rather than a search for
 imagination.
 
 For verification requirements the project uses the OWASP Application Security Verification Standard
-as its requirement catalogue and the OWASP Top Ten as a coverage cross-check [7], [25]. Both have
-since been revised, ASVS to version 5.0.0 in May 2025 [75] and the Top Ten to its 2025 edition [76];
+as its requirement catalogue and the OWASP Top Ten as a coverage cross-check [7], [22]. Both have
+since been revised, ASVS to version 5.0.0 in May 2025 [60] and the Top Ten to its 2025 edition [61];
 the work reported here was carried out against the editions cited, and §4.5.4, the
 security-evaluation strategy, states why a conformance claim is not carried across a revision. ASVS
 is used at level 2, on the grounds that the system holds identity documents and financial evidence
 but is not itself a payment processor. Section 8.11, the conformance assessment against ASVS, gives
 the level-2 control mapping and, more usefully, records the requirements the project does not meet.
 
-For the cryptographic primitives the choices follow published specifications rather than invention:
-bcrypt for password storage, with its adaptive cost parameter [49]; JSON Web Tokens as specified in
-RFC 7519 for bearer authentication [50], with the caveat that the specification's flexibility is
-itself a hazard, addressed in §8.3, on authentication and session security; OAuth 2.0 as specified
-in RFC 6749 for federated sign-in [51]; and time-based one-time passwords per RFC 6238 as the model
-for the verification codes described in §3.3.2 [52].
+For the cryptography, the choices follow published specifications and not invention. Passwords use bcrypt, with its adjustable cost [39]. Bearer authentication uses JSON Web Tokens as RFC 7519 defines them [40]. Their flexibility is itself a hazard, which §8.3 on authentication and session security addresses. Federated sign-in uses OAuth 2.0 as RFC 6749 defines it [41]. The verification codes of §3.3.2 follow the time-based one-time password model of RFC 6238 [42].
 
 For privacy the operative principle is Cavoukian's privacy by design, in particular default
-protection and end-to-end lifecycle management [41]. Its concrete expression in this system is the
+protection and end-to-end lifecycle management [34]. Its concrete expression in this system is the
 per-field visibility control of FR-03 and the masking protocol in §8.9, on personal data, under
 which the directory returns a masked projection unless the owning member has opted otherwise.
 Bangladesh's data protection framework was still in draft at the time of writing, so the project
@@ -293,20 +263,20 @@ from the vendors' own pages on 1 September 2026. They divide into three kinds, a
 Table 2.2 reports the kind as well as the band.
 
 Published, so quotable. Hivebrite lists a Core plan from US$895 per month billed annually and a Flex
-plan from US$1,995 per month, with its two upper tiers by quotation [69]; the entry plan is therefore
+plan from US$1,995 per month, with its two upper tiers by quotation [54]; the entry plan is therefore
 of the order of US$10,700 a year before any commission. Zoho CRM lists US$14 per user per month on
-annual billing at its Standard tier, rising to US$52 at Ultimate [71]. Paid Memberships Pro lists a
-free tier and paid tiers at US$499, US$999 and US$2,999 a year [73]. CiviCRM's licence cost is zero,
+annual billing at its Standard tier, rising to US$52 at Ultimate [56]. Paid Memberships Pro lists a
+free tier and paid tiers at US$499, US$999 and US$2,999 a year [58]. CiviCRM's licence cost is zero,
 which is a property of its licence rather than a price.
 
 Published as a donation, with an eligibility condition this Association may not meet. Salesforce's
 Power of Us programme grants ten free Enterprise Edition licences to eligible non-profits, where
-eligibility requires 501(c)(3) status or a documented local equivalent [72]. Whether a registered
+eligibility requires 501(c)(3) status or a documented local equivalent [57]. Whether a registered
 alumni association in Bangladesh qualifies is not established here, and the C3 band for Salesforce is
 read as "low if eligible" rather than as low.
 
 Not published at all. Almabase and Anthology's Encompass quote rather than publish; no plan tiers or
-figures appear on their own pages [70]. Secondary listings circulate a figure of roughly US$8,000 a
+figures appear on their own pages [55]. Secondary listings circulate a figure of roughly US$8,000 a
 year for Almabase, which is recorded here as secondary reporting and is not relied on. Where a price
 could not be sourced from the vendor, the band in Table 2.2 says so instead of estimating.
 
@@ -320,12 +290,7 @@ Dedicated alumni engagement platforms, of which Hivebrite, Almabase, Graduway an
 representative, and institutional advancement suites such as Anthology's Encompass, are the closest
 functional match to the requirement. They provide directories, event management, giving campaigns,
 email, mentoring and mobile access, generally at a standard well above what this project achieves in
-those areas. Three properties make them unsuitable here. They are sold on annual subscription at a
-price which, where it is published at all, exceeds the Association's entire annual income; they
-assume a payment gateway and a merchant relationship for the giving module, which the Association
-cannot obtain; and their data model is the institutional advancement model, with constituents, gift
-records and campaigns, in which a five-tier constitutional membership with different voting rights,
-a fifteen-position committee with fixed terms, and an amendment vote have no representation. They
+those areas. Three properties make them unsuitable here. They are sold on annual subscription, at a price that, where it is published at all, is higher than the Association's whole annual income. They assume a payment gateway and a merchant account for the giving module, and the Association cannot get either. Their data model comes from institutional advancement, with constituents, gift records and campaigns. It has no place for a five-tier membership with different voting rights, a fifteen-position committee with fixed terms, or an amendment vote. They
 can be approximated with custom fields, and §2.10 scores that approximation as insufficient.
 
 ### 2.9.2 Open-source community and membership systems
@@ -361,7 +326,7 @@ administrator seat.
 ## 2.10 Comparative Analysis and Evaluation Criteria
 
 The comparison in Table 2.2 uses eight criteria, each derived from a requirement or constraint
-established in Chapter 1 rather than chosen to favour the outcome. Figure 2.4 plots the surveyed
+established in Chapter 1 rather than chosen to favour the outcome. Figure 2.3 plots the surveyed
 products on the two criteria that decide the outcome between them, governance depth against annual
 operating cost, with this platform's position marked.
 
@@ -400,15 +365,11 @@ usefully do around one (§2.7). The products either cost more than the Associati
 payment gateway it cannot obtain, or represent constitutional rules as configuration that cannot be
 audited against the instrument (§2.9).
 
-Figure 2.3 draws the manual practice that gap sits against, abstracted from the treasurer's ledger
+Figure 2.2 draws the manual practice that gap sits against, abstracted from the treasurer's ledger
 pages and the paper application forms described in §4.6.1, so that the claims made about what the
 platform replaces can be checked against a stated process rather than an impression of one.
 
-The gap this work addresses is therefore the conjunction: an alumni platform in which constitutional
-governance rules are first-class, traceable and testable; in which manual, evidence-based payment is
-the designed primary path rather than a degraded one; operated within a budget of the order of
-tens of dollars a year by one volunteer; and evaluated against ISO/IEC 25010 with its costs
-reported. Table 2.3 states this as residual gaps against the best available covering system for each
+The gap this work addresses is therefore a combination. It is an alumni platform in which constitutional governance rules are first-class, traceable and testable. Manual, evidence-based payment is the main designed path and not a degraded one. One volunteer runs it on a budget of tens of dollars a year. And it is evaluated against ISO/IEC 25010, with its costs reported. Table 2.3 states this as residual gaps against the best available covering system for each
 required capability.
 
 Two honest qualifications. First, none of the four elements is individually novel; the claim is
@@ -445,18 +406,7 @@ flowchart LR
     G --> H["Excluded, n = 29"]
 ```
 
-### Figure 2.2 — Concept map of the reviewed literature
-
-```mermaid
-flowchart TB
-    D1[Alumni and membership] --> D1a["Giving, engagement [8], [9]"] ~~~ D1b["Community and CRM"]
-    D1b ~~~ D3[Governance and voting] --> D3a["Procedural legitimacy [64]–[67]"] ~~~ D3b["E-voting security [27]–[30]"]
-    D2[Architecture and sustainability] --> D2a["Evaluation [13]"] ~~~ D2b["Clean architecture, DDD [1], [37]"] ~~~ D2e["Hexagonal, onion [14], [15]"] ~~~ D2c["Monolith, microservices [16]–[18]"] ~~~ D2d["Evolution, metrics [55]–[58]"]
-    D4[Security and privacy] --> D4a["Threat modelling [26]"] ~~~ D4b["Verification standards [7], [25]"] ~~~ D4c["Primitives, privacy [41], [49]–[52]"]
-    D5[Method and measurement] --> D5a["Design science [4], [5]"] ~~~ D5b["Review, case method [10]–[12]"] ~~~ D5c["Standards [6], [19]–[22], [24]"]
-```
-
-### Figure 2.3 — As-is process model of current manual practice (BPMN, abstracted)
+### Figure 2.2 — As-is process model of current manual practice (BPMN, abstracted)
 
 ```mermaid
 flowchart TB
@@ -485,7 +435,7 @@ and no member-visible record of standing (FR-07, FR-25). Payment and recording a
 performed by the same person, so there is no separation of duty (FR-21). The eligibility question
 that governance depends on has no stored answer (FR-36, FR-38).
 
-### Figure 2.4 — Positioning chart: governance depth against annual operating cost
+### Figure 2.3 — Positioning chart: governance depth against annual operating cost
 
 ```mermaid
 quadrantChart
@@ -516,7 +466,7 @@ quadrantChart
 | IEEE Xplore | "electronic voting" AND (security OR verifiability) | 27 | 24 | 7 |
 | ScienceDirect | alumni AND (giving OR engagement OR volunteering) | 24 | 19 | 5 |
 | SpringerLink | ("clean architecture" OR "hexagonal architecture" OR "layered architecture") AND evaluation | 22 | 17 | 4 |
-| Google Scholar (citation chasing) | forward and backward from [1], [9], [13], [28] | 34 | 30 | 12 |
+| Google Scholar (citation chasing) | forward and backward from [1], [9], [13], [25] | 34 | 30 | 12 |
 | ISO / IEEE catalogues | 25010, 29148, 29119, 42010, 1016, 730, 828 | 10 | 10 | 10 |
 | OWASP project site | ASVS 4.x, Top Ten 2021 | 3 | 3 | 2 |
 | Vendor documentation | product docs and pricing pages, 8 products | 15 | 13 | 8 |
@@ -530,7 +480,7 @@ Legend: ● full, ◐ partial or by configuration, ○ absent.
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | C1 Governance depth: constitutional tiers, officer terms, versioned instrument, amendment vote | ● | ○ | ○ | ◐ | ◐ | ○ | ◐ | ○ |
 | C2 Manual payment with proof and officer verification as primary path | ● | ○ | ○ | ◐ | ◐ | ◐ | ◐ | ○ |
-| C3 Annual recurring cost at this scale, and whether the vendor publishes it | very low, self-hosted | published, from ~US$10.7k/yr [69] | not published; quoted [70] | not published; quoted | low if eligible for the donation [72] | published, per seat [71] | zero licence cost | published, free to US$2,999/yr [73] |
+| C3 Annual recurring cost at this scale, and whether the vendor publishes it | very low, self-hosted | published, from ~US$10.7k/yr [54] | not published; quoted [55] | not published; quoted | low if eligible for the donation [57] | published, per seat [56] | zero licence cost | published, free to US$2,999/yr [58] |
 | C4 Single-maintainer feasibility | ● | ◐ | ◐ | ○ | ◐ | ◐ | ◐ | ◐ |
 | C5 Data sovereignty and clean exit | ● | ○ | ○ | ○ | ◐ | ◐ | ● | ● |
 | C6 Mobile fitness on mid-range handsets over mobile data | ● | ● | ● | ◐ | ◐ | ● | ◐ | ◐ |
@@ -550,5 +500,5 @@ better than the artefact produced here, and the comparison would be dishonest wi
 | Versioned governing instrument with an always-current reader | None | No product treats the governing document as versioned data with an effective date | §3.3.6, §7.10 |
 | Amendment voting at a constitutional threshold | None | Poll features exist; the two-thirds-at-AGM rule and eligibility gate do not | §3.3.6, §5.5 |
 | Payment without a gateway, evidenced and officer-verified | CiviCRM (offline contributions) | Secondary path; no proof-upload and verification workflow with an audit trail | §3.3.4, §8.7 |
-| Auditable trace from enforced rule to constitutional clause | None | Configuration produces behaviour, not a trace a reviewer can follow | §3.7, Table 3.4 |
+| Auditable trace from enforced rule to constitutional clause | None | Configuration produces behaviour, not a trace a reviewer can follow | §3.7, Table 3.2 |
 | Operation at tens of dollars per year by one volunteer | WordPress + plugin | Achievable only by abandoning C1, C2 and C8 | Ch. 10 |

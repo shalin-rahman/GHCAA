@@ -7,7 +7,7 @@
 
 @page {
   size: A4;
-  margin: 20mm 18mm 22mm 18mm;
+  margin: 18mm 17mm 20mm 17mm;
 }
 
 @page :first {
@@ -27,8 +27,8 @@
 :root {
   --rule: #000;
   --muted: #444;
-  --body: 11pt;
-  --lead: 1.42;
+  --body: 10pt;
+  --lead: 1.33;
 }
 
 * { box-sizing: border-box; }
@@ -279,6 +279,9 @@ figure.fig .diagram {
   margin: 0 auto 0.45em;
   max-width: 100%;
 }
+
+figure.fig .shot { margin: 0 auto 0.45em; }
+figure.fig .shot img { width: 120mm; max-width: 100%; border: 0.5pt solid #999; }
 
 figure.fig .diagram svg {
   max-width: 100% !important;

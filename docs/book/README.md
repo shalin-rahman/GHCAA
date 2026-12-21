@@ -13,7 +13,7 @@ state that only the author knows how to finish.
 
 | File | Part |
 |---|---|
-| `00-front-matter.md` | Title page, abstract, contents, list of figures, list of tables, abbreviations |
+| `00-front-matter.md` | Title page, abstract, contents, abbreviations |
 | `01-introduction.md` | Part I, Chapter 1 — Introduction |
 | `02-literature-review.md` | Part I, Chapter 2 — Literature and systems review |
 | `03-requirements.md` | Part I, Chapter 3 — Requirements engineering |
@@ -73,7 +73,7 @@ works and the report says the columns were left empty — it never guesses a pag
   `--print-to-pdf` switch cannot add one and quietly drops background graphics
 - background graphics, so table rules and shaded cells print as designed
 - one A4 landscape page for the figure that needs it, the rest portrait
-- page numbers in the Table of Contents, List of Figures and List of Tables, read back from the
+- page numbers in the Table of Contents, read back from the
   printed copy and re-verified after the reprint
 
 ### What the docx carries
@@ -81,9 +81,7 @@ works and the report says the columns were left empty — it never guesses a pag
 - every chapter, in bound order, with heading levels, figure/table captions, body text and inline
   formatting carried over from the same parser `build.py` uses
 - a native Word field for the table of contents (right-click it, Update Field) instead of the PDF's
-  hand-filled page numbers, since a docx paginates differently on every reader's machine; the List
-  of Figures and List of Tables sections are kept as headings but their page-numbered rows are left
-  out for the same reason, with a note pointing at Word's own Navigation Pane instead
+  hand-filled page numbers, since a docx paginates differently on every reader's machine
 - every Mermaid diagram as an embedded PNG, screenshotted from the rendered page at twice the print
   step's resolution, since a docx cannot hold the CDN-drawn SVG live the way the HTML does
 
@@ -117,20 +115,17 @@ A clean run reports:
 
 ```
   layout    : single-column
-  figures   : 56 captioned, 56 diagrams
-  tables    : 19 captioned
-  captions with no artefact beneath them: Table 3.1, Table 3.2, Table 3.3, Table 3.5, Table 3.6
-  placeholders still open: 5
-  measured  : 101 figures and tables laid out
-  pdf       : ...GHCAA-Documentation-Book.pdf (2.4 MB, 83 pages)
+  figures   : 37 captioned, 34 diagrams
+  tables    : 33 captioned
+  measured  : 95 figures and tables laid out
+  pdf       : ...GHCAA-Documentation-Book.pdf (76 pages)
   status    : clean, ready to deliver
 ```
 
-The orphan-caption line is a sanity check, not an error. Tables 3.1, 3.2, 3.3, 3.5 and 3.6 are
-deliberate pointer entries: the List of Tables names them, but the material is set as prose or lives
-in the section the entry points to. Any *other* name on that line is a caption that has drifted away
-from its artefact, and the build reports it as a defect. The allowed set lives in
-`build/lint.py:ALLOWED_ORPHANS`.
+If a caption has no table or figure beneath it, the build lists it on a "captions with no artefact
+beneath them" line. Any name on that line is a caption that has drifted away from its artefact, and
+the build reports it as a defect. `build/lint.py:ALLOWED_ORPHANS` holds the names allowed to stay
+without an artefact.
 
 `--strict` is the gate to run after every edit: it fails on any lint finding, any drifted caption
 and any figure that will not print on A4. Open placeholders and not-yet-cited references are always
@@ -205,9 +200,7 @@ the build now stops and says so, because the older behaviour was worse — it fe
 command-line switch and produced a copy with no page numbers and no background graphics.
 
 After a figure is added, dropped, moved or turned into a table, run
-`python docs/book/build/renumber.py --apply`. It relabels captions in bound order, rewrites every
-mention in the body, and rebuilds the List of Figures and List of Tables from the captions, so the
-front matter cannot drift from the book. It refuses to run while two captions share a label, because
+`python docs/book/build/renumber.py --apply`. It relabels captions in bound order, rewrites every mention in the body and rebuilds the contents. It refuses to run while two captions share a label, because
 a mention of that label would be ambiguous.
 
 ## What the build checks
@@ -220,7 +213,6 @@ a mention of that label would be ambiguous.
 | tone | a word or opener the house style rules out (the list is `BANNED` in `lint.py`) |
 | numbering | a figure or table number used twice, or a chapter's numbering with a gap in it |
 | forward references | an artefact printed before the body has named it, which IEEE does not allow |
-| front-matter lists | a figure or table missing from the List of Figures or List of Tables, or a row in either list with no caption behind it |
 | abstract length | the stated word count no longer matching the abstract |
 | citations | a `[n]` marker with no entry in `99-references.md` |
 | uncited references | an entry nothing cites yet; expected while Part III and IV are unwritten, a defect for a finished copy |
