@@ -225,6 +225,11 @@ status transition.
   professional records of active, non-archived members by organisation name, ignoring case,
   leaves out blank, "Unknown" and "N/A" names, and orders groups by member count, then
   name (2026-12-21, TODO 100.22). [code+test]
+- FR-030: `NetworkingController.GetPublicOrganizations` shall accept anonymous
+  `GET api/networking/organizations/public` with optional `sector` and `limit` and return
+  the FR-029 groups as name, sector, location and member count only, without member
+  details, at most 100 rows whatever `limit` asks for. It shall answer 404 while OrgConfig `Features.EnablePublicOrganizations` is off,
+  which is the default (2026-12-21, TODO 100.23). [code+test]
 
 ### Key Entities
 
@@ -276,6 +281,7 @@ status transition.
 | FR-027 | POST api/mentorship/{id}/complete | MentorshipService.MarkCompleteAsync | GHCAA.Web/src/app/core/services/mentorship.service.ts | GHCAA.Mobile/lib/screens/member/mentorship_hub_screen.dart | GHCAA.Tests/Services/MentorshipServiceTests.cs::MarkCompleteAsync_ShouldUpdateToCompleted |
 | FR-028 | GET api/mentorship/admin/all | MentorshipService.GetAllForAdminAsync | GHCAA.Web/src/app/admin/mentorship/admin-mentorship.ts | none found | none found |
 | FR-029 | GET api/networking/organizations | NetworkingService.GetOrganizationsAsync | GHCAA.Web/src/app/common/directory/directory.ts | none found | GHCAA.Tests/Services/NetworkingServiceTests.cs::GetOrganizationsAsync_GroupsCurrentEmployersAndSkipsPastJobsAndArchivedMembers, GetOrganizationsAsync_FiltersBySector |
+| FR-030 | GET api/networking/organizations/public | NetworkingService.GetPublicOrganizationsAsync | GHCAA.Web/src/app/common/public-organizations/public-organizations.ts | none found | GHCAA.Tests/Services/NetworkingServiceTests.cs::GetPublicOrganizationsAsync_ReturnsCountsWithoutMemberDetailsAndHonoursLimit, GHCAA.Tests/Controllers/NetworkingControllerTests.cs::GetPublicOrganizations_FlagOff_ReturnsNotFoundWithoutQuerying |
 
 ## Gaps
 

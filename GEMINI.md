@@ -21,7 +21,7 @@ where they differ. Do not create a new
 Stack: ASP.NET Core on .NET 9 with `GHCAA.Domain` → `GHCAA.Application` (DTOs, interfaces) →
 `GHCAA.Infrastructure` / `GHCAA.API` (thin host). Clients: `GHCAA.Web` (Angular 21, standalone
 components, signals, `inject()`) and `GHCAA.Mobile` (Flutter with Riverpod and go_router).
-PostgreSQL in prod, SQLite locally. No MediatR, no generic repository.
+PostgreSQL in prod and locally; SQLite in tests only. No MediatR, no generic repository.
 
 ## Commands (full table in copilot-instructions)
 

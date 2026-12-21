@@ -141,6 +141,7 @@ CREATE UNIQUE INDEX "IX_OrganizationConfigs_OrgId" ON "OrganizationConfigs" ("Or
     "enablePolls": true,
     "enableGamification": false,
     "enablePublicDirectory": true,
+    "enablePublicOrganizations": false,
     "enableDigitalIdCard": true,
     "enableCertificates": true,
     "enableSocialAuth": false,

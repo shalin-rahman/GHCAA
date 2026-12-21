@@ -18,7 +18,7 @@ Other plan files are design references: they say how to build an item, never whe
 where they differ.
 
 Layers: `GHCAA.Domain` → `GHCAA.Application` (DTOs, interfaces) → `GHCAA.Infrastructure` / `GHCAA.API`
-(thin host). Clients: `GHCAA.Web` (Angular 21), `GHCAA.Mobile` (Flutter). PostgreSQL in prod, SQLite locally.
+(thin host). Clients: `GHCAA.Web` (Angular 21), `GHCAA.Mobile` (Flutter). PostgreSQL in prod and locally; SQLite in tests only.
 
 ## Commands (full table in copilot-instructions)
 

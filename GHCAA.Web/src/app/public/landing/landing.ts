@@ -10,6 +10,7 @@ import { LandingNewsPreview } from './sections/news-preview/news-preview';
 import { LandingEcPreview } from './sections/ec-preview/ec-preview';
 import { LandingGalleryPreview } from './sections/gallery-preview/gallery-preview';
 import { LandingRecentMembersPreview } from './sections/recent-members-preview/recent-members-preview';
+import { PublicOrganizationsComponent } from '../../common/public-organizations/public-organizations';
 
 @Component({
   selector: 'app-landing',
@@ -24,7 +25,8 @@ import { LandingRecentMembersPreview } from './sections/recent-members-preview/r
     LandingNewsPreview,
     LandingGalleryPreview,
     LandingEcPreview,
-    LandingRecentMembersPreview
+    LandingRecentMembersPreview,
+    PublicOrganizationsComponent
   ],
   templateUrl: './landing.html',
   styleUrl: './landing.scss',

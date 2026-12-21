@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { AppDatePipe } from '../../core/pipes/app-date.pipe';
 import { BatchPipe, hasBatchLabel } from '../../core/pipes/batch.pipe';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { NetworkingService, MemberSummary, OrganizationDirectoryEntry } from '../../core/services/networking.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { getPositionLabel, getCurrentECLabel, getBloodGroupName, LOOKUP_GROUPS, SEARCH_DEBOUNCE_MS, ADMIN_ROLE, SUPER_ADMIN_ROLE, ROUTES } from '../../core/constants/app.constants';
@@ -37,6 +37,7 @@ export class Directory implements OnInit, OnDestroy {
     private networkService = inject(NetworkingService);
     private notify = inject(NotificationService);
     private router = inject(Router);
+    private route = inject(ActivatedRoute, { optional: true });
     private lookupService = inject(LookupService);
     orgConfig = inject(OrgConfigService);
     private auth = inject(AuthService);
@@ -158,6 +159,12 @@ export class Directory implements OnInit, OnDestroy {
 
     ngOnInit() {
         this.doSearch(); // Initial load
+        // The public organisations list links here with ?view=orgs&org=<name>.
+        const params = this.route?.snapshot?.queryParamMap;
+        if (!this.isCompact && params?.get('view') === 'orgs') {
+            this.orgQuery.set(params.get('org') ?? '');
+            this.setViewMode('orgs');
+        }
         this.lookupService.getAcademicYears().subscribe(years => this.years.set(years));
         this.lookupService.getOptions(LOOKUP_GROUPS.MemberCategory).subscribe(opts => this.memberCategories.set(opts));
         this.lookupService.getOptions(LOOKUP_GROUPS.MembershipType).subscribe(opts => this.membershipTypes.set(opts));

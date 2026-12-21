@@ -135,7 +135,8 @@ function buildFallback(cfg) {
             allowNonMemberEventRegistration: !!cfg.Features.AllowNonMemberEventRegistration,
             enableFundraising: !!cfg.Features.EnableFundraising,
             enableScholarships: !!cfg.Features.EnableScholarships,
-            enableLegacyArchive: !!cfg.Features.EnableLegacyArchive
+            enableLegacyArchive: !!cfg.Features.EnableLegacyArchive,
+            enablePublicOrganizations: !!cfg.Features.EnablePublicOrganizations
         },
         workflow: {
             memberApprovalMode: cfg.Workflow.MemberApprovalMode,

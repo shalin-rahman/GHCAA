@@ -1300,6 +1300,7 @@ All in `GHCAA.Web/src/app/core/services/`. `@Injectable({ providedIn: 'root' })`
 | `getUpdates()` | `(params) => Observable<MemberSummary[]>` | `GET /networking/updates` |
 | `getRecentlyJoined()` | `(limit?) => Observable<PagedResult<MemberSummary>>` | `GET /networking/search?sortBy=joinDate` |
 | `getOrganizations()` | `(sector?) => Observable<OrganizationDirectoryEntry[]>` | `GET /networking/organizations` (signed-in only; the directory's Organisations tab) |
+| `getPublicOrganizations()` | `(sector?, limit?) => Observable<PublicOrganization[]>` | `GET /networking/organizations/public` (anonymous, 404 unless `EnablePublicOrganizations`; landing and public directory) |
 
 ---
 

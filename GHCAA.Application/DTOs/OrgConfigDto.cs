@@ -142,6 +142,8 @@ namespace GHCAA.Application.DTOs
         public bool EnablePolls { get; init; } = true;
         public bool EnableGamification { get; init; } = false;
         public bool EnablePublicDirectory { get; init; } = true;
+        // Off by default: shows employer names and member counts to anonymous visitors.
+        public bool EnablePublicOrganizations { get; init; } = false;
         public bool EnableDigitalIdCard { get; init; } = true;
         public bool EnableCertificates { get; init; } = true;
         public bool EnableSocialAuth { get; init; } = false;

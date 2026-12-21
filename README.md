@@ -26,17 +26,22 @@ A digital platform for the Govt. Haraganga College Alumni Association (GHCAA), c
 From a checkout. The package is not published, and there is no hosted demo.
 
 ```powershell
-./GHCAA.Tools/run-app.ps1        # starts API and web on SQLite, no database setup
+./GHCAA.Tools/run-app.ps1        # starts API and web; needs a PostgreSQL connection in .env
 dotnet test GHCAA.Tests/GHCAA.Tests.csproj
 ```
 
-Last run of the backend suite on this repository:
+Last run on this repository (21-12-2026), backend then web:
 
 ```text
-Passed!  - Failed: 0, Passed: 2338, Skipped: 1, Total: 2339, Duration: 6 m 43 s - GHCAA.Tests.dll (net9.0)
+Passed!  - Failed:     0, Passed:  2340, Skipped:     1, Total:  2341, Duration: 4 m 17 s - GHCAA.Tests.dll (net9.0)
+
+ Test Files  137 passed (137)
+      Tests  1232 passed (1232)
 ```
 
 Full setup is in [Getting Started](#getting-started).
+
+A terminal demo can be recorded with [VHS](https://github.com/charmbracelet/vhs): `vhs scripts/demo/demo.tape`. It publishes the API to a temp folder, starts it on a new SQLite file with the sample profile, calls four public endpoints and removes everything afterwards. The GIF is not recorded yet.
 
 ## What works today
 
@@ -72,7 +77,7 @@ Full setup is in [Getting Started](#getting-started).
 | Backend | ASP.NET Core 9.0 (Clean Architecture), Entity Framework Core |
 | Web frontend | Angular 21 (standalone components, signals), SCSS design system |
 | Mobile | Flutter (Riverpod state management, go_router, Dio HTTP) |
-| Database | PostgreSQL (production), SQLite (local development) |
+| Database | PostgreSQL (production and local development), SQLite (tests only) |
 | Real-time | SignalR (chat, notifications) |
 | In-app assistant | Rule-based intent/keyword matching over internal data (no external LLM dependency) |
 | Security | JWT (stateless), BCrypt password hashing, role-based access control |
@@ -276,14 +281,14 @@ GHCAA/
 
 - [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0)
 - [Node.js 22+](https://nodejs.org/) (required by Angular 21)
-- [PostgreSQL 16+](https://www.postgresql.org/) for production-like runs (local development defaults to SQLite)
+- [PostgreSQL 16+](https://www.postgresql.org/). Both `appsettings.json` files select PostgreSQL, and the migrations target it.
 
 ### Database Setup
 
 The schema is created automatically at application startup — there is no manual migration step to run for a first boot. `MigrationBootstrapper` applies EF Core migrations on every boot (baselining migration history first if it finds a legacy `EnsureCreated()`-built database), so an existing database picks up new columns/tables without a manual step. `EnsureCreated()` only runs as a fallback if that fails, and logs an error when it does — schema drift is a bug at that point, not the normal path.
 
-- Local development uses a SQLite file out of the box; no external database is required.
-- For PostgreSQL, provide a connection string (see [Configuration](#configuration)); the same migration path builds the schema on first boot.
+- Provide a PostgreSQL connection string (see [Configuration](#configuration)). The migrations build the schema on first boot.
+- SQLite is used only by the test suite. It has no migrations, so the schema is built with `EnsureCreated()`.
 
 ### Running the Application
 
@@ -383,7 +388,7 @@ CI/CD runs on GitHub Actions (`.github/workflows/`). The main pipeline (`ghcaa-c
 6. **Mobile tests** — `flutter test`.
 7. **Integrated build** — packages the API and built SPA into a single deployment-ready image.
 
-Additional workflows handle release and infrastructure: `mobile_deployment.yml` (Android AAB + iOS IPA artifacts), and `neon_workflow.yml` (a Neon Postgres preview branch per pull request). On a push to `preprod`, the pipeline finishes by calling a Render deploy hook, which builds the multi-stage `Dockerfile` and rolls out the combined API + web service. See [Render Deployment](docs/RENDER_DEPLOYMENT.md) for the full flow.
+Additional workflows handle release and infrastructure: `mobile_deployment.yml` (Android AAB + iOS IPA artifacts), and `neon_workflow.yml` (a Neon Postgres preview branch per pull request). Repository upkeep has four more: `codeql.yml` (code scanning for C#, TypeScript and the workflows), `scorecard.yml` (OpenSSF Scorecard), `link-check.yml` (a weekly broken-link check of the Markdown docs) and `labeler.yml` (labels pull requests by the folders they touch). On a push to `preprod`, the pipeline finishes by calling a Render deploy hook, which builds the multi-stage `Dockerfile` and rolls out the combined API + web service. See [Render Deployment](docs/RENDER_DEPLOYMENT.md) for the full flow.
 
 ---
 

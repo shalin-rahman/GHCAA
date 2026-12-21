@@ -162,6 +162,7 @@ class FeatureToggles {
   final bool enableFundraising;
   final bool enableScholarships;
   final bool enableLegacyArchive;
+  final bool enablePublicOrganizations;
 
   FeatureToggles({
     required this.enableEvents,
@@ -184,6 +185,7 @@ class FeatureToggles {
     required this.enableFundraising,
     required this.enableScholarships,
     required this.enableLegacyArchive,
+    this.enablePublicOrganizations = false,
   });
 
   factory FeatureToggles.fromJson(Map<String, dynamic> json) {
@@ -209,6 +211,7 @@ class FeatureToggles {
       enableFundraising: json['enableFundraising'] ?? true,
       enableScholarships: json['enableScholarships'] ?? false,
       enableLegacyArchive: json['enableLegacyArchive'] ?? false,
+      enablePublicOrganizations: json['enablePublicOrganizations'] ?? false,
     );
   }
 }

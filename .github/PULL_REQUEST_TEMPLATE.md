@@ -13,6 +13,7 @@ Please include a summary of the changes and the related issue. List any dependen
 - [ ] **Web UI Tests Passed**: `npm run test:unit`
 - [ ] **Mobile Tests Passed**: `flutter test`
 - [ ] **Linting Passed**: `dotnet format`, `npm run type-check`, `flutter analyze`
+- [ ] **Local CI passed**: `python scripts/ci-local.py` (runs every layer the way CI does)
 - [ ] Visual regression checked on both Mobile and Web.
 - [ ] Terminology matches core platform standards.
 

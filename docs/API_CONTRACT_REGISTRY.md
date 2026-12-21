@@ -12,6 +12,12 @@ remove or rename). This file is the *record* of each time that rule was
 applied — one entry per change, so a client left behind is visible at a
 glance.
 
+### 2026-12-21 — GET /api/networking/organizations/public, OrgConfig Features.EnablePublicOrganizations
+- Change: new anonymous route. Optional `sector` and `limit` queries. Answers `PublicOrganizationDto[]` (`name`, `sector`, `location`, `memberCount`), the same groups and order as `GET /api/networking/organizations` but with no member details. It returns at most 100 rows, whatever `limit` asks for. It answers 404 unless the new OrgConfig flag `Features.EnablePublicOrganizations` is on. The flag is off by default in both profile packs. Additive only.
+- Reason: TODO 100.23. Owner asked for employers and member counts on the public directory and landing page, behind a setting, with the list of names kept to signed-in members.
+- Web: `NetworkingService.getPublicOrganizations` and the shared `<app-public-organizations>` section on the landing page (six rows) and the public directory. Each count links to `/portal/directory?view=orgs&org=<name>`, so a visitor signs in first. The portal directory opens its Organisations view from those query params. `OrgConfig.features.enablePublicOrganizations` added.
+- Mobile: `OrgConfig.enablePublicOrganizations` parsed, no screen uses it.
+
 ### 2026-12-21 — GET /api/networking/organizations
 - Change: new members-only route. Optional `sector` query. Answers `OrganizationDirectoryDto[]` (`name`, `sector`, `location`, `members` as `OrganizationMemberDto[]` with `id`, `fullName`, `membershipNumber`, `designation`, `photoPath`). It groups the current professional records of active, unarchived members by organisation name, ignoring case. Blank, "Unknown" and "N/A" names are left out. Sector and location are the most common value in each group. Sorted by member count, then name. Additive only.
 - Reason: TODO 100.22. Owner asked for an organisations view in the portal directory.

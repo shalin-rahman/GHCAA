@@ -597,6 +597,7 @@ export const ROUTES = {
     PORTAL_DASHBOARD: '/portal/dashboard',
     ADMIN_DASHBOARD: '/admin/dashboard',
     ADMIN_MEMBERS: '/admin/members',
+    PORTAL_DIRECTORY: '/portal/directory',
     OFFICIALS_DASHBOARD: '/officials'
 };
 
@@ -686,6 +687,7 @@ export const API_ENDPOINTS = {
         COMMITTEE_PERIODS: '/api/networking/periods',
         SEARCH: '/api/networking/search',
         ORGANIZATIONS: '/api/networking/organizations',
+        ORGANIZATIONS_PUBLIC: '/api/networking/organizations/public',
         UPDATES: '/api/networking/updates'
     },
     // Public governance surface. Distinct from ADMIN.GOVERNANCE ('/api/admin/governance') —

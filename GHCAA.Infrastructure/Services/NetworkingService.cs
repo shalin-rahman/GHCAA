@@ -291,6 +291,24 @@ namespace GHCAA.Infrastructure.Services
                 .ToList();
         }
 
+        private const int MaxPublicOrganizations = 100;
+
+        public async Task<IReadOnlyList<PublicOrganizationDto>> GetPublicOrganizationsAsync(string? sector = null, int? limit = null, CancellationToken cancellationToken = default)
+        {
+            var organizations = (await GetOrganizationsAsync(sector, cancellationToken))
+                .Select(o => new PublicOrganizationDto
+                {
+                    Name = o.Name,
+                    Sector = o.Sector,
+                    Location = o.Location,
+                    MemberCount = o.Members.Count
+                });
+
+            // Anonymous callers never get more than MaxPublicOrganizations rows, whatever they ask for.
+            var take = limit is > 0 ? Math.Min(limit.Value, MaxPublicOrganizations) : MaxPublicOrganizations;
+            return organizations.Take(take).ToList();
+        }
+
         // 'Unknown' and 'N/A' are real stored values and must not show as an employer.
         private static bool IsPlaceholder(string? value)
         {

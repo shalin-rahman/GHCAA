@@ -38,11 +38,11 @@ then puts Admin and SuperAdmin callers into the admin group with `IsInRole("Admi
 ## 2. Combinations in use
 
 One row per route template, so an action with a legacy alias route counts once per alias. The
-script found 431 routes. That matches the 431 `[Http*]` attributes in the folder.
+script found 432 routes. That matches the 432 `[Http*]` attributes in the folder.
 
 | Combination | Routes | Controllers |
 |---|---|---|
-| Anonymous | 75 | Archive, Auth, Campaigns, Contact, CredentialVerification, ElectionContent, Elections, Events, Financials, Gallery, Gateways, Governance, Health, JobHub, Lookups, Networking, News, OrgConfig, PaymentConfig, Registration, Scholarships, SiteContent, Theme, Unsubscribe |
+| Anonymous | 76 | Archive, Auth, Campaigns, Contact, CredentialVerification, ElectionContent, Elections, Events, Financials, Gallery, Gateways, Governance, Health, JobHub, Lookups, Networking, News, OrgConfig, PaymentConfig, Registration, Scholarships, SiteContent, Theme, Unsubscribe |
 | Anonymous + in-body Admin or SuperAdmin | 1 | News |
 | Authenticated | 81 | Activity, Assistant, Auth, Campaigns, ElectionAppointments, ElectionPersonasRead, Elections, Events, FamilyLink, Financials, Forum, Governance, MemberCommunications, Mentorship, Messaging, Networking, News, Notification, PendingApprovals, Poll, Profile |
 | Authenticated + in-body Admin | 1 | Events |
@@ -68,7 +68,7 @@ Where the policy was set:
 
 | Policy | On the action | On the controller | Fallback only |
 |---|---|---|---|
-| Anonymous | 76 | 0 | 0 |
+| Anonymous | 77 | 0 | 0 |
 | Authenticated | 24 | 78 | 0 |
 | MemberOnly | 7 | 0 | 0 |
 | ElectionStaff | 24 | 16 | 0 |
@@ -151,11 +151,12 @@ Base policy: `[AllowAnonymous]`, no sign-in.
 | GET | `/api/lookups` | `LookupsController.GetAllLookups` (line 35) |  |
 | GET | `/api/lookups/stats` | `LookupsController.GetPublicStats` (line 26) |  |
 | GET | `/api/lookups/{group}` | `LookupsController.GetByGroup` (line 44) |  |
-| GET | `/api/networking/committee` | `NetworkingController.GetExecutiveCommittee` (line 50) |  |
+| GET | `/api/networking/committee` | `NetworkingController.GetExecutiveCommittee` (line 67) |  |
 | GET | `/api/networking/directory` | `NetworkingController.Search` (line 23) |  |
-| GET | `/api/networking/periods` | `NetworkingController.GetPeriods` (line 58) |  |
+| GET | `/api/networking/organizations/public` | `NetworkingController.GetPublicOrganizations` (line 52) |  |
+| GET | `/api/networking/periods` | `NetworkingController.GetPeriods` (line 75) |  |
 | GET | `/api/networking/search` | `NetworkingController.Search` (line 23) |  |
-| GET | `/api/networking/updates` | `NetworkingController.GetLatestUpdates` (line 66) |  |
+| GET | `/api/networking/updates` | `NetworkingController.GetLatestUpdates` (line 83) |  |
 | GET | `/api/news` | `NewsController.GetActiveNews` (line 29) |  |
 | GET | `/api/payment-config/active` | `PaymentConfigController.GetActivePaymentMethods` (line 23) |  |
 | POST | `/api/scholarships/calls/{callId:int}/applications` | `ScholarshipsController.Apply` (line 26) |  |

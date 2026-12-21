@@ -66,8 +66,8 @@ do not assume that a passing workflow blocks merges.
   the API and Angular dev server separately.
 - `GHCAA.Mobile` is a Flutter client using Riverpod, go_router, Dio, and
   SignalR. Feature services call the same REST API as the web client.
-- PostgreSQL is the production provider; SQLite is the normal local/test
-  provider. `MigrationBootstrapper` applies migrations at API startup.
+- PostgreSQL is the production and local provider; SQLite is used only by
+  tests. `MigrationBootstrapper` applies migrations at API startup.
 - `GHCAA.Export` contains Excel/PDF-oriented export helpers used by the
   platform.
 

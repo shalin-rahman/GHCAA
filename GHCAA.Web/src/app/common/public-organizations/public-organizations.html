@@ -1,0 +1,33 @@
+@if (enabled() && organizations().length) {
+<section id="organisations" class="public-orgs" aria-labelledby="public-orgs-heading">
+    <div class="container">
+        <div class="public-orgs-header">
+            <h2 id="public-orgs-heading">Where our alumni work</h2>
+            <p>Employers named in members' current profiles.
+                @if (!signedIn()) { Sign in to see who works where. }
+            </p>
+        </div>
+
+        <ul class="public-orgs-grid">
+            @for (o of organizations(); track o.name) {
+            <li class="public-org-card">
+                <h3>{{ o.name }}</h3>
+                @if (meta(o)) {
+                <p class="public-org-meta">{{ meta(o) }}</p>
+                }
+                <a class="public-org-count" [routerLink]="portalDirectory" [queryParams]="{ view: 'orgs', org: o.name }"
+                    [attr.aria-label]="(signedIn() ? 'See the ' : 'Sign in to see the ') + o.memberCount + (o.memberCount === 1 ? ' member' : ' members') + ' at ' + o.name">
+                    <strong>{{ o.memberCount }}</strong> {{ o.memberCount === 1 ? 'member' : 'members' }}
+                </a>
+            </li>
+            }
+        </ul>
+
+        @if (showAllLink) {
+        <div class="public-orgs-more">
+            <a routerLink="/directory" fragment="organisations">See all organisations</a>
+        </div>
+        }
+    </div>
+</section>
+}

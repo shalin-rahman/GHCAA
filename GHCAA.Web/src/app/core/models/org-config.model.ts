@@ -64,6 +64,7 @@ export interface FeatureToggles {
   enableFundraising: boolean;
   enableScholarships: boolean;
   enableLegacyArchive: boolean;
+  enablePublicOrganizations: boolean;
 }
 
 export interface OrgWorkflow {

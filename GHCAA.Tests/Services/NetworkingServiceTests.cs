@@ -370,4 +370,24 @@ public class NetworkingServiceTests : TestBase
         result.Should().NotContain(o => o.Name == "Orgtest Hospital");
         result.Should().OnlyContain(o => o.Sector == "Banking");
     }
+
+    [Category("FR-05")]
+    [Test]
+    public async Task GetPublicOrganizationsAsync_ReturnsCountsWithoutMemberDetailsAndHonoursLimit()
+    {
+        await AddEmployeeAsync("Pub Alpha", "ORGT0000021", "Orgtest Pharma Ltd", "Chemist", "Healthcare");
+        await AddEmployeeAsync("Pub Beta", "ORGT0000022", "orgtest pharma ltd", "Manager", "Healthcare");
+        await AddEmployeeAsync("Pub Gamma", "ORGT0000023", "Orgtest Telecom", "Engineer", "Telecom");
+
+        var all = await _service.GetPublicOrganizationsAsync();
+        var limited = await _service.GetPublicOrganizationsAsync(limit: 1);
+
+        var pharma = all.Single(o => o.Name.Equals("Orgtest Pharma Ltd", StringComparison.OrdinalIgnoreCase));
+        pharma.MemberCount.Should().Be(2);
+        pharma.Sector.Should().Be("Healthcare");
+        typeof(GHCAA.Application.DTOs.PublicOrganizationDto).GetProperties().Select(p => p.Name)
+            .Should().BeEquivalentTo(new[] { "Name", "Sector", "Location", "MemberCount" }, "anonymous visitors must not get member names");
+        limited.Should().HaveCount(1);
+        limited[0].MemberCount.Should().BeGreaterThanOrEqualTo(all.Max(o => o.MemberCount));
+    }
 }

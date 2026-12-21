@@ -45,6 +45,23 @@ namespace GHCAA.API.Controllers
             return Ok(organizations);
         }
 
+        // Employer names and member counts only. Returns 404 unless an admin has turned on
+        // Features.EnablePublicOrganizations.
+        [HttpGet("organizations/public")]
+        [AllowAnonymous]
+        public async Task<IActionResult> GetPublicOrganizations(
+            [FromQuery] string? sector,
+            [FromQuery] int? limit,
+            [FromServices] IOrgConfigService orgConfig,
+            CancellationToken cancellationToken)
+        {
+            if (!(await orgConfig.GetConfigAsync()).Features.EnablePublicOrganizations)
+                return NotFound();
+
+            var organizations = await _networkingService.GetPublicOrganizationsAsync(sector, limit, cancellationToken);
+            return Ok(organizations);
+        }
+
         [HttpGet("committee")]
         [AllowAnonymous]
         public async Task<IActionResult> GetExecutiveCommittee([FromQuery] int? periodId, CancellationToken cancellationToken)

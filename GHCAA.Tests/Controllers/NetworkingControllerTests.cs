@@ -121,5 +121,38 @@ namespace GHCAA.Tests.Controllers
 
             Assert.That(result, Is.InstanceOf<OkObjectResult>());
         }
+
+        private static Mock<IOrgConfigService> OrgConfigWith(bool enabled)
+        {
+            var mock = new Mock<IOrgConfigService>();
+            mock.Setup(x => x.GetConfigAsync()).ReturnsAsync(new OrgConfigDto
+            {
+                Features = new FeatureToggleDto { EnablePublicOrganizations = enabled }
+            });
+            return mock;
+        }
+
+        [Category("FR-05")]
+        [Test]
+        public async Task GetPublicOrganizations_FlagOff_ReturnsNotFoundWithoutQuerying()
+        {
+            var result = await _controller.GetPublicOrganizations(null, null, OrgConfigWith(false).Object, CancellationToken.None);
+
+            Assert.That(result, Is.InstanceOf<NotFoundResult>());
+            _networkingServiceMock.Verify(x => x.GetPublicOrganizationsAsync(It.IsAny<string?>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        [Category("FR-05")]
+        [Test]
+        public async Task GetPublicOrganizations_FlagOn_ReturnsCounts()
+        {
+            var rows = new List<PublicOrganizationDto> { new() { Name = "Orgtest Bank", MemberCount = 3 } };
+            _networkingServiceMock.Setup(x => x.GetPublicOrganizationsAsync("Banking", 6, It.IsAny<CancellationToken>())).ReturnsAsync(rows);
+
+            var result = await _controller.GetPublicOrganizations("Banking", 6, OrgConfigWith(true).Object, CancellationToken.None);
+
+            Assert.That(result, Is.InstanceOf<OkObjectResult>());
+            Assert.That(((OkObjectResult)result).Value, Is.SameAs(rows));
+        }
     }
 }

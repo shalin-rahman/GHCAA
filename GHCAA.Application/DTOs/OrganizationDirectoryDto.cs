@@ -9,6 +9,15 @@ namespace GHCAA.Application.DTOs
         public List<OrganizationMemberDto> Members { get; set; } = new();
     }
 
+    // What anonymous visitors see: the employer and how many members work there, never who.
+    public class PublicOrganizationDto
+    {
+        public string Name { get; set; } = string.Empty;
+        public string? Sector { get; set; }
+        public string? Location { get; set; }
+        public int MemberCount { get; set; }
+    }
+
     public class OrganizationMemberDto
     {
         public int Id { get; set; }

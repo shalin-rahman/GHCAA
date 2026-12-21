@@ -24,6 +24,9 @@ $env:ASPNETCORE_ENVIRONMENT = "Development"
 $env:ASPNETCORE_URLS = "http://127.0.0.1:$Port"
 $env:ORG_PROFILE = "default"
 $env:DatabaseProvider = "Sqlite"
+# SQLite has no migrations; the Visual profile builds the schema with EnsureCreated and loads the sample data.
+# It also turns on the Playwright test-token middleware, so the API listens on 127.0.0.1 only.
+$env:ASP_SEED_PROFILE = "Visual"
 $env:ConnectionStrings__SqliteConnection = "Data Source=$(Join-Path $DemoRoot 'demo.db')"
 
 $log = Join-Path $DemoRoot "api.log"

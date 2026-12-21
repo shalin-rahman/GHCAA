@@ -67,7 +67,8 @@ export const ORG_CONFIG_FALLBACK: OrgConfig = {
     "allowNonMemberEventRegistration": true,
     "enableFundraising": true,
     "enableScholarships": true,
-    "enableLegacyArchive": true
+    "enableLegacyArchive": true,
+    "enablePublicOrganizations": false
   },
   "workflow": {
     "memberApprovalMode": "ManualReview",

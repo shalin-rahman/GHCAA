@@ -345,6 +345,8 @@ namespace GHCAA.Tests.Controllers
             [("MessagingController", "SendMessage")] = new(null, false, false),
             [("NetworkingController", "GetExecutiveCommittee")] = new(null, true, false),
             [("NetworkingController", "GetLatestUpdates")] = new(null, true, false),
+            [("NetworkingController", "GetOrganizations")] = new(null, false, false),
+            [("NetworkingController", "GetPublicOrganizations")] = new(null, true, false),
             [("NetworkingController", "GetPeriods")] = new(null, true, false),
             [("NetworkingController", "GetPublicProfile")] = new(null, false, false),
             [("NetworkingController", "Search")] = new(null, true, false),

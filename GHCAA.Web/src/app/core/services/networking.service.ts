@@ -67,6 +67,13 @@ export interface OrganizationDirectoryEntry {
     members: OrganizationMember[];
 }
 
+export interface PublicOrganization {
+    name: string;
+    sector?: string;
+    location?: string;
+    memberCount: number;
+}
+
 @Injectable({
     providedIn: 'root'
 })
@@ -93,6 +100,13 @@ export class NetworkingService {
     getOrganizations(sector?: string): Observable<OrganizationDirectoryEntry[]> {
         const params: Record<string, string> = sector ? { sector } : {};
         return this.http.get<OrganizationDirectoryEntry[]>(API_ENDPOINTS.NETWORKING.ORGANIZATIONS, { params });
+    }
+
+    getPublicOrganizations(sector?: string, limit?: number): Observable<PublicOrganization[]> {
+        const params: Record<string, string> = {};
+        if (sector) params['sector'] = sector;
+        if (limit) params['limit'] = String(limit);
+        return this.http.get<PublicOrganization[]>(API_ENDPOINTS.NETWORKING.ORGANIZATIONS_PUBLIC, { params });
     }
 
     getUpdates(params: any): Observable<MemberSummary[]> {

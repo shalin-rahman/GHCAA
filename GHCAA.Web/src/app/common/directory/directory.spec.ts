@@ -3,7 +3,7 @@ import { createNotificationServiceMock } from '../../core/testing/testing-utils'
 import { Directory } from './directory';
 import { NetworkingService } from '../../core/services/networking.service';
 import { NotificationService } from '../../core/services/notification.service';
-import { Router } from '@angular/router';
+import { Router, convertToParamMap } from '@angular/router';
 import { of, Subject } from 'rxjs';
 import { LOOKUP_GROUPS, getMembershipTypeOptions } from '../../core/constants/app.constants';
 import { LookupService } from '../../core/services/lookup.service';
@@ -207,6 +207,29 @@ describe('Directory Component', () => {
         component.orgSector.set('');
         component.orgQuery.set('ben');
         expect(component.filteredOrgs().map(o => o.name)).toEqual(['City Hospital']);
+    });
+
+    // The public organisations list links a count to ?view=orgs&org=<name>.
+    it('opens the organisations view filtered by name from the query string', () => {
+        networkServiceMock.getOrganizations = vi.fn().mockReturnValue(of([]));
+        (component as any).route = { snapshot: { queryParamMap: convertToParamMap({ view: 'orgs', org: 'City Hospital' }) } };
+
+        component.ngOnInit();
+
+        expect(component.viewMode()).toBe('orgs');
+        expect(component.orgQuery()).toBe('City Hospital');
+        expect(networkServiceMock.getOrganizations).toHaveBeenCalledTimes(1);
+    });
+
+    it('ignores the organisations query string in the compact public directory', () => {
+        networkServiceMock.getOrganizations = vi.fn().mockReturnValue(of([]));
+        fixture.componentRef.setInput('isCompact', true);
+        (component as any).route = { snapshot: { queryParamMap: convertToParamMap({ view: 'orgs', org: 'X' }) } };
+
+        component.ngOnInit();
+
+        expect(component.viewMode()).not.toBe('orgs');
+        expect(networkServiceMock.getOrganizations).not.toHaveBeenCalled();
     });
 
     describe('public directory', () => {

@@ -58,6 +58,16 @@ describe('NetworkingService', () => {
         req.flush({ items: [], totalItems: 0, totalPages: 0, currentPage: 1, pageSize: 12 });
     });
 
+    it('asks for public organisations with the sector and limit as query params', () => {
+        service.getPublicOrganizations('Health', 6).subscribe(res => {
+            expect(res[0].memberCount).toBe(3);
+        });
+        const req = httpMock.expectOne(req => req.url === API_ENDPOINTS.NETWORKING.ORGANIZATIONS_PUBLIC);
+        expect(req.request.params.get('sector')).toBe('Health');
+        expect(req.request.params.get('limit')).toBe('6');
+        req.flush([{ name: 'City Hospital', memberCount: 3 }]);
+    });
+
     it('should get updates', () => {
         service.getUpdates({ count: 5 }).subscribe(res => {
             expect(res.length).toBe(0);

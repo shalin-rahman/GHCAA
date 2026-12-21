@@ -52,6 +52,7 @@
     "EnablePolls": true,
     "EnableGamification": false,
     "EnablePublicDirectory": true,
+    "EnablePublicOrganizations": false,
     "EnableDigitalIdCard": true,
     "EnableCertificates": true,
     "EnableSocialAuth": false,
