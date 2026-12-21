@@ -7,6 +7,7 @@
 ![Angular 21](https://img.shields.io/badge/Angular-21-dd0031)
 ![Flutter](https://img.shields.io/badge/Flutter-mobile-02569b)
 ![Status](https://img.shields.io/badge/status-pre--release-orange)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
 ![GHCAA alumni association platform](assets/social-preview.png)
 
@@ -382,7 +383,7 @@ CI/CD runs on GitHub Actions (`.github/workflows/`). The main pipeline (`ghcaa-c
 6. **Mobile tests** — `flutter test`.
 7. **Integrated build** — packages the API and built SPA into a single deployment-ready image.
 
-Additional workflows handle release and infrastructure: `main.yml` (build/package), `mobile_deployment.yml` (Android AAB + iOS IPA artifacts), and `neon_workflow.yml` (a Neon Postgres preview branch per pull request). On a push to `preprod`, the pipeline finishes by calling a Render deploy hook, which builds the multi-stage `Dockerfile` and rolls out the combined API + web service. See [Render Deployment](docs/RENDER_DEPLOYMENT.md) for the full flow.
+Additional workflows handle release and infrastructure: `mobile_deployment.yml` (Android AAB + iOS IPA artifacts), and `neon_workflow.yml` (a Neon Postgres preview branch per pull request). On a push to `preprod`, the pipeline finishes by calling a Render deploy hook, which builds the multi-stage `Dockerfile` and rolls out the combined API + web service. See [Render Deployment](docs/RENDER_DEPLOYMENT.md) for the full flow.
 
 ---
 
@@ -424,4 +425,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the process and [SECURITY.md](SECURIT
 
 ## License
 
-No license file has been added yet, so all rights are reserved until the owner picks one.
+Apache License 2.0. See [LICENSE](LICENSE). The bundled DGePay SDK (`dgepay.php`) keeps its own MIT license. The association's profile content and documents under `profiles/ghc/` belong to the association.

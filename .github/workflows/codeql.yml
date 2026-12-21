@@ -1,0 +1,33 @@
+# GitHub code scanning for the API (C#), the Angular app (TypeScript) and the workflows themselves.
+# build-mode none scans C# without a build, so this job needs no .NET or Node setup.
+name: CodeQL
+
+on:
+  push:
+    branches: [dev, preprod]
+  pull_request:
+    branches: [dev, preprod]
+  schedule:
+    - cron: "23 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [csharp, javascript-typescript, actions]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+      - uses: github/codeql-action/analyze@v4
+        with:
+          category: /language:${{ matrix.language }}

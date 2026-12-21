@@ -1,13 +1,21 @@
 cff-version: 1.2.0
 message: "If you use this software, please cite it as below."
 title: "GHCAA: alumni association platform with membership, events, payments and elections"
+abstract: >-
+  An alumni association platform with membership approval, event registration,
+  manual payments with an audit ledger, a privacy-controlled member directory and
+  committee elections. One ASP.NET Core API serves an Angular web app and a
+  Flutter mobile app. Branding and labels come from runtime configuration.
 type: software
 authors:
   - alias: shalin-rahman
 repository-code: "https://github.com/shalin-rahman/GHCAA"
+license: Apache-2.0
 keywords:
   - alumni-management
   - membership-management
+  - online-elections
+  - event-management
   - aspnet-core
   - angular
   - flutter

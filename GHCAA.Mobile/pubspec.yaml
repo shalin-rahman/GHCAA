@@ -2,8 +2,9 @@ name: ghcaa_mobile
 # Dart package name, unrelated to the platform bundle id/applicationId.
 # Renaming it would touch every `package:ghcaa_mobile/...` import in the repo,
 # so it's left alone here — out of scope for the profile-pack swap.
-description: "Alumni association mobile app"
+description: "Flutter app for the GHCAA alumni association platform: digital member ID, events with QR attendance, member directory and committee elections."
 publish_to: 'none'
+repository: https://github.com/shalin-rahman/GHCAA
 
 version: 1.0.0+1
 

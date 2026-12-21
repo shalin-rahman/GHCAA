@@ -1,0 +1,41 @@
+# Path rules for the Labeler workflow. Label names match the ones Dependabot uses.
+backend:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "GHCAA.API/**"
+          - "GHCAA.Application/**"
+          - "GHCAA.Domain/**"
+          - "GHCAA.Infrastructure/**"
+          - "GHCAA.Export/**"
+          - "Directory.*.props"
+          - "*.sln"
+web:
+  - changed-files:
+      - any-glob-to-any-file: ["GHCAA.Web/**"]
+mobile:
+  - changed-files:
+      - any-glob-to-any-file: ["GHCAA.Mobile/**"]
+tests:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "GHCAA.Tests/**"
+          - "GHCAA.Web/**/*.spec.ts"
+          - "GHCAA.Web/tests/**"
+          - "GHCAA.Mobile/test/**"
+docs:
+  - changed-files:
+      - any-glob-to-any-file: ["docs/**", "*.md"]
+ci:
+  - changed-files:
+      - any-glob-to-any-file: [".github/**", "scripts/ci-local.py"]
+deployment:
+  - changed-files:
+      - any-glob-to-any-file: ["Dockerfile", "docs/RENDER_DEPLOYMENT.md"]
+dependencies:
+  - changed-files:
+      - any-glob-to-any-file:
+          - "Directory.Packages.props"
+          - "GHCAA.Web/package.json"
+          - "GHCAA.Web/package-lock.json"
+          - "GHCAA.Mobile/pubspec.yaml"
+          - "GHCAA.Mobile/pubspec.lock"

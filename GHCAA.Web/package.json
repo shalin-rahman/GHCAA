@@ -1,6 +1,35 @@
 {
   "name": "alumni-portal-web",
   "version": "0.0.0",
+  "description": "Angular web app for the GHCAA alumni association platform: membership approval, events, manual payments, member directory and committee elections.",
+  "keywords": [
+    "alumni",
+    "alumni-association",
+    "alumni-management",
+    "alumni-portal",
+    "membership-management",
+    "member-directory",
+    "event-management",
+    "event-registration",
+    "online-elections",
+    "nonprofit",
+    "association-management",
+    "angular",
+    "angular-signals",
+    "aspnet-core",
+    "white-label"
+  ],
+  "homepage": "https://github.com/shalin-rahman/GHCAA#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shalin-rahman/GHCAA.git",
+    "directory": "GHCAA.Web"
+  },
+  "bugs": {
+    "url": "https://github.com/shalin-rahman/GHCAA/issues"
+  },
+  "author": "shalin-rahman",
+  "license": "Apache-2.0",
   "scripts": {
     "ng": "ng",
     "start": "npm run gen:org-config && npm run gen:site-content && ng serve",

@@ -1,0 +1,33 @@
+# Weekly broken-link check of the Markdown docs. It opens no PRs; a failed run shows in Actions.
+# node_modules, build output and generated folders are skipped; localhost links only work on a dev machine.
+name: Link check
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+  pull_request:
+    branches: [dev, preprod]
+    paths: ["**/*.md"]
+
+permissions:
+  contents: read
+
+jobs:
+  lychee:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: lycheeverse/lychee-action@v2
+        with:
+          args: >-
+            --no-progress
+            --exclude-path node_modules
+            --exclude-path GHCAA.Web/node_modules
+            --exclude-path graphify-out
+            --exclude-path output
+            --exclude-path build_output
+            --exclude-path test-results
+            --exclude '^https?://(localhost|127\.0\.0\.1)'
+            './**/*.md'
+          fail: true
