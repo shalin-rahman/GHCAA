@@ -10,8 +10,8 @@ controls, which are Chapter 8. How anything was tested, which is Chapter 9. Any 
 which is Chapter 12. No section here is a walk through the source tree, and no listing appears unless
 the surrounding argument fails without it.
 
-Unless a paragraph says otherwise, the counts in this chapter were taken against the working tree at
-commit `4c0f733f` on 16 September 2026, with the commands named beside each figure.
+Unless a paragraph says otherwise, the counts in this chapter were taken against the working tree on
+16 September 2026, with the commands named beside each figure.
 
 ## 7.1 Development Environment, Toolchain and Reproducibility
 
@@ -83,8 +83,7 @@ with no project-specific rule added on top of that default set at the time of wr
 ## 7.4 Implementation of the Domain and Persistence Layers
 
 `ApplicationDbContext` declares 72 `public DbSet<...>` properties (`grep -c "public DbSet<" GHCAA.Infrastructure/Data/ApplicationDbContext.cs`),
-71 of them domain models and the 72nd `DataProtectionKeys`, a framework table `docs/adr/0007-data-protection-keys-in-database.md`
-records adding so that ASP.NET Core's data-protection keys survive a Render redeploy rather than being
+71 of them domain models and the 72nd `DataProtectionKeys`, a framework table added so that ASP.NET Core's data-protection keys survive a Render redeploy rather than being
 regenerated, and, before that fix, silently invalidating every session and every value the application
 had encrypted with the previous key. The schema's migration history is a single file: the prior 31-migration
 history was squashed into `20260907193705_InitialBaseline.cs` on 8 September 2026, discussed in §7.12 as
@@ -110,7 +109,7 @@ The oral-history archive groups transcripts, recordings and scans into collectio
 ## 7.6 Implementation of the API Layer
 
 `GHCAA.API/Controllers` holds 50 controllers with 432 endpoint attributes (`grep -rhoE '\[(HttpGet|HttpPost|HttpPut|HttpDelete|HttpPatch)' GHCAA.API/Controllers --include=*.cs | wc -l`, run on 21 December 2026). The project as a whole has 9,597 lines in 80 files, and the controllers account for 7,209 of them. That is about 17 lines per endpoint, counting routing attributes, `[Authorize]` and `[RequireStepUp]`, model binding and the call into the service. Controllers are thin by design, because their job is to translate requests and responses and to check authorisation, not to hold business logic. `ArchiveController`, `ScholarshipsController` and
-`CredentialVerificationController` (Work Packages 37.6, 37.2 and 37.8) follow the same shape as the
+`CredentialVerificationController` (the archive, scholarship and credential-check modules) follow the same shape as the
 rest of the layer: routing and authorisation only, with the archive lookup, blind-review scoring and
 short-code verification itself left to their respective application services. Two real-time
 hubs live in the same project rather than a separate one (`Hubs/ChatHub.cs`, `Hubs/NotificationHub.cs`),
@@ -125,7 +124,7 @@ response status code convention, neither of which the application layer has a re
 `GHCAA.Web/src` is 268 TypeScript files and 26,601 lines (re-counted 23 September 2026), of which 102
 components are declared `standalone: true`; Angular's module-free component style, used throughout
 rather than mixed with `NgModule`-declared components. The public `/legacy` and `/scholarships` pages
-(Work Packages 37.6 and 37.2) and their `ArchiveService`/`ScholarshipService` HTTP clients account for
+(the archive and scholarship modules) and their `ArchiveService`/`ScholarshipService` HTTP clients account for
 part of that growth. `styles.scss` is 3,468 lines, the shared token and utility layer §8.5's
 theme audit and the design-system skill both work against; component-scoped styles sit alongside it
 rather than replacing it, which is also the source of the scoping bugs recorded in §7.13 and the
@@ -188,8 +187,7 @@ this tree). The web client's `package.json` lists 13 runtime dependencies; the m
 `pubspec.yaml` lists roughly 51 dependency entries once dev-only and transitive-only lines are
 included in the count. Most of these were adopted without a recorded comparison of alternatives. They are `QuestPDF` (2026.2.3) for PDF generation, `QRCoder` (1.8.0) for the verification codes of §7.9, `MailKit` (4.18.1) for outbound email, `ClosedXML` (0.105.1) for spreadsheet export, and `Dapper` (2.1.72) beside EF Core for the few read paths that suit a raw query better than LINQ. This chapter does not invent a reason for choices the repository does not document.
 
-One removal is documented in enough depth to describe honestly: `docs/adr/0006-drop-mysql-provider.md`
-records that `GHCAA.Infrastructure/DependencyInjection.cs` originally switched across three EF Core
+One removal is worth describing honestly; ADR-02 in §6.10 records the reason. `GHCAA.Infrastructure/DependencyInjection.cs` originally switched across three EF Core
 providers (SQLite, MySQL, PostgreSQL), but only the PostgreSQL migration tree
 (`Data/Migrations/PgSql/`) was ever complete, and nothing in the codebase actually called the MySQL
 path. The decision removed `Pomelo.EntityFrameworkCore.MySql` and its supporting classes
@@ -201,28 +199,26 @@ one.
 
 ## 7.12 Software Configuration Management
 
-The repository carries 437 commits on `HEAD` and nine local branches: `dev`, `preprod`,
+The repository has nine local branches: `dev`, `preprod`,
 `release-1`, `release-2`, `release-3_b4_generic_N_refactor`, `release-4_white_paper`,
 `prepod-election-refactoring`, `preprod_ui` and `backup/2026-10-01-column-repair`, plus `dev-mobile` and
 `mobile_app` that exist only on the remote, as of 21 December 2026. `dev` is named as the integration
-branch, but `preprod` (the branch this chapter was written from) is ahead of it, not behind:
-`git rev-list --count dev..preprod` gives 210 and `preprod..dev` gives 0. Work has been landing on
+branch, but `preprod` (the branch this chapter was written from) is ahead of it and `dev` holds nothing that `preprod` lacks. Work has been landing on
 `preprod`, the branch that deploys to the staging environment described in §10, and `dev` has not
 been brought up to it. The
 `release-N` branches are not conventional long-lived release trains; their names
 (`release-3_b4_generic_N_refactor`, `release-4_white_paper`) read as snapshots taken before a
 specific piece of work, not as a version-numbered release policy; no tag-based release
-identification scheme is in force as of this writing, and no `CHANGELOG.md` or equivalent exists at
+identification scheme is in force as of this writing, and no change log file exists at
 the repository root.
 
 Four GitHub Actions workflows enforce change control mechanically rather than by review policy
 alone: `ghcaa-ci-standard.yml` (dev/main/master), `ghcaa-ci-preprod.yml` (preprod), a mobile build
 workflow (`mobile_deployment.yml`) and a per-pull-request Postgres branch provisioner
 (`neon_workflow.yml`) that gives every PR its own disposable database rather than a shared one.
-`docs/TODO.md` is the actual change-control ledger for this project (every planned or completed
-piece of work is an item there with a status, not a separate issue tracker) and §11 of this book
-covers its structure and the effort model built on top of it in full; this section does not repeat
-that.
+A work tracker is the change-control ledger for this project (every planned or completed
+piece of work is an item with a status, not a separate issue tracker); §11 covers its structure and
+the effort model built on it, and this section does not repeat that.
 
 The single squashed `InitialBaseline` migration of §7.4 is also a configuration-management decision. It replaced a history of 31 incremental migrations with one file. The cost is that each past schema change can no longer be replayed step by step. The gain is a much smaller migration chain that applies faster. §6.3.2 gives the reasoning in more depth. Here it is enough to say the choice was deliberate and not a side effect of losing history.
 
@@ -252,7 +248,7 @@ one file rather than needing a change everywhere secure storage is used.
 
 Every string, seed row and asset described elsewhere in this chapter names Govt. Haraganga College
 by default, because the system was built for one association and had no reason to be otherwise until
-Work Package 62 asked what it would take to run the same codebase for a second one. The constraint
+a second association asked what it would take to run the same codebase for a second one. The constraint
 that shaped the answer was not technical but organisational: the live deployment could not be
 touched. `ORG_PROFILE` was unset on every environment the system ran in when the work began, and any
 change whose correctness depended on someone remembering to set it first was rejected on that basis
@@ -276,7 +272,7 @@ and the Flutter mobile application identifier. Each of these protects something 
 changes under a live deployment: session cookies, first paint before the API responds, and the
 published app's store listing.
 
-Seed data required a second decision, independent of the first: `docs/SEED_CLASSIFICATION.md`
+Seed data required a second decision, independent of the first: a classification
 grades every seed file by whether its content is structural (every institution needs the same rows),
 shared-shape (every institution needs a row here, but not this one's), or historical (an empty table
 is the only correct starting state for a new institution). Moving the third class out of
@@ -296,12 +292,12 @@ the favicon set from the active profile before `ng build` runs, and
 `GHCAA.Mobile/tool/apply_profile.dart` does the equivalent for the Android manifest label, the iOS
 display name, and the launcher-icon/splash-screen generation inputs. Both are idempotent against the
 GHC profile specifically so that running them changes nothing observable in the current build; verified
-by diffing their output against the committed files rather than assumed. `scripts/brand-lint.mjs`
+by diffing their output against the committed files rather than assumed. A brand lint script
 scans the three client codebases for the literal strings this work package removed and reports any
-that return, currently warn-only until Work Package 62.41's acceptance test exists to prove a
+that return, currently warn-only until an acceptance test exists to prove a
 `default`-profile build is actually clean before that check is allowed to fail a build.
 
-Work Package 82.58 added the second layer the framework needed before it was useful to a
+A later piece of work added the second layer the framework needed before it was useful to a
 development environment other than the GHC deployment: `profiles/default/demo-data/` now holds a
 minimal but fully-relational sample dataset (members, users, an EC history, news items, gallery
 entries, financials and membership dues) sized to exercise every foreign-key path in the schema
@@ -320,7 +316,7 @@ extended in the same work package to validate both the `ghc` and `default` profi
 referenced file must exist, every JSON document must parse, and every foreign-key reference within
 the pack must resolve against the schema; run for both profiles on every CI execution.
 
-What this work package does not close is recorded here and not hidden. 631 real alumni records, with their password hashes and payment history, are written as literal values into eight already-committed EF Core migrations. They are not only in the seed files this section describes moving. A second institution's database would therefore still not start empty until that separate problem (Work Package 62.31/82.31) is resolved. `docs/INSTITUTION_ONBOARDING.md` states this plainly to whoever deploys
+What this work package does not close is recorded here and not hidden. 631 real alumni records, with their password hashes and payment history, are written as literal values into eight already-committed EF Core migrations. They are not only in the seed files this section describes moving. A second institution's database would therefore still not start empty until that separate problem is resolved. The onboarding notes state this plainly to whoever deploys
 the system next, rather than letting a profile pack's existence imply a safety the migration chain
 does not yet provide.
 
@@ -357,7 +353,7 @@ considered" is left blank except where a repository record documents one.
 |---|---|---|---|
 | QuestPDF | 2026.2.3 | ID card, certificate and financial document PDFs (§7.9) | None recorded |
 | QRCoder | 1.8.0 | Verification QR codes embedded in ID cards and certificates (§7.9) | None recorded |
-| Npgsql.EntityFrameworkCore.PostgreSQL | 9.0.4 | Production database provider | Pomelo MySQL provider — removed, ADR-0006 |
+| Npgsql.EntityFrameworkCore.PostgreSQL | 9.0.4 | Production database provider | Pomelo MySQL provider — removed, ADR-02 |
 | Microsoft.EntityFrameworkCore.Sqlite | 9.0.20 | Test/dev database provider only | — |
 | MailKit | 4.18.1 | Outbound email (OTP, notifications) | None recorded |
 | ClosedXML | 0.105.1 | Spreadsheet export | None recorded |

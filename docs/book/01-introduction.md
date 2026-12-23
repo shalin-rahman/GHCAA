@@ -157,6 +157,11 @@ characteristics, and what does that reveal about the approach?
 *Answered by:* the evaluation strategy declared in §4.5 and executed in §§12.3 to 12.5, the
 evaluation results.
 
+ISO/IEC 25010 is the international product quality model. It names eight characteristics:
+functional suitability, performance efficiency, compatibility, usability, reliability, security,
+maintainability and portability. Chapter 3 classifies each quality requirement under one of them,
+and §§12.3 to 12.5 report the measured result for each.
+
 RQ3 is the question of genuine interest. RQ1 and RQ2 have to be answered first, because without an
 artefact there is nothing to ask RQ3 about, and RQ4 is what makes the answers defensible rather than
 anecdotal.
@@ -242,23 +247,27 @@ themselves.
 
 ## 1.10 Stakeholders and Beneficiaries
 
-| Stakeholder | Interest | Where their requirements appear |
-| --- | --- | --- |
-| Ordinary member | Join, pay, be visible in the directory, attend events, see the constitution, vote where entitled | FR-01 to FR-22, FR-32 to FR-40, FR-48 to FR-54 |
-| Executive Committee officer | Approve applications, verify payments, publish notices, run events, manage the committee record | FR-13, FR-23 to FR-31, FR-41 to FR-47 |
-| Treasurer | An auditable ledger and evidence for every receipt | FR-19 to FR-25 |
-| General Secretary | Minutes, correspondence, notices, AGM circulation | FR-26 to FR-31, FR-35 |
-| Information and Technology Secretary | A platform maintainable by one person; the constitutional office responsible for it | NFR-M1 to NFR-M4 |
-| Election Commission | A defensible voter roll and published results, with the ballot itself under the election documents | FR-38 to FR-40, §8.8 |
-| College administration | Correct use of the institutional name and crest, per Article I Section 5 | §3.7, DC-01 |
-| Prospective member and general public | Public information, a route to apply, published governance documents | FR-01, FR-32, FR-46, FR-47 |
-| Maintainer as researcher | An artefact whose quality can be measured and reported honestly | Ch. 4, Ch. 12 |
+| Ring | Stakeholder | Interest | Where their requirements appear |
+| --- | --- | --- | --- |
+| Core | Information and Technology Secretary | A platform maintainable by one person; the constitutional office responsible for it | NFR-M1 to NFR-M4 |
+| Core | Treasurer | An auditable ledger and evidence for every receipt | FR-19 to FR-25 |
+| Core | General Secretary | Minutes, correspondence, notices, AGM circulation | FR-26 to FR-31, FR-35 |
+| Core | Executive Committee officer | Approve applications, verify payments, publish notices, run events, manage the committee record | FR-13, FR-23 to FR-31, FR-41 to FR-47 |
+| Core | Maintainer as researcher | An artefact whose quality can be measured and reported honestly | Ch. 4, Ch. 12 |
+| Direct | Ordinary member | Join, pay, be visible in the directory, attend events, see the constitution, vote where entitled | FR-01 to FR-22, FR-32 to FR-40, FR-48 to FR-54 |
+| Direct | Election Commission | A defensible voter roll and published results, with the ballot itself under the election documents | FR-38 to FR-40, §8.8 |
+| Indirect | Prospective member and general public | Public information, a route to apply, published governance documents | FR-01, FR-32, FR-46, FR-47 |
+| Indirect | Donors and sponsors | Contributions are recorded as payments; no separate donation feature exists | Not specified |
+| Indirect | Email and SMS provider | Delivers codes and notices; never holds member data beyond the message | Figure 1.1 |
+| Indirect | Google and Facebook identity | Supplies an identity assertion for sign-in; the platform keeps its own account | Figure 1.1 |
+| Indirect | bKash, Nagad and bank channels | Money moves outside the platform; the member quotes a reference as proof | §8.7 |
+| Outer | College administration | Correct use of the institutional name and crest, per Article I Section 5 | §3.7, DC-01 |
+| Outer | Constitution and election code | The rules the software must not contradict | Ch. 3, DC-01 to DC-16 |
+| Outer | Personal-data expectations | Members expect their details to be used only for the Association's purposes | §8.9 |
 
 The primary beneficiaries are the members, who gain a record of their own standing that does not
 depend on an officer's memory, and the officers, who gain the ability to answer questions about the
-roll and the money without reconstructing them by hand. Figure 1.2 places the same
-stakeholders by distance from the system, from the officers who operate it daily out to the college
-administration and the general public.
+roll and the money without reconstructing them by hand. The Ring column places each stakeholder by distance from the system. The core ring holds the roles that run or study the platform. The direct ring holds the groups whose records it keeps. The indirect ring holds people who only meet its public pages and the outside services of Figure 1.1. The outer ring holds the bodies and rules that bind all of them.
 
 ## 1.11 Structure of the Dissertation
 
@@ -288,7 +297,7 @@ The department's report template names five chapters. Its Introduction is Chapte
 
 ### Figure 1.1 — Context diagram (DFD Level 0): platform boundary and external entities
 
-*Derived from `docs/ARCHITECTURE.md` and the controller inventory in `GHCAA.API/Controllers`.*
+*Derived from the architecture of Chapter 6 and the controller catalogue of Table 6.3.*
 
 ```mermaid
 flowchart LR
@@ -321,33 +330,3 @@ flowchart LR
 The dashed path carries the design position of §8.7. Money moves between the member and the
 financial channel outside the platform boundary. What crosses into the platform is a claim plus
 evidence, which an officer then verifies. The platform never holds a payment credential.
-
-### Figure 1.2 — Stakeholder onion diagram
-
-```mermaid
-flowchart TB
-    subgraph REG["Regulatory and institutional ring"]
-      subgraph IND["Indirect ring"]
-        subgraph DIR["Direct ring"]
-          subgraph CORE["Core"]
-            C1[Maintainer / IT Secretary]
-            C2[Treasurer, General Secretary]
-          end
-          D1[Members, six tiers]
-          D2[EC: 13 elected, 2 ex-officio]
-          D3[Election Commission]
-          CORE ~~~ D1 & D2 & D3
-        end
-        I1[Prospective members, guests]
-        I2[Donors and sponsors]
-        DIR ~~~ I1 & I2
-      end
-      R1[College: name and crest]
-      R2[Constitution and election code]
-      R3[Personal-data expectations]
-      IND ~~~ R1 & R2 & R3
-    end
-```
-
-
-

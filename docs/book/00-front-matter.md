@@ -159,173 +159,174 @@ Core; Angular; Flutter.
 
 
 
+
 Section numbers are as printed in the body. Page numbers are the folios the PDF carries; a rebuild renumbers them, so they are filled in from the printed copy rather than kept by hand.
 
 | Part, chapter and section | Page |
 | --- | --- |
-| **PART I — PROBLEM AND CONTEXT** | 8 |
-| **Chapter 1 — Introduction** | 8 |
-| 1.1 Research Context: Alumni Relations as an Institutional Function | 8 |
-| 1.2 Problem Domain: the Govt. Haraganga College Alumni Association | 8 |
-| 1.3 Problem Statement | 8 |
-| 1.4 Conceptual Framework | 8 |
-| 1.5 Research Questions | 9 |
-| 1.6 Aims and Objectives | 9 |
-| 1.7 Scope, Delimitations and Assumptions | 9 |
-| 1.8 Research Method in Brief | 9 |
-| 1.9 Contributions of this Work | 9 |
-| 1.10 Stakeholders and Beneficiaries | 10 |
-| 1.11 Structure of the Dissertation | 10 |
-| **Chapter 2 — Literature Review and Related Work** | 12 |
-| 2.1 Review Objectives and Questions | 12 |
-| 2.2 Review Protocol | 12 |
-| 2.3 Alumni Relations and Engagement: the Institutional Literature | 12 |
-| 2.4 Community and Membership Platforms: Academic Treatment | 12 |
-| 2.5 Architectural Literature | 12 |
-| 2.6 Web and Mobile Engineering Literature | 13 |
-| 2.7 Digital Governance, Electronic Voting and Procedural Legitimacy | 13 |
-| 2.8 Security and Privacy Engineering Baselines | 13 |
-| 2.9 Survey of Existing Systems and Products | 14 |
-| 2.10 Comparative Analysis and Evaluation Criteria | 14 |
-| 2.11 Research Gap | 14 |
-| 2.12 Summary | 15 |
-| **Chapter 3 — Requirements Engineering** | 18 |
-| 3.1 Sources of the Requirements | 18 |
-| 3.2 Requirements Analysis and Negotiation | 18 |
-| 3.3 Requirements Specification | 18 |
-| 3.4 Non-Functional Requirements and Quality-Attribute Scenarios | 21 |
-| 3.5 Use Cases, User Stories and the Definition of Done | 22 |
-| 3.6 Requirements Prioritisation and Traceability | 23 |
-| 3.7 Domain Constraints | 23 |
-| 3.8 Feasibility Analysis and Requirements Validation | 24 |
-| 3.9 Specification-Driven Development and the Spec Kit Artefacts | 24 |
-| 3.10 Summary | 24 |
-| **PART II — METHOD AND DESIGN** | 29 |
-| **Chapter 4 — Research Methodology** | 29 |
-| 4.1 Research Paradigm and Philosophical Position | 29 |
-| 4.2 Design Science Research as the Governing Method | 29 |
-| 4.3 Mapping Design Science Activities to the Work Performed | 29 |
-| 4.4 Software Process Model and its Justification | 29 |
-| 4.5 Evaluation Strategy and Metrics | 30 |
-| 4.6 Data Collection and Analysis Procedures | 31 |
-| 4.7 Risk Management: the RMMM Plan | 32 |
-| 4.8 Research Ethics | 32 |
-| 4.9 Limitations of the Chosen Method | 32 |
-| 4.10 Summary | 33 |
-| **Chapter 5 — System Analysis and Behavioural Modelling** | 35 |
-| 5.1 Analysis Approach | 35 |
-| 5.2 Structured Analysis: Data-Flow Modelling | 35 |
-| 5.3 Object-Oriented and Behavioural Analysis | 35 |
-| 5.4 State Modelling of Long-Lived Entities | 35 |
-| 5.5 Business Rules Catalogue | 36 |
-| 5.6 Data Modelling and Analysis Model Review | 36 |
-| 5.7 Summary | 36 |
-| **Chapter 6 — System Architecture and Design** | 40 |
-| 6.1 Design Goals, Principles and Constraints | 40 |
-| 6.2 Architectural Alternatives Considered and the Decision Taken | 40 |
-| 6.3 Architectural Design — Clean Architecture | 40 |
-| 6.4 Component and Interface Design | 40 |
-| 6.5 Data Design | 41 |
-| 6.6 Security Architecture | 42 |
-| 6.7 Web and Mobile User-Interface Design | 42 |
-| 6.8 Configuration-Driven Design | 42 |
-| 6.9 Design Principles and Patterns | 42 |
-| 6.10 Architecture Decision Records and Design Verification | 44 |
-| 6.11 Summary | 44 |
-| **PART III — CONSTRUCTION AND VALIDATION** | 52 |
-| **Chapter 7 — Implementation** | 52 |
-| 7.1 Development Environment, Toolchain and Reproducibility | 52 |
-| 7.2 Solution and Module Structure | 52 |
-| 7.3 Coding Standards, Conventions and Static Enforcement | 52 |
-| 7.4 Implementation of the Domain and Persistence Layers | 52 |
-| 7.5 Implementation of the Application and Business Services | 53 |
-| 7.6 Implementation of the API Layer | 53 |
-| 7.7 Web Client, Mobile Client and Real-Time Features | 53 |
-| 7.8 Security Implementation | 53 |
-| 7.9 Document Generation | 53 |
-| 7.10 Constitution Publication Pipeline | 54 |
-| 7.11 Third-Party Libraries: selection criteria | 54 |
-| 7.12 Software Configuration Management | 54 |
-| 7.13 Notable Implementation Challenges and Their Resolution | 54 |
-| 7.14 Institution Profile Packs and White-Label Configuration | 55 |
-| 7.15 Summary | 55 |
-| **Chapter 8 — Security, Privacy and Trust** | 56 |
-| 8.1 Security Objectives and Assumptions | 56 |
-| 8.2 Threat Modelling (STRIDE) | 56 |
-| 8.3 Authentication and Session Security | 56 |
-| 8.4 Authorisation Model and the Role–Permission Matrix | 56 |
-| 8.5 Input Validation, Output Sanitisation and File Uploads | 57 |
-| 8.6 Transport Security, Browser Policy and Rate Limiting | 57 |
-| 8.7 Payment-Related Risk and the No-Gateway-Keys Posture | 57 |
-| 8.8 Governance Integrity | 57 |
-| 8.9 Personal Data: Lawful Basis, Minimisation, Consent, Retention and Subject Rights | 58 |
-| 8.10 Audit Logging and Non-Repudiation | 58 |
-| 8.11 OWASP ASVS Conformance and Residual Risks | 58 |
-| 8.12 Summary | 59 |
-| **Chapter 9 — Verification, Validation and Quality Assurance** | 62 |
-| 9.1 Verification and Validation Strategy and Test Levels | 62 |
-| 9.2 Software Quality Assurance Plan | 62 |
-| 9.3 Test-Case Design Techniques Applied | 62 |
-| 9.4 Unit and Component Testing | 62 |
-| 9.5 Widget and Golden Testing | 63 |
-| 9.6 Integration, System and End-to-End Testing | 63 |
-| 9.7 Regression Testing and Test Selection | 63 |
-| 9.8 Security Testing | 64 |
-| 9.9 Performance and Load Testing | 64 |
-| 9.10 Usability and Accessibility Testing | 64 |
-| 9.11 User Acceptance Testing | 64 |
-| 9.12 Product Metrics, Static Analysis and Defect Analysis | 64 |
-| 9.13 Summary | 64 |
-| **Chapter 10 — Deployment and Operations** | 65 |
-| 10.1 Deployment Architecture, Environments and Containers | 65 |
-| 10.2 Continuous Integration and Continuous Deployment | 65 |
-| 10.3 Database Provisioning, Configuration and Secrets | 65 |
-| 10.4 Observability | 65 |
-| 10.5 Backup, Recovery, Release and Rollback | 65 |
-| 10.6 Operating Cost, Maintenance and Handover | 65 |
-| 10.7 Summary | 66 |
-| **Chapter 11 — Project Management** | 67 |
-| 11.0 The Four P's Applied | 67 |
-| 11.1 Process Model in Practice and its Deviations from Plan | 67 |
-| 11.2 Work Breakdown Structure | 67 |
-| 11.3 Scheduling, Task Network and Critical Path | 67 |
-| 11.4 Effort Estimation | 68 |
-| 11.5 How the Implementation Time Was Optimised | 69 |
-| 11.6 Progress Tracking and Earned Value | 70 |
-| 11.7 Team Structure and Responsibilities | 71 |
-| 11.8 Configuration and Change Management in Practice | 71 |
-| 11.9 Risk Monitoring Record | 71 |
-| 11.10 Quality Assurance Activities Performed | 71 |
-| 11.11 Lessons in Project Management | 71 |
-| 11.12 Summary | 72 |
-| **PART IV — EVALUATION AND CLOSURE** | 73 |
-| **Chapter 12 — Results, Evaluation and Discussion** | 73 |
-| 12.1 Overview of the Delivered Artefact | 73 |
-| 12.2 Functional Evaluation | 73 |
-| 12.3 Quality Evaluation against ISO/IEC 25010 | 74 |
-| 12.4 Performance, Security and Usability Results | 74 |
-| 12.5 Stakeholder and Expert Evaluation | 74 |
-| 12.6 Answering the Research Questions | 74 |
-| 12.7 Discussion | 74 |
-| 12.8 Comparison against the Existing Manual System | 74 |
-| 12.9 Threats to Validity | 74 |
-| 12.10 Limitations of the Artefact | 74 |
-| 12.11 Reflection on the Design Science Contribution | 74 |
-| 12.12 Summary | 74 |
-| **Chapter 13 — Conclusion and Future Work** | 76 |
-| 13.1 Summary of the Work and its Contributions | 76 |
-| 13.2 Practical Implications for Similar Institutions | 76 |
-| 13.3 Lessons Learned | 76 |
-| 13.4 Future Work | 76 |
-| 13.5 Concluding Remarks | 76 |
-| **References** | 77 |
+| **PART I — PROBLEM AND CONTEXT** | 6 |
+| **Chapter 1 — Introduction** | 6 |
+| 1.1 Research Context: Alumni Relations as an Institutional Function | 6 |
+| 1.2 Problem Domain: the Govt. Haraganga College Alumni Association | 6 |
+| 1.3 Problem Statement | 6 |
+| 1.4 Conceptual Framework | 6 |
+| 1.5 Research Questions | 7 |
+| 1.6 Aims and Objectives | 7 |
+| 1.7 Scope, Delimitations and Assumptions | 7 |
+| 1.8 Research Method in Brief | 7 |
+| 1.9 Contributions of this Work | 7 |
+| 1.10 Stakeholders and Beneficiaries | 8 |
+| 1.11 Structure of the Dissertation | 8 |
+| **Chapter 2 — Literature Review and Related Work** | 9 |
+| 2.1 Review Objectives and Questions | 9 |
+| 2.2 Review Protocol | 9 |
+| 2.3 Alumni Relations and Engagement: the Institutional Literature | 9 |
+| 2.4 Community and Membership Platforms: Academic Treatment | 9 |
+| 2.5 Architectural Literature | 9 |
+| 2.6 Web and Mobile Engineering Literature | 10 |
+| 2.7 Digital Governance, Electronic Voting and Procedural Legitimacy | 10 |
+| 2.8 Security and Privacy Engineering Baselines | 10 |
+| 2.9 Survey of Existing Systems and Products | 11 |
+| 2.10 Comparative Analysis and Evaluation Criteria | 11 |
+| 2.11 Research Gap | 11 |
+| 2.12 Summary | 12 |
+| **Chapter 3 — Requirements Engineering** | 15 |
+| 3.1 Sources of the Requirements | 15 |
+| 3.2 Requirements Analysis and Negotiation | 15 |
+| 3.3 Requirements Specification | 15 |
+| 3.4 Non-Functional Requirements and Quality-Attribute Scenarios | 17 |
+| 3.5 Use Cases, User Stories and the Definition of Done | 19 |
+| 3.6 Requirements Prioritisation and Traceability | 19 |
+| 3.7 Domain Constraints | 19 |
+| 3.8 Feasibility Analysis and Requirements Validation | 20 |
+| 3.9 Specification-Driven Development and the Spec Kit Artefacts | 21 |
+| 3.10 Summary | 21 |
+| **PART II — METHOD AND DESIGN** | 25 |
+| **Chapter 4 — Research Methodology** | 25 |
+| 4.1 Research Paradigm and Philosophical Position | 25 |
+| 4.2 Design Science Research as the Governing Method | 25 |
+| 4.3 Mapping Design Science Activities to the Work Performed | 25 |
+| 4.4 Software Process Model and its Justification | 25 |
+| 4.5 Evaluation Strategy and Metrics | 26 |
+| 4.6 Data Collection and Analysis Procedures | 27 |
+| 4.7 Risk Management: the RMMM Plan | 27 |
+| 4.8 Research Ethics | 28 |
+| 4.9 Limitations of the Chosen Method | 28 |
+| 4.10 Summary | 28 |
+| **Chapter 5 — System Analysis and Behavioural Modelling** | 30 |
+| 5.1 Analysis Approach | 30 |
+| 5.2 Structured Analysis: Data-Flow Modelling | 30 |
+| 5.3 Object-Oriented and Behavioural Analysis | 30 |
+| 5.4 State Modelling of Long-Lived Entities | 30 |
+| 5.5 Business Rules Catalogue | 31 |
+| 5.6 Data Modelling and Analysis Model Review | 31 |
+| 5.7 Summary | 31 |
+| **Chapter 6 — System Architecture and Design** | 35 |
+| 6.1 Design Goals, Principles and Constraints | 35 |
+| 6.2 Architectural Alternatives Considered and the Decision Taken | 35 |
+| 6.3 Architectural Design — Clean Architecture | 35 |
+| 6.4 Component and Interface Design | 35 |
+| 6.5 Data Design | 36 |
+| 6.6 Security Architecture | 37 |
+| 6.7 Web and Mobile User-Interface Design | 37 |
+| 6.8 Configuration-Driven Design | 37 |
+| 6.9 Design Principles and Patterns | 37 |
+| 6.10 Architecture Decision Records and Design Verification | 39 |
+| 6.11 Summary | 39 |
+| **PART III — CONSTRUCTION AND VALIDATION** | 47 |
+| **Chapter 7 — Implementation** | 47 |
+| 7.1 Development Environment, Toolchain and Reproducibility | 47 |
+| 7.2 Solution and Module Structure | 47 |
+| 7.3 Coding Standards, Conventions and Static Enforcement | 47 |
+| 7.4 Implementation of the Domain and Persistence Layers | 47 |
+| 7.5 Implementation of the Application and Business Services | 48 |
+| 7.6 Implementation of the API Layer | 48 |
+| 7.7 Web Client, Mobile Client and Real-Time Features | 48 |
+| 7.8 Security Implementation | 48 |
+| 7.9 Document Generation | 48 |
+| 7.10 Constitution Publication Pipeline | 49 |
+| 7.11 Third-Party Libraries: selection criteria | 49 |
+| 7.12 Software Configuration Management | 49 |
+| 7.13 Notable Implementation Challenges and Their Resolution | 49 |
+| 7.14 Institution Profile Packs and White-Label Configuration | 49 |
+| 7.15 Summary | 50 |
+| **Chapter 8 — Security, Privacy and Trust** | 51 |
+| 8.1 Security Objectives and Assumptions | 51 |
+| 8.2 Threat Modelling (STRIDE) | 51 |
+| 8.3 Authentication and Session Security | 51 |
+| 8.4 Authorisation Model and the Role–Permission Matrix | 51 |
+| 8.5 Input Validation, Output Sanitisation and File Uploads | 51 |
+| 8.6 Transport Security, Browser Policy and Rate Limiting | 52 |
+| 8.7 Payment-Related Risk and the No-Gateway-Keys Posture | 52 |
+| 8.8 Governance Integrity | 52 |
+| 8.9 Personal Data: Lawful Basis, Minimisation, Consent, Retention and Subject Rights | 52 |
+| 8.10 Audit Logging and Non-Repudiation | 53 |
+| 8.11 OWASP ASVS Conformance and Residual Risks | 53 |
+| 8.12 Summary | 54 |
+| **Chapter 9 — Verification, Validation and Quality Assurance** | 57 |
+| 9.1 Verification and Validation Strategy and Test Levels | 57 |
+| 9.2 Software Quality Assurance Plan | 57 |
+| 9.3 Test-Case Design Techniques Applied | 57 |
+| 9.4 Unit and Component Testing | 57 |
+| 9.5 Widget and Golden Testing | 58 |
+| 9.6 Integration, System and End-to-End Testing | 58 |
+| 9.7 Regression Testing and Test Selection | 58 |
+| 9.8 Security Testing | 58 |
+| 9.9 Performance and Load Testing | 59 |
+| 9.10 Usability and Accessibility Testing | 59 |
+| 9.11 User Acceptance Testing | 59 |
+| 9.12 Product Metrics, Static Analysis and Defect Analysis | 59 |
+| 9.13 Summary | 59 |
+| **Chapter 10 — Deployment and Operations** | 60 |
+| 10.1 Deployment Architecture, Environments and Containers | 60 |
+| 10.2 Continuous Integration and Continuous Deployment | 60 |
+| 10.3 Database Provisioning, Configuration and Secrets | 60 |
+| 10.4 Observability | 60 |
+| 10.5 Backup, Recovery, Release and Rollback | 60 |
+| 10.6 Operating Cost, Maintenance and Handover | 60 |
+| 10.7 Summary | 61 |
+| **Chapter 11 — Project Management** | 62 |
+| 11.0 The Four P's Applied | 62 |
+| 11.1 Process Model in Practice and its Deviations from Plan | 62 |
+| 11.2 Work Breakdown Structure | 62 |
+| 11.3 Scheduling, Task Network and Critical Path | 62 |
+| 11.4 Effort Estimation | 63 |
+| 11.5 How the Implementation Time Was Optimised | 64 |
+| 11.6 Progress Tracking and Earned Value | 65 |
+| 11.7 Team Structure and Responsibilities | 65 |
+| 11.8 Configuration and Change Management in Practice | 65 |
+| 11.9 Risk Monitoring Record | 66 |
+| 11.10 Quality Assurance Activities Performed | 66 |
+| 11.11 Lessons in Project Management | 66 |
+| 11.12 Summary | 66 |
+| **PART IV — EVALUATION AND CLOSURE** | 68 |
+| **Chapter 12 — Results, Evaluation and Discussion** | 68 |
+| 12.1 Overview of the Delivered Artefact | 68 |
+| 12.2 Functional Evaluation | 68 |
+| 12.3 Quality Evaluation against ISO/IEC 25010 | 69 |
+| 12.4 Performance, Security and Usability Results | 69 |
+| 12.5 Stakeholder and Expert Evaluation | 69 |
+| 12.6 Answering the Research Questions | 69 |
+| 12.7 Discussion | 69 |
+| 12.8 Comparison against the Existing Manual System | 69 |
+| 12.9 Threats to Validity | 69 |
+| 12.10 Limitations of the Artefact | 69 |
+| 12.11 Reflection on the Design Science Contribution | 69 |
+| 12.12 Summary | 69 |
+| **Chapter 13 — Conclusion and Future Work** | 71 |
+| 13.1 Summary of the Work and its Contributions | 71 |
+| 13.2 Practical Implications for Similar Institutions | 71 |
+| 13.3 Lessons Learned | 71 |
+| 13.4 Future Work | 71 |
+| 13.5 Concluding Remarks | 71 |
+| **References** | 72 |
 
 ---
 
 ## viii. List of Listings
 
 *None in Part I. Code extracts begin in Chapter 6 and are concentrated in Chapter 7. Complete
-listings are in the repository at the commit named in §7.1.*
+listings are not reproduced in this document.*
 
 ---
 

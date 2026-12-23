@@ -73,7 +73,7 @@ The functional catalogue is in §3.3 and the non-functional catalogue in §3.4.
 Priorities use MoSCoW as in §3.6: M must, S should, C could, W won't in this release. The Source
 column records D for document analysis with the clause cited where applicable, I for interview, O for
 observation, C for competitor analysis, and R for a dated stakeholder request recorded in the project
-tracker `docs/TODO.md` after the original elicitation had closed.
+tracker after the original elicitation had closed.
 
 Figures 3.3 and 3.4 draw the analysis-level domain model these requirements imply, before any
 persistence or transport concern is added to it. It is drawn in two halves, membership and money then
@@ -92,9 +92,8 @@ participation and governance, because one diagram of all seventeen classes print
 | FR-07 | The system shall present each member his own standing, comprising membership number, tier, status, dues raised, dues settled and outstanding balance. | I, O | M |
 | FR-55 | The system shall identify the institution-defining academic record through a flag evaluated against the active organisation profile, rather than a name specific to one institution, preserving the existing true/false meaning and the first-record rule of FR-04, and shall accept the field's legacy name from a client not yet updated, mapping it to the same stored value. | R | S |
 
-FR-55 is the specification for the `IsGHC`-to-`IsOrgProfile` rename recorded in
-`docs/specs/005-academic-organisation-profile-flag/spec.md`, which sets out the white-label
-motivation: the college-specific name does not describe a profile-selected organisation once a
+FR-55 is the specification for the `IsGHC`-to-`IsOrgProfile` rename. Its white-label
+motivation is this: the college-specific name does not describe a profile-selected organisation once a
 second institution is deployed. The rename touches the Domain model, the Application DTO, the
 PostgreSQL column and both clients, but it changes no stored value and no predicate; FR-04's rule
 still governs which record is required, only under a portable name.
@@ -181,8 +180,7 @@ publish something indistinguishable from an official notice would misrepresent t
 voice, so the refusal is enforced at the point of submission and is not merely a permission on a
 button.
 
-FR-29a and FR-29b are the specification for the member communication visibility work recorded in
-`docs/specs/004-pending-work-packages/spec.md` (items 81.1-81.3): a member's own outbound
+FR-29a and FR-29b are the specification for the member communication visibility work: a member's own outbound
 communication history, distinguishing queued, sent, failed and unavailable provider states, without
 exposing provider failure detail on a row that succeeded. The access-control property this depends
 on, that a member can retrieve only rows addressed to himself, is stated as NFR-S9 and its
@@ -243,7 +241,7 @@ had tried.
 | FR-54 | The system shall permit a member to post a job or career opportunity, and shall hold the posting unpublished until an administrator approves or rejects it, with a recorded reason on rejection. | R | C |
 
 FR-54 came after the elicitation of §3.1 had closed. Its provenance is a dated stakeholder request
-logged in the project tracker: `docs/TODO.md`, Work Package 40, "Member albums with admin approval,
+logged in the project tracker as "Member albums with admin approval,
 job-posting approval, events without registration (raised by user 2026-08-26)", which is also the
 origin of FR-53. That is a weaker record than an interview transcript, and it is marked R rather than
 I for that reason: what survives is the request and the date, not the discussion behind it. Both
@@ -286,7 +284,7 @@ This set uses the 2011 edition. ISO/IEC 25010:2023 [59] renames usability as int
 
 | ID | Requirement and acceptance criterion |
 | --- | --- |
-| NFR-U1 | The system shall meet WCAG 2.1 level AA for all member-facing pages [21]. Criterion: automated audit clean, plus manual keyboard and contrast checks recorded in §9.9. |
+| NFR-U1 | The system shall meet WCAG 2.1 level AA for all member-facing pages [21]. Criterion: automated audit clean, plus manual keyboard checks and testing with users. §9.10 records which of these were run. |
 | NFR-U2 | Registration shall be completable on a handset in a single sitting by a member without assistance. Criterion: task completion rate and time reported in §12.4. |
 | NFR-U3 | The system shall obtain a System Usability Scale score of at least 68, the published average, from member participants [29]. |
 | NFR-U4 | Every error presented to a user shall state what happened and what to do next, and shall not expose an internal identifier, stack trace or provider message. |
@@ -337,7 +335,7 @@ This set uses the 2011 edition. ISO/IEC 25010:2023 [59] renames usability as int
 The requirements above are tested through quality-attribute scenarios, each stated in the six-part
 form of Bass, Clements and Kazman: source, stimulus, artefact, environment, response, response measure [13]. These are the scenarios carried into the
 utility tree of Figure 3.5 and into the design verification of §6.10. Eleven are given here; the
-remainder are in `docs/SRS.md`.
+remainder are in the software requirements specification kept beside this book.
 
 | ID | NFR | Source | Stimulus | Artefact | Environment | Response | Response measure |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -475,7 +473,7 @@ first classed as having no software consequence.
 **Formal technical review** in the sense Fagan established [38], a structured walkthrough of the
 specification with an officer of the Association as domain reviewer. One session was held, on
 3 July 2026, module by module against the implementation of the day. The record is
-`docs/BUSINESS_FINDINGS.md`, which has not grown since. Most entries concern the implementation and
+the review findings log, which has not grown since. Most entries concern the implementation and
 are reported in Chapter 11. Five concern the specification, and Table 3.4 gives them by defect class.
 None was an error of fact. Four were places where the specification was silent and the author, writing
 the code weeks later, decided differently each time. Three changed the specification: automatic
@@ -496,7 +494,7 @@ Residual risks: the sample is small and purposive and so reflects the officers m
 
 ## 3.9 Specification-Driven Development and the Spec Kit Artefacts
 
-A finer specification sits beside §3.3 and §3.4 in `docs/specs/`, written with GitHub's Spec Kit [62].
+A finer specification sits beside §3.3 and §3.4, written with GitHub's Spec Kit [62].
 A feature starts as a written spec, is clarified, planned and implemented, and the spec stays as the
 statement the code is checked against. Its governing file is a short set of five engineering
 principles, distinct from the Association's Constitution v4.2 of §3.7: preserve the product contract,
@@ -510,12 +508,11 @@ requirements in the "shall" form numbered locally from FR-001, entities and succ
 Evidence table mapping each requirement to its code and test and a Gaps section listing every
 requirement with no test. The local numbers are not the FR-1 to FR-55 of §3.3.
 
-Spec Kit was adopted late. The first specs were committed on 21 September 2026 and the domain specs
+Spec Kit was adopted late. The first specs were written on 21 September 2026 and the domain specs
 on 26 September 2026, after most of the platform existed, so they were reverse-engineered from the
 code. They record what the platform does and are not evidence that a specification drove its
-construction. They did find real defects: seven were fixed and tested on 26 September 2026 (TODO
-84.15, 84.24, 84.26, 84.30, 84.32, 84.33 and 84.34), among them a race that let a duplicate vote
-surface as a server error. TODO 84.36 is still open: the FluentValidation validators are registered
+construction. They did find real defects: seven were fixed and tested on 26 September 2026, among them a race that let a duplicate vote
+surface as a server error. One is still open: the FluentValidation validators are registered
 but never run on a request.
 
 ## 3.10 Summary
@@ -530,7 +527,7 @@ between what the software decides and what a human must decide, visible in DC-04
 is the specification's principal contribution to the answer to RQ3, and Chapter 5 turns it into
 modelled rules.
 
-Beside that catalogue, nine as-built domain specs under `docs/specs/` restate the platform as 312
+Beside that catalogue, nine as-built domain specs restate the platform as 312
 smaller requirements, each with its evidence or a recorded gap, as §3.9 describes. They were
 written after the code rather than before it, and are reported as a record of the built system.
 
@@ -718,7 +715,7 @@ implementation artefact and test case. A representative extract follows; the ful
 Appendix B and is closed in §12.2. The first five columns are the analyst's reading of each
 requirement and are maintained by hand, with the consequence stated in §3.6. The Test column is
 regenerated from the `[Category("FR-NN")]` / `[Category("DC-NN")]` tags actually present in
-GHCAA.Tests by `docs/book/build/traceability.py`, whose `--check` mode fails the build if this
+GHCAA.Tests by a script that fails the book build if this
 table is edited out of step with those tags.
 
 | Req | DC / clause | Use case | Design element (Ch. 5–6) | Implementation artefact (Ch. 7) | Test (Ch. 9) |
@@ -749,7 +746,7 @@ table is edited out of step with those tags.
 
 ### Table 3.4 — Specification defects found by the formal technical review
 
-Log identifiers refer to the findings record at `docs/BUSINESS_FINDINGS.md`. Severity as recorded
+Log identifiers refer to the review findings log of §3.8. Severity as recorded
 there. Classes follow the set stated in §3.8.
 
 | Log ID | Class | Defect in the specification | Disposition |
@@ -760,9 +757,9 @@ there. Classes follow the set stated in §3.8.
 | COV-004 | Omission | The registration fee was specified as payable before approval without stating the effect of its absence at the moment of approval | Same treatment as COV-003; gate specified, negative case logged as open |
 | P3-F2 | Omission | Idle-session expiry was implemented in both clients and in neither the specification nor the API. No requirement stated whether inactivity is a client concern or a server one | Not resolved. Carried as a known gap for the reason given in §3.8 |
 
-### Table 3.5 — As-built domain specifications under docs/specs
+### Table 3.5 — As-built domain specifications
 
-Counts taken on 26 September 2026 from each `spec.md`: distinct FR identifiers, `### User Story`
+Counts taken on 26 September 2026 from each spec: distinct FR identifiers, `### User Story`
 headings, and lines carrying a `NEEDS CLARIFICATION` marker.
 
 | Spec | Domain | User stories | Functional requirements | Open clarifications |

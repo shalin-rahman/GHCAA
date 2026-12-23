@@ -17,7 +17,7 @@ members and office holders, and a mobile client for members. It covers membershi
 committees, elections and the Association's published constitution. It runs today on the shared
 test environment described in §10.1, deployment architecture, environments and containers.
 
-On 21 December 2026, at commit b1fa0377, the tree held 50 API controllers with 432 route attributes. The backend suite had 1,843 test methods and 454 parameterised case rows. The web client had 140 unit spec files under the source tree, of which the runner executed 138 with 1,240 test cases, plus 32 end-to-end and visual spec files, and the mobile client had 81 test files with 450 cases. Each figure comes from a count command run against the tree on that date. They count tests written, not tests passing. §12.2 and §12.3 report outcomes.
+On 21 December 2026, the tree held 50 API controllers with 432 route attributes. The backend suite had 1,843 test methods and 454 parameterised case rows. The web client had 140 unit spec files under the source tree, of which the runner executed 138 with 1,240 test cases, plus 32 end-to-end and visual spec files, and the mobile client had 81 test files with 450 cases. Each figure comes from a count command run against the tree on that date. They count tests written, not tests passing. §12.2 and §12.3 report outcomes.
 
 Figures 12.1 to 12.3 show three screens of the web client. They come from the local membership walkthrough run on 27 November 2026 with demo data. No real member appears in them.
 
@@ -52,13 +52,13 @@ No performance or load measurement has been run, as §9.9, performance and load 
 Security is reported as my own assessment against OWASP ASVS level 2. A requirement marked as met
 has not been checked by anyone independent.
 
-Usability was not tested with users. No task success rate or System Usability Scale score exists, so the target of 68 in §3.4 is open. The automated accessibility check in §9.10 found four violations on four of 15 public pages. The defects were fixed, and a rerun on 22 December 2026 found none on the 15 pages. That is a pass on automated rules only, not a usability score.
+Usability was not tested with users. No task success rate or System Usability Scale score exists, so the target of 68 in §3.4 is open. The automated accessibility check in §9.10 found four violations on four of 15 public pages. The defects were fixed, and a rerun on 22 December 2026 found none on the 15 pages. That is a pass on automated rules for public pages in the light theme, not a usability score.
 
 ## 12.5 Stakeholder and Expert Evaluation
 
 One source is available. The formal reviews of §9.2, the software quality
 assurance plan, judged the specification and the architecture, with the findings logged in
-`docs/BUSINESS_FINDINGS.md`.
+the review record.
 
 ## 12.6 Answering the Research Questions
 

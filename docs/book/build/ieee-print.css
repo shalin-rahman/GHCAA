@@ -27,8 +27,9 @@
 :root {
   --rule: #000;
   --muted: #444;
-  --body: 10pt;
-  --lead: 1.33;
+  --body: 10.5pt;
+  --lead: 1.22;
+  --table: 9pt;
 }
 
 * { box-sizing: border-box; }
@@ -82,7 +83,7 @@ h1 {
 
 h2 {
   font-size: 11.5pt;
-  margin-top: 1.6em;
+  margin-top: 1.3em;
   text-transform: none;
 }
 
@@ -206,7 +207,7 @@ hr {
 /* ---------- tables (IEEE: caption above, ruled top / header / bottom) ---------- */
 
 figure.tbl {
-  margin: 1.2em 0 1.4em;
+  margin: 0.9em 0 1em;
   break-inside: avoid;
   page-break-inside: avoid;
   text-align: center;
@@ -218,7 +219,7 @@ figure.tbl.long {            /* tables too tall for one page may break */
 }
 
 figure.tbl > figcaption {
-  font-size: 9pt;
+  font-size: var(--table);
   text-align: center;
   margin: 0 auto 0.5em;
   max-width: 150mm;
@@ -237,8 +238,8 @@ figure.tbl > figcaption .cap { display: block; }
 table {
   border-collapse: collapse;
   width: 100%;
-  font-size: 9pt;
-  line-height: 1.2;
+  font-size: var(--table);
+  line-height: 1.14;
   text-align: left;
   hyphens: auto;
   margin: 0 auto;
@@ -255,9 +256,16 @@ table thead th {
   vertical-align: bottom;
 }
 
+/* The abbreviation list is two short columns, so it prints in two columns. */
+h2#ix-list-of-abbreviations-and-acronyms + figure.tbl,
+h2#vii-table-of-contents + p + figure.tbl {
+  column-count: 2;
+  column-gap: 8mm;
+}
+
 table tbody td {
   border: 0;
-  padding: 0.7mm 2mm;
+  padding: 0.45mm 2mm;
   vertical-align: top;
 }
 
@@ -268,7 +276,7 @@ table tbody tr:nth-child(even) { background: #fafafa; }
 /* ---------- figures and diagrams (IEEE: caption below) ---------- */
 
 figure.fig {
-  margin: 1.2em 0 1.4em;
+  margin: 0.9em 0 1em;
   text-align: center;
   break-inside: avoid;
   page-break-inside: avoid;

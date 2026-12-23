@@ -122,7 +122,3 @@ reaches it through the same tested pipeline. Migrations run at start, secrets st
 repository, and the health address tells an operator what is broken. Three things are missing:
 automated security scanning, alerting, and a documented database backup.
 
-## Figures and Tables
-
-The figures and tables of this chapter appear in the sections above.
-

@@ -35,7 +35,7 @@ Two formal reviews were held. The first was the specification review of 3 July 2
 feasibility and requirements validation), which found five defects in the specification. The second
 was the architecture and engineering audit of 4 September 2026, run against an external brief and
 not against a checklist of my own. It found faults in the implementation and its documentation and
-produced fifteen tracker items, 82.14 to 82.28. Two of its research streams did not complete, and
+produced fifteen tracked items. Two of its research streams did not complete, and
 the report says so. A review that records where it fell short can be trusted on the rest, and
 §12.9, threats to validity, relies on that record.
 
@@ -240,18 +240,17 @@ penetration test, and no automated security scanner runs against the code or the
 Usability is tested with task scripts, one per office: member, Treasurer, General Secretary and
 President. Each participant carries out the tasks while an observer fills in a checklist, and then
 completes the System Usability Scale [29]. The score is compared with the usual benchmark of 68. A
-separate walkthrough applies Nielsen's heuristics [31]. The instruments are in
-`docs/book/instruments/`.
+separate walkthrough applies Nielsen's heuristics [31]. The instruments are delivered beside this dissertation.
 
 No usability session has been held and no System Usability Scale score exists. The task scripts and forms are ready for use. A study with them would have no control condition, so it could describe how usable the system is but could not say it is more usable than something else.
 
-An automated accessibility check was run on 22 December 2026 with axe-core against the 15 public pages served by the Angular development server, with no API behind it, so pages showed their empty states. The rule sets were WCAG 2.0 and 2.1 levels A and AA. Eleven pages had no violation. Four did: low contrast on the home page (the "Hiring" label on the jobs preview, light text on the gold accent), a select without an accessible name on the contact and directory pages, and a link distinguished only by colour on the elections page. All four were fixed: the label now uses the dark on-accent text colour, the selects are tied to their visible labels, and the elections link is underlined. The same check was rerun on 22 December 2026 and found no violation on any of the 15 pages. An automated tool finds only part of the possible failures, and this run does not stand in for a session with users.
+An automated accessibility check was run on 22 December 2026 with axe-core against the 15 public pages served by the Angular development server, with no API behind it, so pages showed their empty states. The pages were loaded at 1280 pixels wide in the light theme. The rule sets were WCAG 2.0 and 2.1 levels A and AA. Eleven pages had no violation. Four did: low contrast on the home page (the "Hiring" label on the jobs preview, light text on the gold accent), a select without an accessible name on the contact and directory pages, and a link distinguished only by colour on the elections page. All four were fixed: the label now uses the dark on-accent text colour, the selects are tied to their visible labels, and the elections link is underlined. The same check was rerun on 22 December 2026 and found no violation on any of the 15 pages. The run covered public pages only. Signed-in member and admin pages, the dark theme, narrow screens, keyboard use and screen readers were not checked, so NFR-U1 is not shown to hold for all member-facing pages. An automated tool finds only part of the possible failures, and this run does not stand in for a session with users.
 
 ## 9.11 User Acceptance Testing
 
 Acceptance means the office holders agree the system does their work as the constitution requires.
-The checklist is `docs/BUSINESS_TEST_CHECKLIST.md`, and the end-to-end walkthroughs of §9.6, integration, system and end-to-end testing, are the repeatable
-form of its membership, events and election sections. Participants are named by office and never by
+The acceptance checklist has membership, events and election sections. The end-to-end walkthroughs of §9.6, integration, system and end-to-end testing, are the repeatable
+form of those sections. Participants are named by office and never by
 name, as §4.8, research ethics, requires. No acceptance session with office holders has been held, so the checklist has no recorded sign-off.
 
 ## 9.12 Product Metrics, Static Analysis and Defect Analysis
@@ -283,7 +282,7 @@ coverage comes from Vitest. Coverage says which lines ran during the tests. It d
 tests checked anything useful, so a high figure is weak evidence and a low figure is strong
 evidence of a gap. Mutation testing would close part of that gap. It was planned and was not run.
 
-On 21 December 2026, at commit b1fa0377, the backend suite ran with coverlet: 2,343 tests passed, none failed and one was skipped. Line coverage, with migrations left out, was 69.3% for the API, 83.5% for Application, 88.9% for Domain and 77.3% for Infrastructure. Branch coverage was 50.9%, 66.1%, 83.9% and about 67% in the same order. The web client ran with Vitest: 138 spec files and 1,240 tests passed, with 62.3% of lines and 50.8% of branches covered. Mobile coverage was not measured.
+On 21 December 2026 the backend suite ran with coverlet: 2,343 tests passed, none failed and one was skipped. Line coverage, with migrations left out, was 69.3% for the API, 83.5% for Application, 88.9% for Domain and 77.3% for Infrastructure. Branch coverage was 50.9%, 66.1%, 83.9% and about 67% in the same order. The web client ran with Vitest: 138 spec files and 1,240 tests passed, with 62.3% of lines and 50.8% of branches covered. Mobile coverage was not measured.
 
 Defects are counted from the tracker, where each one has an entry.
 

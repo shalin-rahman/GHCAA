@@ -129,7 +129,7 @@ been used in a live election.
 
 Most of the schema sits at third normal form: an `EventRegistration` row does not repeat event
 attributes, a `PaymentHistory` row does not repeat member attributes. Two exceptions were made
-deliberately rather than found by accident. `OrganizationConfig` stores its whole configuration document as one JSON column, `ConfigJson`, and not as a table of key-value rows. The configuration schema, given in full in `docs/CONFIG_DRIVEN_FRAMEWORK.md`, changes shape as features are added. A key-value table would need a migration for every new setting, and a JSON column needs none. The cost is that the DTO layer enforces the schema inside that column, not the database. `NewsPost` merges news articles and official notices into one table, told apart by a `PostType` column. The two kinds share every other attribute. They differ only in who may create them, and that is the business rule BR-03, which the controller already enforces and not the schema.
+deliberately rather than found by accident. `OrganizationConfig` stores its whole configuration document as one JSON column, `ConfigJson`, and not as a table of key-value rows. The configuration schema changes shape as features are added. A key-value table would need a migration for every new setting, and a JSON column needs none. The cost is that the DTO layer enforces the schema inside that column, not the database. `NewsPost` merges news articles and official notices into one table, told apart by a `PostType` column. The two kinds share every other attribute. They differ only in who may create them, and that is the business rule BR-03, which the controller already enforces and not the schema.
 
 The constitution invariant of DC-16, that exactly one row of `Constitutions` has `IsActive = true`,
 is not a database constraint at all; it is a procedural invariant maintained by
@@ -160,7 +160,7 @@ configuration value read in `GHCAA.Infrastructure.DependencyInjection`. Producti
 the only provider with a migration tree; the test suite runs against the SQLite provider for a
 migration-free bootstrap path, and against EF Core's in-memory provider for unit-level service tests.
 A third subclass, `MySqlApplicationDbContext`, existed earlier and was removed once an audit found it
-advertised support it never had; see ADR-02 and `docs/adr/0006-drop-mysql-provider.md`.
+advertised support it never had; see ADR-02 in §6.10.
 The cost of this portability is recorded in the source itself: the migrations assembly must be told
 which provider-specific shim type a migration is attributed to, and the DI registration comment
 explains, in the maintainer's own words, why pooling the base `ApplicationDbContext` type rather
@@ -223,8 +223,7 @@ Presentation is governed by one stylesheet, `GHCAA.Web/src/styles.scss`, running
 Some presentation is genuinely shared: `PaginationComponent`, `ToastComponent`, `FooterComponent`
 and similar are each written once under `src/app/common/` and used from every route tree that needs
 them. Member-specific record editing is not yet shared to the same degree, and this is recorded
-honestly rather than smoothed over. `docs/SHARED_PROFILE_COMPONENTS.md` is a design document,
-explicitly marked "design only, not implemented", written because the member-facing profile page and
+honestly rather than smoothed over. A design for this exists but is not implemented. It was written because the member-facing profile page and
 the admin member-detail modal render the same `Member` fields, being academic history, professional
 history, EC history, emergency contact and address, through two independent templates that had
 already drifted apart in section order and labelling by the time the document was written. The
@@ -266,7 +265,7 @@ round-trips the whole DTO on any Branding or Workflow save. Trusting that stale 
 text fix in the source never reaching production, which is what happened on 2026-08-31, when a
 corrected Bengali tagline kept serving the pre-fix value from an old row. At the time of writing the
 Angular and Flutter clients' consumption of this configuration is only partially complete, which
-`docs/CONFIG_DRIVEN_FRAMEWORK.md` itself records as Phase 2 and Phase 3, "TODO"; §13.4.2 carries the
+the framework design treats as its Phase 2 and Phase 3; §13.4.2 carries the
 remaining wiring forward.
 
 ## 6.9 Design Principles and Patterns
@@ -365,7 +364,7 @@ Table 6.6 records each one as symptom, diagnosis and what was done. One is remed
 against but not yet built, and one is accepted as it stands with the reason given.
 
 **God service, avoided by decomposition rather than discovered as a defect.** Splitting
-`FinancialService` from `FinancialLedgerService` (PROJECT_MAP.md records both as separate
+`FinancialService` from `FinancialLedgerService` (the two are separate
 registrations) kept the finance service from growing into one that owned both a business workflow
 and its append-only record of consequence.
 
@@ -387,7 +386,7 @@ would change the shape of the system rather than the contents of a file.
 | ADR | Decision | Context | Consequence |
 | --- | --- | --- | --- |
 | ADR-01 | Adopt clean architecture with a compiler-enforced dependency rule | §6.2: layering by convention had already once failed silently | NFR-M1 becomes checkable; four-assembly ceremony for a single-maintainer project |
-| ADR-02 | Pool provider-specific `ApplicationDbContext` shim types, not the base type | EF's `IMigrationsAssembly` matches migrations to the pooled context's exact runtime type; pooling the base type made `GetMigrations()` return zero migrations on every provider, so the self-healing boot logic was a silent no-op everywhere | Migrations apply correctly on boot on PostgreSQL, the only provider with a migration tree; the MySQL shim was removed once an audit found it advertised support it never had (`docs/adr/0006-drop-mysql-provider.md`), and SQLite is kept only for a migration-free test-bootstrap path outside this boot logic |
+| ADR-02 | Pool provider-specific `ApplicationDbContext` shim types, not the base type | EF's `IMigrationsAssembly` matches migrations to the pooled context's exact runtime type; pooling the base type made `GetMigrations()` return zero migrations on every provider, so the self-healing boot logic was a silent no-op everywhere | Migrations apply correctly on boot on PostgreSQL, the only provider with a migration tree; the MySQL shim was removed once an audit found it advertised support it never had, and SQLite is kept only for a migration-free test-bootstrap path outside this boot logic |
 | ADR-03 | Never write live constitution publication through `HasData` | Seed data expressed as `HasData` reaches a populated database only through a migration, which pins revisable text to whichever migration carried it; the `EnsureCreated()`-built preprod database never received it at all | `ConstitutionSeeder.SyncAsync` runs at every boot; schema is handled separately by `MigrationBootstrapper` |
 | ADR-04 | Keep the manual payment path primary and leave gateway integration optional | §3.2, §8.7: the Association holds no merchant account and no gateway credentials | Permanent officer verification workload, quantified in §12.4, in exchange for holding no payment credential |
 | ADR-05 | Merge news and notices into one table discriminated by `PostType` | §6.5.2: identical shape apart from authorship rule | BR-03 enforced at the controller rather than by two schemas |

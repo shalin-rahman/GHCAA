@@ -138,7 +138,7 @@ workload of some minutes per payment for officer verification, rather than the w
 into an unverified automated credit.
 
 The residual risk is not in the manual path itself but in the schema that waits for the gateway path
-to be switched on. `docs/archive/ARCHITECTURE_AUDIT_2026-09.md`, Finding 9, records that `PaymentConfiguration`
+to be switched on. The architecture audit of September 2026 records that `PaymentConfiguration`
 carries `GatewayPublicKey` and `GatewaySecretKey` as plain `[MaxLength(500)]` string columns with no
 column-level encryption or protection marker. The finding's own disposition lowers its severity today (the columns are empty because no live gateway is configured) but states plainly that the schema
 invites a secret to be stored in plaintext the moment the Association does obtain gateway credentials.
@@ -151,7 +151,7 @@ data, is what a future integration would inherit unless it is changed first.
 contains a persisted election workflow, but it does not claim that the software alone makes an
 institutional election legally binding. It maintains the authoritative voter roll, publishes the
 constitution and its amendment history, and runs constitutional amendment voting and non-binding
-member polls. Work Package 37.1 also stores election phases, seats, officers, nominations, secret
+member polls. The election module also stores election phases, seats, officers, nominations, secret
 ballots, counts and declarations. Legal form wording and institutional adoption remain under the
 Election Commission's election documents.
 
@@ -187,7 +187,7 @@ from capture at registration through to the retention and disclosure points name
 carries five independent visibility flags (`IsMobilePublic`, `IsEmailPublic`, `IsAddressPublic`,
 `IsNIDPublic` and `IsFamilyPublic`) each defaulting to `false`. `MemberService_Search.cs` (lines 179-192) and `NetworkingService.cs` (lines 161-162, 203-204, 224-254, 300-303) apply these flags when a directory or networking result is built. A field is returned in full only if the owning member opted in or the caller holds a privileged role. Otherwise it is masked (`MaskPii` redacts part of the value) or replaced with the literal string `"Confidential"`, depending on the endpoint. `NetworkingService.cs` (line 52) carries a comment about an enumeration risk that was checked and avoided. A directory search that treated a public field and a masked field differently, regardless of `IsEmailPublic`, would let an unprivileged caller infer that a member's contact details exist even when they are not disclosed. So the search predicate itself, and not only the returned value, respects the visibility flag.
 
-Work Package 37.2's scholarship review and Work Package 37.8's public credential check apply the same
+The scholarship review and the public credential check apply the same
 default-non-disclosure rule at the query level rather than in a view. `ScholarshipService`'s
 reviewer-facing projection does not join the applicant's member record, so a reviewer scoring an
 application has no member name, contact detail or membership history to see, blind by construction
@@ -224,7 +224,7 @@ lines 20-56) is a generic HTTP-level log: it records any non-GET request, and an
 succeeds and the caller's user id can be read from the token. It does not know or care what kind of
 data a request touched; that distinction is made separately, per entity.
 
-`docs/ARCHITECTURE.md` (lines 118-149) sets that distinction as Class A and Class B. An entity is
+The architecture rules set that distinction as Class A and Class B. An entity is
 Class A "if a row of it is evidence: money received or spent, a governance decision, a membership
 status, or anything a member could later dispute"; currently `FinancialRecord`, `PaymentHistory`,
 `MembershipDue`, `MembershipHistory`, `Member`, `User`, `ECMember`, `Constitution` and `Poll`. A Class A row is never hard-deleted. It carries `HasQueryFilter(x => !x.IsArchived)`, so an ordinary read already excludes it once archived. A caller that needs archived rows asks for them with `IgnoreQueryFilters()`. A service method that archives a Class A row takes the acting admin's id as a required argument. If the controller cannot identify the caller, it returns `Unauthorized()` and does not record the act as done by nobody. Everything else is Class B: content and
@@ -266,7 +266,7 @@ After that assessment, Table 8.5 lists what remains open. The largest items, in 
 an asset named in Table 8.1:
 
 **Gateway-credential schema.** `PaymentConfiguration.GatewayPublicKey` and `GatewaySecretKey` are
-plain string columns with no encryption at rest (`docs/archive/ARCHITECTURE_AUDIT_2026-09.md`, Finding 9).
+plain string columns with no encryption at rest (architecture audit, September 2026).
 Empty today because no gateway is configured (§8.7), but the schema itself is the risk, and it should
 be closed before, not after, a gateway is switched on.
 
@@ -280,10 +280,8 @@ that a poll or amendment vote result rests on an authorised administrative accou
 cryptographic guarantee, which is why these features are scoped as internal governance tools rather
 than a secure-election system.
 
-**Supply-chain hardening is incomplete.** `docs/archive/ARCHITECTURE_AUDIT_2026-09.md` records that only one
-of five CI workflows pins its third-party actions by commit hash rather than by mutable tag (Finding
-14, item 48.19), and that no automated dependency or container vulnerability scan runs in CI at all
-(Finding 16, item 82.26). Neither is a control this chapter has described as present, and both remain
+**Supply-chain hardening is incomplete.** The architecture audit of September 2026 records that only one
+of five CI workflows pins its third-party actions by commit hash rather than by mutable tag, and that no automated dependency or container vulnerability scan runs in CI at all. Neither is a control this chapter has described as present, and both remain
 open.
 
 **The rate-limit figure mismatch of §8.6** between NFR-S3's five-per-minute figure and the `Auth`
@@ -414,7 +412,7 @@ flowchart TB
 | V7 Error handling and logging | Not assessed | Outside this chapter's evidence base |
 | V8 Data protection | Partial | Class A archival protects records from erasure; no encryption at rest for gateway-credential columns (§8.7, §8.10) |
 | V9 Communications | Met | HTTPS enforced outside development, HSTS, security headers (§8.6) |
-| V10 Malicious code | Not assessed | No dependency or container scanning in CI (`docs/archive/ARCHITECTURE_AUDIT_2026-09.md`, Finding 16) |
+| V10 Malicious code | Not assessed | No dependency or container scanning in CI (architecture audit, September 2026) |
 | V11 Business logic | Not assessed | Outside this chapter's evidence base |
 | V12 Files and resources | Met | Type, extension and content validation; secure/public root separation (§8.5) |
 | V13 API and web service | Met | Named rate-limit policies on every endpoint class (§8.6) |
@@ -436,11 +434,11 @@ flowchart TB
 
 | ID | Risk | Evidence | Status |
 |---|---|---|---|
-| RR-1 | `PaymentConfiguration` gateway-credential columns are plaintext with no encryption at rest | `docs/archive/ARCHITECTURE_AUDIT_2026-09.md`, Finding 9 | Open |
+| RR-1 | `PaymentConfiguration` gateway-credential columns are plaintext with no encryption at rest | Architecture audit, September 2026 | Open |
 | RR-2 | No automated retention schedule or subject-erasure path for non-evidentiary personal data | §8.9 | Open |
 | RR-3 | Governance records (`Poll`, `Constitution`, `ECMember`) carry no cryptographic tamper-evidence beyond admin-id attribution | §8.8, §8.10 | Open, scoped deliberately per §2.7 |
-| RR-4 | Four of five CI workflows reference third-party actions by mutable tag, not commit hash | `docs/archive/ARCHITECTURE_AUDIT_2026-09.md`, Finding 14 | Open |
-| RR-5 | No automated dependency or container vulnerability scan runs in CI | `docs/archive/ARCHITECTURE_AUDIT_2026-09.md`, Finding 16 | Open |
+| RR-4 | Four of five CI workflows reference third-party actions by mutable tag, not commit hash | Architecture audit, September 2026 | Open |
+| RR-5 | No automated dependency or container vulnerability scan runs in CI | Architecture audit, September 2026 | Open |
 | RR-6 | NFR-S3 (5 requests/minute) and the `Auth` rate-limit policy (10 requests/minute in production) disagree | §3.4, §8.6 | Open |
 | RR-7 | No per-connection rate limit on the two SignalR hubs | §8.2 | Open |
 | RR-8 | Plain-text fields outside the three rich-text surfaces have not been independently assessed for injection risk | §8.5 | Open |

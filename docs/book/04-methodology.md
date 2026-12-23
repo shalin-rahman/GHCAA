@@ -36,10 +36,10 @@ against stated criteria [4]. Hevner et al. organise this around three cycles tha
 the work is complete [4].
 
 The **relevance cycle** connects the environment, meaning the Association, its constitution and its
-current practice, to the research. It supplies the requirements of Chapter 3 and receives the artefact back for field testing. Figure 4.1 labels the three cycles with what each carried in this project. The formal technical review of 3 July 2026, recorded in §3.8 with an officer of the Association as domain reviewer, closed this cycle partway through the project and not only at the end. The three implementation reviews in
-`docs/materials/IMPLEMENTATION_REVIEW_1.md` through `IMPLEMENTATION_REVIEW_3.md` supplement that
+current practice, to the research. It supplies the requirements of Chapter 3 and receives the artefact back for field testing. Figure 4.1 labels the three cycles with what each carried in this project. The formal technical review of 3 July 2026, recorded in §3.8 with an officer of the Association as domain reviewer, closed this cycle partway through the project and not only at the end. The three implementation reviews
+supplement that
 session with the same cycle read at finer grain: each reconstructs one real instruction from
-`docs/TODO.md` against what was actually built, covering error handling and logging, the security
+the project tracker against what was actually built, covering error handling and logging, the security
 audit, and the member-albums/job-approval feature together with a pair of minor UI fixes.
 
 The **rigour cycle** connects the research to the existing knowledge base: the architecture,
@@ -50,8 +50,8 @@ was rejected and why.
 
 The **design cycle** is the inner loop of building and evaluating, repeated across the increments
 Chapter 7 reports and gated, in every increment, by the verification discipline described in §4.4.
-This is the cycle that ran most often. It is also the cycle for which the repository itself is the
-clearest evidence, since every one of the 437 commits between 9 February and
+This is the cycle that ran most often. It is also the cycle for which the record of code changes is the
+clearest evidence, since every recorded change between 9 February and
 21 December 2026 is a turn of it.
 
 ## 4.3 Mapping Design Science Activities to the Work Performed
@@ -64,16 +64,16 @@ document.
 | --- | --- | --- |
 | Problem identification and motivation | Observation of the paper-based application, cash-and-ledger collection and Facebook-circulated constitution described in §1.2 | §1.2, §1.3 |
 | Definition of objectives for a solution | The eight objectives of §1.6, each traced to a research question | §1.6 |
-| Design and development | Eighty-eight numbered work packages recorded as they were opened, most of them triggered by a stakeholder request rather than by the author's own plan; seventy-one mapped entities, forty-five API controllers and two client applications delivered across them | `docs/TODO.md`; Chs. 5–7 |
+| Design and development | Eighty-eight numbered work packages recorded as they were opened, most of them triggered by a stakeholder request rather than by the author's own plan; seventy-one mapped entities, forty-five API controllers and two client applications delivered across them | The project tracker; Chs. 5–7 |
 | Demonstration | The artefact running against a seeded database, exercised in the formal technical review sessions of §3.8 and deployed to the pre-production environment of Chapter 10 | §3.8, Ch. 10 |
 | Evaluation | Executed against the plan declared in §4.5 | Ch. 9, Ch. 12 |
-| Communication | This dissertation, and the documentation corpus in `docs/` that a successor maintainer would read first | Whole document |
+| Communication | This dissertation, and the project documentation that a successor maintainer would read first | Whole document |
 
 The "design and development" row understates nothing by omission and nothing by exaggeration: the
-one hundred work packages are `docs/TODO.md`'s own numbering, several of them opened explicitly "raised by
+one hundred work packages follow the tracker's own numbering, several of them opened explicitly "raised by
 user" on a dated request, which is the clearest documentary evidence available that the relevance
 cycle kept running throughout construction rather than only at the requirements stage. This chapter
-and Chapter 11 count the same project by five different units (commit, tracker task, work package,
+and Chapter 11 count the same project by five different units (code change, tracker task, work package,
 WBS activity, feature) and a number that looks inconsistent between them usually means the unit
 changed, not the fact; §11.2, where the schedule and effort figures are built, defines all five once
 so neither chapter has to repeat the definition.
@@ -107,9 +107,9 @@ change in response to what the working software reveals [43], [44].
 What was actually followed is incremental and evolutionary delivery in the sense Lehman describes
 software's continuing growth and increasing complexity as inherent to a live system rather than as a
 process failure [45]: one hundred work packages, opened as problems were found or requested, each closed
-against a gate rather than against a date. The gate is stated plainly in `docs/TODO.md`'s own
+against a gate rather than against a date. The gate is stated plainly in the tracker's own
 verification standard: "no task marked done until its test passes", and the phased remediation plans
-in `docs/FORUM_PLAN_2026-05.md` end each phase with an explicit gate line, for example `dotnet test` (API),
+of the July 2026 review end each phase with an explicit gate line, for example `dotnet test` (API),
 `flutter analyze` and `ng build` all green before Phase 1 of the July 2026 review remediation could be
 considered closed. That is a borrowed piece of the V-model, verification tied to the unit of work
 that produced the thing being verified, grafted onto an otherwise incremental lifecycle. Figure 4.2
@@ -120,7 +120,7 @@ convention and definition of done, are stated once in §3.5 and enforced at ever
 than only at a phase boundary; this is what the incremental choice cost in process overhead and what
 it bought in resilience to interruption.
 
-Specification-driven development in the Spec Kit sense came late to this lifecycle. The first spec was committed on 21 September 2026, when most of the platform already existed. For most work packages the spec was written from the code, not the code from the spec. §3.9, on the Spec Kit artefacts, says what that produced. It is reported as a record of the built system and not as the process that built it.
+Specification-driven development in the Spec Kit sense came late to this lifecycle. The first spec was written on 21 September 2026, when most of the platform already existed. For most work packages the spec was written from the code, not the code from the spec. §3.9, on the Spec Kit artefacts, says what that produced. It is reported as a record of the built system and not as the process that built it.
 
 ## 4.5 Evaluation Strategy and Metrics
 
@@ -198,8 +198,7 @@ for ordinary members covering registration, profile, payment declaration, event 
 directory and the constitution; and one each for the Treasurer, the General Secretary and the
 President, built from what those offices actually do rather than from the platform's menus. Each
 session ends with the same SUS form and a set of open questions for the office, which is where the
-stakeholder evidence of §12.5 comes from. The instruments are delivered beside this dissertation, in
-`docs/book/instruments/`, so that the criterion can be checked against what participants saw.
+stakeholder evidence of §12.5 comes from. The instruments are delivered beside this dissertation, so that the criterion can be checked against what participants saw.
 
 Two properties of the design are stated here because they bound what Chapter 12 may claim. Sessions
 are run by the author, who is known to every participant and is the platform's sole maintainer, which
@@ -210,7 +209,7 @@ them, and cannot report that the platform is better than any alternative.
 ### 4.5.6 Expert and stakeholder evaluation
 
 This is not a separate activity invented for the evaluation chapter; it is the formal technical
-review already reported in §3.8, and its findings log at `docs/BUSINESS_FINDINGS.md` is read a
+review already reported in §3.8, and its findings log is read a
 second time in §12.5 for what it says about the delivered system rather than about the specification.
 The reviewer's role, an officer of the Association acting as domain reviewer rather than as a
 software professional, is unchanged between the two readings.
@@ -227,9 +226,9 @@ numbers.
 | Mutation score | Mutants killed ÷ mutants generated | Planned, not run; §9.12.5 states why | Not reported |
 | Cyclomatic complexity | McCabe's independent-path count per method [47] | Static analysis over the solution | Flagged above 10 per method |
 | Coupling between objects (CBO), afferent/efferent coupling, instability | Chidamber and Kemerer's suite [46]; instability = efferent ÷ (afferent + efferent) | Static analysis over the solution | Plotted against Martin's main sequence, §9.12.3 |
-| Maintainability index | Oman and Hagemeister's composite of volume, complexity and comment ratio [48] | Static analysis over the solution | No fixed target; trended across the increments recorded in `docs/TODO.md` |
+| Maintainability index | Oman and Hagemeister's composite of volume, complexity and comment ratio [48] | Static analysis over the solution | No fixed target; trended across the increments recorded in the project tracker |
 | Response latency | Wall-clock time from request to first byte, 95th percentile | Sequential requests from one client against pre-production, §9.9; not a load test | Per NFR-P1, NFR-P2, NFR-P5 |
-| System Usability Scale | Ten-item questionnaire, Brooke's scoring [29] | Form in `docs/book/instruments/`, one per participant after their tasks | ≥ 68 |
+| System Usability Scale | Ten-item questionnaire, Brooke's scoring [29] | Form delivered beside this dissertation, one per participant after their tasks | ≥ 68 |
 | ASVS conformance | Control satisfied / not satisfied / not applicable, by control family | Author's self-assessment against ASVS 4.0.3 [7]; not an audit | Full level 2 coverage of applicable families |
 | Requirement coverage | Requirements traced to a passing test ÷ total Must requirements | Traceability matrix, Table 3.2 | 100% of Must |
 
@@ -317,7 +316,7 @@ and coverage reports are quantitative and are aggregated directly; no sampling i
 population is the whole test run. Static-analysis output, being complexity and coupling figures, is
 quantitative and is analysed by threshold and by distribution, per §9.12.2 and §9.12.3, rather than by
 a single mean that would hide the worst offenders the maintainability argument actually depends on.
-Formal-technical-review findings, held in `docs/BUSINESS_FINDINGS.md`, are qualitative records
+Formal-technical-review findings, held in the review findings log, are qualitative records
 classified by module, layer and severity as the log itself already tags them; §3.8 and §12.5 read
 that classification rather than re-coding it, so that the analysis is traceable to the artefact rather
 than to a scheme invented after the fact. Usability data, being task completion, time on task and SUS
@@ -333,7 +332,7 @@ uses their columns.
 
 Risk was not managed through a separate formal apparatus running alongside development. It was
 managed through the same mechanism that managed everything else: a numbered, dated work item in
-`docs/TODO.md`, closed against a test. That is disclosed here rather than dressed up, and Table 4.2
+the project tracker, closed against a test. That is disclosed here rather than dressed up, and Table 4.2
 is built from the actual severity classifications the project used at the time, not reconstructed
 after the fact to look tidier than the record. Figure 4.3 plots the same risks by probability against
 impact. The two the project scored at high probability, date-format drift and stale schema and seed
@@ -343,11 +342,11 @@ data, are also the two that went on to happen.
 
 | Risk | Category | Probability | Impact | Mitigation | Monitoring signal | Outcome |
 | --- | --- | --- | --- | --- | --- | --- |
-| Single maintainer unavailable for an extended period | Project | Medium | High | Documentation corpus (`PROJECT_MAP.md`, `TODO.md`, `ARCHITECTURE.md`) written to let a successor start without the author present | Elapsed time since last commit | Open; mitigated, not eliminated |
-| Payment amount not verified against the originating record before crediting membership (TODO 29-B.2) | Technical, security | Medium | High | Removed the `amount > 0` short-circuit; callback amount always compared to the originating `PaymentHistory` amount | Payment and approval integration tests | Closed, Phase 2 of the July 2026 remediation |
-| Administrative action attributed to a hardcoded admin identifier rather than the acting user (TODO 29-F.1) | Technical, audit integrity | Medium | High | Acting admin read from the JWT `MemberId` claim on every approval and rejection path | Code review; audit-log spot check | Closed, Phase 2 |
-| Event capacity exceeded under concurrent registration (TODO 29-A.4) | Technical | Medium | Medium | Occupying-status count corrected to include all statuses that hold a place, cap enforced even when waitlisting is off, insert guarded against concurrent overfill | Concurrent-registration test | Closed, Phase 1 |
-| Date format inconsistency between `dd-MM-yyyy` display and ISO-8601 wire format risking silent data corruption across clients (TODO Work Package 23, 29-F.3) | Technical | High (had already caused defects) | High | ISO-8601 fixed as the canonical wire format; `DateFormatConverter` and client parsers reconciled to it | `DateFormatConverterTests.cs`, 20 pinning tests | Closed and test-pinned, 2026-08-22 |
+| Single maintainer unavailable for an extended period | Project | Medium | High | Project documentation (project map, tracker, architecture notes) written to let a successor start without the author present | Elapsed time since last recorded change | Open; mitigated, not eliminated |
+| Payment amount not verified against the originating record before crediting membership | Technical, security | Medium | High | Removed the `amount > 0` short-circuit; callback amount always compared to the originating `PaymentHistory` amount | Payment and approval integration tests | Closed, Phase 2 of the July 2026 remediation |
+| Administrative action attributed to a hardcoded admin identifier rather than the acting user | Technical, audit integrity | Medium | High | Acting admin read from the JWT `MemberId` claim on every approval and rejection path | Code review; audit-log spot check | Closed, Phase 2 |
+| Event capacity exceeded under concurrent registration | Technical | Medium | Medium | Occupying-status count corrected to include all statuses that hold a place, cap enforced even when waitlisting is off, insert guarded against concurrent overfill | Concurrent-registration test | Closed, Phase 1 |
+| Date format inconsistency between `dd-MM-yyyy` display and ISO-8601 wire format risking silent data corruption across clients | Technical | High (had already caused defects) | High | ISO-8601 fixed as the canonical wire format; `DateFormatConverter` and client parsers reconciled to it | `DateFormatConverterTests.cs`, 20 pinning tests | Closed and test-pinned, 2026-08-22 |
 | `Database.EnsureCreated()` no-op on a non-empty database leaving seeded data, and later the schema itself, stale after a change | Technical | High | High | Two mechanisms, added a year apart: `ConstitutionSeeder.SyncAsync` at boot for revisable data, and `MigrationBootstrapper.EnsureMigratedAsync` for the schema once the same no-op was found to have withheld twenty-one migrations from preprod | Boot log; constitution version shown in the public reader; HTTP 500 rate on newly shipped endpoints | Closed twice, §6.5.6. The impact rating was raised from Medium to High after 27 August 2026, when the schema half surfaced as 500s from `/api/jobs` and `/api/gallery` |
 | Manual payment verification backlog exceeding officer capacity as membership grows | Operational | Medium | Medium | Administrative queue ordered by age with a thirty-day flag (FR-23, DC-08); workload quantified rather than assumed away | Age of oldest unverified item in the queue | Open; monitored, not solved, §12.4 |
 | Volunteer officer turnover losing institutional knowledge of platform operation | Organisational | Medium | Medium | Administration console designed to be operable without developer involvement (NFR-M4); documentation corpus | Handover interval, three-year committee term (DC-09) | Open; structural mitigation only |
@@ -429,7 +428,7 @@ flowchart TB
 flowchart LR
     S([Work item: defect,<br/>request, finding]) --> D[Design against<br/>the architecture] --> C[Construct,<br/>self-test] --> G{{Done?<br/>§3.5 list}}
     G -->|fails| C
-    G -->|passes| M[Merge, update<br/>PROJECT_MAP.md] --> R[Deploy to pre-<br/>production, Ch 10]
+    G -->|passes| M[Merge, update<br/>project map] --> R[Deploy to pre-<br/>production, Ch 10]
     R -.->|next item| S
 ```
 
