@@ -221,8 +221,8 @@ return unnoticed.
 
 ## 9.8 Security Testing
 
-Security tests follow the threat model of §8.2, STRIDE. For each threat that has a control, there
-is a test that tries the forbidden action and expects a refusal. Authorisation is the largest
+Security tests follow the threat model of §8.2, STRIDE. Each threat that has a control has a
+test that tries the forbidden action and expects a refusal. Authorisation is the largest
 group. A script in the pipeline also compares every endpoint's declared access rule with a
 committed catalogue and fails on any change that was not recorded.
 

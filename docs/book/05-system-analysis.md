@@ -35,16 +35,16 @@ The boundary is the one drawn in Figure 1.1, and this chapter starts to decompos
 ### 5.2.2 Level 1 decomposition
 
 Figure 5.1 decomposes the platform into seven processes, each corresponding to a subsystem named in
-the use-case model of §3.5, and four persistent data stores. The stores are drawn at the level a
-data-flow diagram uses them, which is coarser than the seventy-one mapped entities of §5.6; D1 Member
+the use-case model of §3.5, and four persistent data stores. The stores are drawn at the coarser level a
+data-flow diagram uses, not at the seventy-one mapped entities of §5.6. D1 Member
 Records, for instance, stands for the member, academic-record, professional-record and
-membership-history tables together, because at this level of analysis they are read and written as a
+membership-history tables together, because at this level they are read and written as a
 unit.
 
 ### 5.2.3 Level 2 decompositions of the critical processes
 
 Payment processing, membership approval and constitution publication are decomposed to Level 2 in prose below. Each hides a decision the Level 1 diagram cannot show and later chapters depend on. Authentication and OTP verification is
-represented instead as the sequence diagram of Figure 5.7, and the election-administration process
+shown instead as the sequence diagram of Figure 5.7, and election administration
 as the BPMN diagram of Figure 5.4, because in both cases the property that matters is the ordering
 and timing of an interaction across roles rather than the transformation of data, which a data-flow
 diagram is not the right notation to carry. Table 5.3 gives the process specification for each
@@ -56,9 +56,8 @@ numbered process in those three diagrams, and Table 5.4 the data stores they rea
 
 Reading the requirement statements of §3.3 as sentences rather than as a specification produces a
 short list of recurring nouns: member, application, payment, event, post, constitution, committee,
-vote. Each survived as a persistence-bearing analysis class. Verbs attached to those nouns, being
-apply, approve, declare, verify, register, publish, vote and supersede, became the operations
-attached to the services of §5.3.2 rather than to the domain objects themselves in every case; a
+vote. Each survived as a persistence-bearing analysis class. The verbs attached to those nouns (apply, approve, declare, verify, register, publish,
+vote, supersede) became operations on the services of §5.3.2, not always on the domain objects; a
 `Member` does not approve itself, an administrator does, acting through `MemberService`. State lives on the domain object, and the decision to change it lives on a service. That division is why §6.9.16 on design patterns calls the model anaemic and not rich. §6.9.19 records that this was noticed and deliberately not corrected everywhere. A richer domain model would have moved authorisation logic out of the layer where the API can enforce it uniformly.
 
 ### 5.3.2 CRC Modelling
@@ -156,9 +155,9 @@ The conceptual model is the domain class diagram of Figure 3.3; the logical mode
 seventy-two `DbSet` properties on `ApplicationDbContext`, one per mapped entity, defined at analysis
 level in Table 5.4, which Chapter 6's
 data design and entity-relationship diagram take as their starting point. Nothing in that progression
-introduces a table that does not correspond to an analysis-level noun from §5.3.1; the nearest
-exceptions are the join and history tables, being `AmendmentVote`, `MembershipHistory`,
-`EventRegistration` and similar, which are relationships promoted to entities because they carry
+introduces a table that does not correspond to an analysis-level noun from §5.3.1. The nearest
+exceptions are the join and history tables (`AmendmentVote`, `MembershipHistory`,
+`EventRegistration` and similar). They are relationships promoted to entities because they carry
 their own attributes, principally a timestamp and, in three cases, a reason.
 
 ### 5.6.2 Multiplicities worth stating explicitly
@@ -168,7 +167,7 @@ entries with at least one academic record required by FR-04, zero or more `ECMem
 across different `ECPeriod` rows, and zero or more `PaymentHistory` and `EventRegistration` entries.
 A `Constitution` has zero or more `AmendmentVote` rows, and exactly one `Constitution` row across the
 whole table has `IsActive = true`, which is an invariant enforced by procedure rather than by a
-database constraint, a decision revisited critically in §6.5.2.
+database constraint, a decision revisited critically in §6.5.2, on normalisation.
 
 The analysis model was checked the same way the requirement set was checked in §3.8: against the
 constitution clause by clause, and against the shipped code rule by rule. The clause-by-clause pass

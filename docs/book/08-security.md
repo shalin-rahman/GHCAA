@@ -10,8 +10,7 @@ not belong in the chapter.
 
 ## 8.1 Security Objectives and Assumptions
 
-The security work answers to NFR-S1 through NFR-S8 of §3.4. They are: ASVS level 2 conformance with every gap recorded (NFR-S1); adaptive password hashing (NFR-S2); rate limiting on authentication and API traffic (NFR-S3); database-enforced uniqueness of national identity number, mobile number and email (NFR-S4); session invalidation within one request of a credential or status change (NFR-S5); no cross-member disclosure by role or ownership (NFR-S6); validated and isolated file uploads (NFR-S7); and server-side sanitisation of member-supplied rich text (NFR-S8).
-Chapter 9's security testing, §9.8, is what checks these were met; this chapter states what was
+The security work answers to NFR-S1 through NFR-S8 of §3.4. They are ASVS level 2 conformance with every gap recorded (NFR-S1), adaptive password hashing (NFR-S2), rate limiting on authentication and API traffic (NFR-S3), and database-enforced uniqueness of national identity number, mobile number and email (NFR-S4). They also cover session invalidation within one request of a credential or status change (NFR-S5), no cross-member disclosure by role or ownership (NFR-S6), validated and isolated file uploads (NFR-S7), and server-side sanitisation of member-supplied rich text (NFR-S8). Chapter 9's security testing, §9.8, checks that these were met; this chapter states what was
 built to meet them and what was not.
 
 Three assumptions bound the threat model and are stated here so the rest of the chapter can be read
@@ -64,7 +63,7 @@ Three threats against the session model are named here; §7.8 has the mechanism 
 A JWT normally stays valid until it expires, so the threat is a token that should be dead (because
 the account was disabled, the password changed, or a security response demanded it) but is not,
 simply because it has not yet reached its expiry. The control is `SecurityStampMiddleware`
-(§7.8), which checks a rotating stamp against the database on every request and rejects the token the
+(built in §7.8), which checks a rotating stamp against the database on every request and rejects the token the
 moment the two disagree, so revocation does not wait on token lifetime.
 
 A refresh token is redeemed once and replaced, but rotation alone does not tell the legitimate holder
@@ -76,7 +75,7 @@ every refresh token belonging to that user, not only the one presented.
 A session that authenticates a user for ordinary use is not the same guarantee that the person at the
 keyboard right now is still them, and an admin session left open at a shared desk is the concrete case.
 The threat is a destructive or financial action carried out on someone else's authority through a
-session that was never re-confirmed. The control is `RequireStepUpAttribute` (§7.8), applied to 15
+session that was never re-confirmed. The control is `RequireStepUpAttribute` (built in §7.8), applied to 15
 actions across six controllers, which requires a re-authentication claim no older than thirty minutes
 before it lets the request through.
 
@@ -116,7 +115,7 @@ A security-headers middleware sets `X-Content-Type-Options: nosniff`, `X-Frame-O
 
 Authentication cookies are written by one shared helper. Every cookie is `HttpOnly`, `Secure` outside Development, and `SameSite=Strict`. The CSRF-token cookie is deliberately not `HttpOnly`, because Angular reads it and echoes it back as the `X-XSRF-TOKEN` header. A middleware compares the two on every state-changing request that carries an access cookie and rejects a mismatch. Safe methods are exempt.
 
-CORS is one named policy. Allowed origins come from configuration, and the application refuses to start outside Development if the list is empty, contains `*`, holds a non-HTTPS address, or holds an entry that is more than a scheme and host. It also refuses a client URL that is not in the list. An audit class writes an activity-log row whenever the list differs from the last recorded one, because the list comes from an environment variable and the application cannot otherwise see who changed it. A `www` request is redirected to the client origin (§6.4). That redirect is not yet checked on the live site, because on 5 October 2026 the production and preprod domains did not resolve.
+CORS is one named policy. Allowed origins come from configuration, and the application refuses to start outside Development if the list is empty, contains `*`, holds a non-HTTPS address, or holds an entry that is more than a scheme and host. It also refuses a client URL that is not in the list. An audit class writes an activity-log row whenever the list differs from the last recorded one, because the list comes from an environment variable and the application cannot otherwise see who changed it. A `www` request is redirected to the client origin (by the middleware of §6.4). That redirect is not yet checked on the live site, because on 5 October 2026 the production and preprod domains did not resolve.
 
 Rate limiting uses six fixed-window policies. Five are keyed per source IP: sign-in (10 a minute in production), token refresh (20 a minute), password reset (5 in fifteen minutes), scholarship status (10 in fifteen minutes) and credential verification (30 in fifteen minutes). Registration is one shared window of 10 requests in five minutes. A global limiter of 100 requests a minute applies to every request as well. It was once a named policy on the controller map, and ASP.NET Core resolves the last rate-limit attribute on an endpoint, so it silently replaced every narrower policy. As a global limiter it runs beside a route's own policy. The limiter sits before authentication, so a request over its limit is refused before any authorisation check. The relaxed test limits depend only on the Development environment, after an audit on 29 August 2026 found the seed-profile condition could be met outside it.
 
@@ -157,11 +156,11 @@ Election Commission's election documents.
 
 The code matches that stated scope rather than exceeding it. `PollVote`
 (`GHCAA.Domain/Models/PollVote.cs`) records a member id, a poll option id and a timestamp against each
-vote, the vote is attributable to the member who cast it, not anonymous, which is appropriate for an
-internal poll of sentiment but would not by itself meet the secrecy a binding ballot requires. Neither
+vote. The vote is attributable to the member who cast it, not anonymous. That suits an
+internal poll of sentiment but would not meet the secrecy a binding ballot requires. Neither
 `Poll` nor `PollVote` carries a cryptographic commitment, a hash chain, or any other tamper-evidence
-mechanism over the vote record: a poll result rests on the same protection as any other Class A row
-(§8.10), an authorised, audited administrative account rather than a mathematically verifiable
+mechanism over the vote record. A poll result rests on the same protection as any other Class A row
+(audit logging, §8.10), an authorised, audited administrative account, not a mathematically verifiable
 count. Under the single-maintainer, single-database-account assumption of §8.1, that is a real
 limitation, and it is the reason §2.7 gives for keeping these features as sentiment and internal
 decision-making tools rather than presenting them as a secure-election system. The election engine adds phase checks, frozen-roll eligibility, conditional one-vote updates and
@@ -177,9 +176,9 @@ included in member communication history.
 ## 8.9 Personal Data: Lawful Basis, Minimisation, Consent, Retention and Subject Rights
 
 §3.8 records that Bangladesh's data protection statute was in draft at the time of writing, so the
-system does not claim compliance with a specific law; instead it applies purpose limitation,
+system does not claim compliance with a specific law. It applies purpose limitation,
 minimisation, default non-disclosure and stated retention as design obligations, and this section
-records what that means concretely rather than leaving the claim abstract. Table 8.4 inventories the
+records what that means in practice. Table 8.4 inventories the
 personal-data elements held, their purpose and their retention; Figure 8.3 traces the same elements
 from capture at registration through to the retention and disclosure points named below.
 
@@ -190,10 +189,10 @@ carries five independent visibility flags (`IsMobilePublic`, `IsEmailPublic`, `I
 The scholarship review and the public credential check apply the same
 default-non-disclosure rule at the query level rather than in a view. `ScholarshipService`'s
 reviewer-facing projection does not join the applicant's member record, so a reviewer scoring an
-application has no member name, contact detail or membership history to see, blind by construction
-rather than by a field a screen happens not to render. `CredentialVerificationController.Verify`
-(§7.9) is reachable by anyone with a card's QR code and no account, so its response is built from
-the same minimisation discipline in the other direction: `CredentialVerificationDto` carries only
+application sees no member name, contact detail or membership history. It is blind by construction,
+not by a field a screen happens not to render. `CredentialVerificationController.Verify`
+(document generation, §7.9) is reachable by anyone with a card's QR code and no account, so its response applies
+the same minimisation in the other direction. `CredentialVerificationDto` carries only
 `Valid`, `MemberName`, `MembershipType`, `IssuedOn` and `Status`, with no address, contact detail or
 member ID, whether the code is valid, expired, revoked or unrecognised.
 
@@ -303,9 +302,9 @@ verification primary (§8.7), and the governance features are scoped deliberatel
 election under a threat model that could not prove one honest (§8.8). Personal data is minimised and
 masked by default, with explicit, timestamped consent capture (§8.9), and Class A records are
 archived rather than erased so that a dispute always has a row to point to (§8.10). Measured against
-ASVS 4.0.3 level 2, the system is strong on authentication, session and transport, and has recorded
-rather than closed gaps in a fine-grained permission model, plain-text field sanitisation, malicious-code
-and business-logic verification, and (outside the ASVS mapping itself) retention, supply-chain
+ASVS 4.0.3 level 2, the system is strong on authentication, session and transport. It has recorded,
+not closed, gaps in a fine-grained permission model, plain-text field sanitisation, malicious-code
+and business-logic verification, and (outside the ASVS mapping) retention, supply-chain
 hardening and the gateway-credential schema (§8.11). Chapter 9 measures the controls this
 chapter describes; Chapter 12 revisits, in §12.6, whether the governance boundary was drawn in the
 right place.

@@ -10,10 +10,10 @@ a criterion fixed here.
 ## 4.1 Research Paradigm and Philosophical Position
 
 The work sits in the pragmatist tradition rather than the positivist or interpretivist ones. The
-question that drove it was not "what is universally true of alumni platforms" but "what artefact,
+question was not "what is universally true of alumni platforms" but "what artefact,
 built and evaluated in this setting, resolves the problem stated in §1.3, and what does building it
-teach". Pragmatism measures an idea's worth by what it makes possible, which is the right test for a
-piece of software: a requirement, an architectural choice or a business rule is warranted here if it
+teach". Pragmatism measures an idea's worth by what it makes possible. That is the right test for
+software. A requirement, an architectural choice or a business rule is warranted here if it
 produces a working, checkable consequence, not because it follows from a prior theory of alumni
 engagement.
 
@@ -71,12 +71,11 @@ document.
 
 The "design and development" row understates nothing by omission and nothing by exaggeration: the
 one hundred work packages follow the tracker's own numbering, several of them opened explicitly "raised by
-user" on a dated request, which is the clearest documentary evidence available that the relevance
-cycle kept running throughout construction rather than only at the requirements stage. This chapter
-and Chapter 11 count the same project by five different units (code change, tracker task, work package,
-WBS activity, feature) and a number that looks inconsistent between them usually means the unit
-changed, not the fact; §11.2, where the schedule and effort figures are built, defines all five once
-so neither chapter has to repeat the definition.
+user" on a dated request, which is the clearest documentary evidence that the relevance
+cycle kept running throughout construction, not only at the requirements stage. This chapter
+and Chapter 11 count the same project by five units (code change, tracker task, work package,
+WBS activity, feature). A number that looks inconsistent between them usually means the unit
+changed, not the fact. §11.2, where the schedule and effort figures are built, defines all five once.
 
 ## 4.4 Software Process Model and its Justification
 
@@ -104,14 +103,13 @@ stakeholder for every technical decision. What survived from the agile literatur
 behind it rather than its ceremonies: working software after every increment, and requirements that
 change in response to what the working software reveals [43], [44].
 
-What was actually followed is incremental and evolutionary delivery in the sense Lehman describes
-software's continuing growth and increasing complexity as inherent to a live system rather than as a
-process failure [45]: one hundred work packages, opened as problems were found or requested, each closed
-against a gate rather than against a date. The gate is stated plainly in the tracker's own
-verification standard: "no task marked done until its test passes", and the phased remediation plans
-of the July 2026 review end each phase with an explicit gate line, for example `dotnet test` (API),
-`flutter analyze` and `ng build` all green before Phase 1 of the July 2026 review remediation could be
-considered closed. That is a borrowed piece of the V-model, verification tied to the unit of work
+What was followed is incremental, evolutionary delivery. Lehman treats a live system's continuing
+growth and rising complexity as inherent, not as a process failure [45].
+There were one hundred work packages, opened as problems were found or requested, each closed
+against a gate rather than against a date. The tracker's own verification standard states the gate:
+"no task marked done until its test passes". The phased remediation plans of the July 2026 review
+end each phase with an explicit gate line. For example, `dotnet test` (API), `flutter analyze` and
+`ng build` had to be green before Phase 1 could be closed. That is a borrowed piece of the V-model, verification tied to the unit of work
 that produced the thing being verified, grafted onto an otherwise incremental lifecycle. Figure 4.2
 draws the loop as it actually ran.
 
@@ -144,7 +142,7 @@ against the outcome. The gap between them is a result and is discussed in §12.9
 Requirement coverage is read off the traceability matrix established in §3.6 as Table 3.2. A
 requirement of priority Must is scored as covered only if it traces to a passing automated test; a
 requirement traced to code with no test is reported as uncovered, not as covered by inspection. The
-matrix is closed, meaning every requirement given a final verdict, in §12.2.
+matrix is closed, meaning every requirement given a final verdict, in §12.2 on functional evaluation.
 
 ### 4.5.2 Quality evaluation
 
@@ -193,10 +191,10 @@ Three instruments: task-based testing against the completion criterion of NFR-U2
 Usability Scale against the published benchmark of 68 [29] per NFR-U3, and a heuristic walkthrough
 against Nielsen's heuristics [31] for the flows the task sessions do not reach.
 
-The task script is not one script. The Association's work divides by office, so there are four: one
-for ordinary members covering registration, profile, payment declaration, event registration, the
-directory and the constitution; and one each for the Treasurer, the General Secretary and the
-President, built from what those offices actually do rather than from the platform's menus. Each
+There are four task scripts, because the Association's work divides by office. One is for
+ordinary members (registration, profile, payment declaration, event registration, the directory
+and the constitution). One each is for the Treasurer, the General Secretary and the President,
+built from what those offices do, not from the platform's menus. Each
 session ends with the same SUS form and a set of open questions for the office, which is where the
 stakeholder evidence of §12.5 comes from. The instruments are delivered beside this dissertation, so that the criterion can be checked against what participants saw.
 
@@ -304,25 +302,23 @@ it; saying that it was not recorded is preferable to producing a date range from
 interview guides per role are held with the evaluation instruments delivered beside this
 dissertation, not bound into it.
 
-Instruments used: an interview guide per role, with an opening account of current task flow, a
-probe set on failure and workaround, and a closing prioritisation exercise; an observation checklist
-covering the application, payment and recording steps; and a document-analysis coding sheet mapping
-each constitutional clause to its classification and to the identifier it produced.
+Instruments used: an interview guide per role (current task flow, failures and workarounds,
+a closing prioritisation exercise); an observation checklist covering the application, payment
+and recording steps; and a document-analysis coding sheet mapping each constitutional clause to
+its classification and to the identifier it produced.
 
 ### 4.6.3 Analysis procedures
 
 Four kinds of data are collected, and each has a different analysis treatment. Automated test results
-and coverage reports are quantitative and are aggregated directly; no sampling is involved since the
-population is the whole test run. Static-analysis output, being complexity and coupling figures, is
-quantitative and is analysed by threshold and by distribution, per §9.12.2 and §9.12.3, rather than by
-a single mean that would hide the worst offenders the maintainability argument actually depends on.
-Formal-technical-review findings, held in the review findings log, are qualitative records
-classified by module, layer and severity as the log itself already tags them; §3.8 and §12.5 read
-that classification rather than re-coding it, so that the analysis is traceable to the artefact rather
-than to a scheme invented after the fact. Usability data, being task completion, time on task and SUS
-responses, is quantitative on a small purposive sample and is reported descriptively, with the sample
-size stated alongside every figure so that no percentage is read as more precise than the sample
-supports.
+and coverage reports are quantitative and aggregated directly; the population is the whole test
+run, so there is no sampling. Static-analysis output (complexity and coupling figures) is
+quantitative and analysed by threshold and by distribution, per §9.12.2 and §9.12.3, not by
+a single mean, which would hide the worst offenders the maintainability argument depends on.
+Formal-technical-review findings are qualitative records. The review findings log already tags them by
+module, layer and severity. §3.8 and §12.5 read those tags and do not re-code them, so the analysis traces to the artefact, not to a
+scheme invented after the fact. Usability data (task completion, time on task, SUS responses) is
+quantitative on a small purposive sample and is reported descriptively. The sample size is stated
+beside every figure, so that no percentage reads as more precise than the sample supports.
 
 ## 4.7 Risk Management: the RMMM Plan
 

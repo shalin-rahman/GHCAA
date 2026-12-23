@@ -48,7 +48,7 @@ an appeal window of fifteen working days. Automatic termination would have had s
 act the constitution reserves to a body following a procedure. The requirement was reduced: the
 system computes and displays standing, flags arrears, and generates the work item, and a human
 officer performs the status change with the reason recorded (FR-24, DC-07). This is the clearest
-instance of the general position argued in §2.7.
+instance of the general position on ballots argued in §2.7.
 
 **Convenience of a payment gateway against the Association's actual position.** Integrating a
 gateway was requested and would have removed the verification workload entirely. The Association
@@ -184,7 +184,7 @@ FR-29a and FR-29b are the specification for the member communication visibility 
 communication history, distinguishing queued, sent, failed and unavailable provider states, without
 exposing provider failure detail on a row that succeeded. The access-control property this depends
 on, that a member can retrieve only rows addressed to himself, is stated as NFR-S9 and its
-implementation is described in §8.4.
+implementation is described in §8.4, on authorisation.
 
 ### 3.3.6 Governance
 
@@ -445,10 +445,10 @@ DC-04 and DC-05 look alike but fall on opposite sides. Every condition in DC-05 
 
 Table 3.3 summarises the five dimensions assessed.
 
-**Technical.** The maintainer already knew the server platform and both client frameworks, a selection criterion (§6.2). Nothing required goes beyond a conventional transactional web system. Feasible.
+**Technical.** The maintainer already knew the server platform and both client frameworks, a selection criterion (§6.2, on the alternatives considered). Nothing required goes beyond a conventional transactional web system. Feasible.
 
 **Economic.** Development cost is the maintainer's unpaid time. Operating cost is a managed database,
-a container host, a domain name and outbound mail (§10.6), against a commercial alternative whose
+a container host, a domain name and outbound mail (§10.6, on operating cost), against a commercial alternative whose
 annual licence exceeds the Association's annual income. Feasible.
 
 **Operational.** The binding risk is the administrative workload of the manual payment path and the
@@ -477,7 +477,7 @@ the review findings log, which has not grown since. Most entries concern the imp
 are reported in Chapter 11. Five concern the specification, and Table 3.4 gives them by defect class.
 None was an error of fact. Four were places where the specification was silent and the author, writing
 the code weeks later, decided differently each time. Three changed the specification: automatic
-termination was reduced (§3.2), the membership number moved from application to approval, and the
+termination was reduced (recorded in §3.2), the membership number moved from application to approval, and the
 directory default was inverted from disclose to withhold.
 
 **Testability audit.** Each non-functional requirement was read against the measurement that would falsify it. Four failed and were restated or removed.

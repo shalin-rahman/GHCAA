@@ -90,7 +90,7 @@ interface it does not implement, the concrete service is supplied by the DI cont
 §6.9.9, and the service depends on `ApplicationDbContext` as its persistence port. The middleware pipeline, drawn in Figure 6.9, is what a request crosses before it reaches a controller, and its order matters. `ExceptionMiddleware` wraps everything, so any unhandled exception below it reaches the client only as a JSON error. Rate limiting runs before authentication, so a flood of unauthenticated requests is rejected before any token is verified. `SecurityStampMiddleware` runs after authentication and before authorisation. That order makes BR-11 hold: a request must be authenticated before its security stamp can be checked, and the stamp must be checked before authorisation decides what the request may do.
 `WwwRedirectMiddleware` sits just after `CorrelationIdMiddleware` and before `ExceptionMiddleware`. It
 answers a request for `www.` plus the host of `AppSettings:ClientUrl` with a redirect to that origin,
-a 301 for `GET` and `HEAD` and a 308 for other methods so that a `POST` stays a `POST`, and it does
+a 301 for `GET` and `HEAD` and a 308 for other methods so that a `POST` stays a `POST`. It does
 nothing when `ClientUrl` is unset, is a loopback or IP address, or is itself a `www` host. Figure 6.9
 leaves it out, as it leaves out the correlation-ID stage and CORS, to keep the checks that decide
 access in view.
@@ -145,12 +145,12 @@ identity number, mobile number and email address. `MemberConfiguration` places a
 `Email`, `NID` and `MobileNo` individually, plus a composite index on `(Status, IsArchived)` for the
 query the administrative queue of FR-23 runs most often. `AmendmentVoteConfiguration` places a unique
 composite index on `(ConstitutionId, MemberId)`, which is BR-02's one-vote rule enforced at the
-database rather than only in `GovernanceService`; the same shape, a composite unique index preventing
+database rather than only in `GovernanceService`. The same shape, a composite unique index preventing
 a double insert, recurs in `EventRegistrationConfiguration` on `(EventId, MemberId)`,
 `PollVoteConfiguration` on `(PollOptionId, MemberId)`, and `RefreshTokenConfiguration` on `TokenHash`.
-`PaymentHistoryConfiguration` uniquely indexes both `TransactionId` and `GatewayPaymentId`, which is
-the database-level half of BR-13's amount-matching rule: it cannot prevent a wrong amount, but it can
-and does prevent the same gateway transaction being credited twice.
+`PaymentHistoryConfiguration` uniquely indexes both `TransactionId` and `GatewayPaymentId`. This is
+the database-level half of BR-13's amount-matching rule. It cannot prevent a wrong amount, but it
+does prevent the same gateway transaction being credited twice.
 
 ### 6.5.4 Multi-provider portability
 
@@ -195,12 +195,12 @@ several refreshes within one working session rather than on a long calendar wind
 
 A fifth mechanism belongs alongside these for the same reason: which scheme a request arrived over is
 not a property Kestrel can observe directly once TLS is terminated at the hosting platform's edge and
-the request is forwarded to the container over plain HTTP. `ForwardedHeadersOptions`, registered as
-the first middleware in the pipeline (ahead of exception handling, CORS and everything else) trusts
+the request is forwarded to the container over plain HTTP. `ForwardedHeadersOptions` is registered as
+the first middleware in the pipeline, ahead of exception handling and CORS. It trusts
 the edge's `X-Forwarded-Proto` header so that `HttpContext.Request.IsHttps` reports correctly for
 every later stage: the HSTS header, the HTTPS redirect, and any authorization decision that might
-otherwise assume an unencrypted request. Placing this ahead of `UseHsts()`/`UseHttpsRedirection()`
-rather than treating it as an unrelated Dockerfile or platform concern is the structural point; three
+otherwise assume an unencrypted request. The structural point is that it sits ahead of
+`UseHsts()` and `UseHttpsRedirection()` and is not left as a platform concern. Three
 independent controls share one upstream dependency, and only one of them names it.
 
 ## 6.7 Web and Mobile User-Interface Design
@@ -223,16 +223,15 @@ Presentation is governed by one stylesheet, `GHCAA.Web/src/styles.scss`, running
 Some presentation is genuinely shared: `PaginationComponent`, `ToastComponent`, `FooterComponent`
 and similar are each written once under `src/app/common/` and used from every route tree that needs
 them. Member-specific record editing is not yet shared to the same degree, and this is recorded
-honestly rather than smoothed over. A design for this exists but is not implemented. It was written because the member-facing profile page and
-the admin member-detail modal render the same `Member` fields, being academic history, professional
-history, EC history, emergency contact and address, through two independent templates that had
-already drifted apart in section order and labelling by the time the document was written. The
+honestly rather than smoothed over. A design for this exists but is not implemented. The member-facing profile page and
+the admin member-detail modal render the same `Member` fields (academic history, professional
+history, EC history, emergency contact, address) through two independent templates that had
+already drifted apart in section order and labelling. The
 proposed remedy is a set of presentational sub-components, `AcademicHistoryEditor`,
 `ProfessionalHistoryEditor`, `EcHistoryView`, `EmergencyContactForm` and `AddressForm`, each taking
 the relevant model slice as input and emitting change events rather than making its own HTTP calls.
-As of this writing that extraction has not been built, and the two templates still drift
-independently; it is listed here as an identified but unresolved duplication rather than as a
-completed piece of design, and §13.4.2 carries it forward as a named item of technical debt.
+That extraction has not been built and the two templates still drift. It is listed here as an
+unresolved duplication, not a completed design, and §13.4.2 carries it forward as a named item of technical debt.
 
 ### 6.7.4 Responsive design and accessibility strategy
 
@@ -252,20 +251,20 @@ using `Dio` for HTTP against the same API and `flutter_riverpod` for state. Two 
 
 Feature flags and organisation identity are design elements, not afterthoughts, because §1.7's
 delimitation to one association does not mean the code should hardcode that association's name.
-`OrganizationConfig.ConfigJson`, read through `IOrgConfigService` with a ten-minute in-memory cache
-and a fallback chain of cache, then database, then a built-in default so that a missing
-configuration row cannot crash the application, holds branding, contact details, currency, feature
+`OrganizationConfig.ConfigJson` is read through `IOrgConfigService`, with a ten-minute in-memory
+cache and a fallback chain of cache, then database, then a built-in default, so a missing
+configuration row cannot crash the application. It holds branding, contact details, currency, feature
 toggles such as `enableForum` and `enableMentorship`, and workflow settings such as the membership
-approval mode. `GET /api/config` is public and `PUT /api/config` is SuperAdmin-only, which is the
+approval mode. `GET /api/config` is public and `PUT /api/config` is SuperAdmin-only, the
 interface design principle of §6.4 applied to configuration itself. One field group is a deliberate
 exception to the "database wins" rule. `Localization`, the UI copy strings such as the per-locale
 tagline, is overlaid from the built-in defaults on every read, whatever the stored config row holds.
 No admin screen edits it, so a stored row only carries it forward by accident: `UpdateConfigAsync`
-round-trips the whole DTO on any Branding or Workflow save. Trusting that stale copy would mean a
-text fix in the source never reaching production, which is what happened on 2026-08-31, when a
-corrected Bengali tagline kept serving the pre-fix value from an old row. At the time of writing the
-Angular and Flutter clients' consumption of this configuration is only partially complete, which
-the framework design treats as its Phase 2 and Phase 3; §13.4.2 carries the
+round-trips the whole DTO on any Branding or Workflow save. Trusting that stale copy would stop a
+text fix in the source reaching production. That happened on 2026-08-31, when a
+corrected Bengali tagline kept serving the pre-fix value from an old row. The
+Angular and Flutter clients' consumption of this configuration is only partly complete, which
+the framework design treats as its Phase 2 and Phase 3. §13.4.2 carries the
 remaining wiring forward.
 
 ## 6.9 Design Principles and Patterns
@@ -348,7 +347,7 @@ Table 6.4 lists the patterns applied and the alternative rejected for each.
 
 ### 6.9.16 Enterprise application patterns
 
-**Repository** is applied to one case only, `IFileUploadRepository`. **Unit of Work** is `DbContext.SaveChangesAsync`, one transaction per call. **Service Layer** is applied throughout. **Data Transfer Object** is used at every controller boundary (§6.9.12). The **Domain Model** is anaemic in Fowler's sense [2], as §5.3.1 noted. EF Core's change tracker serves as the **Identity Map**.
+**Repository** is applied to one case only, `IFileUploadRepository`. **Unit of Work** is `DbContext.SaveChangesAsync`, one transaction per call. **Service Layer** is applied throughout. **Data Transfer Object** is used at every controller boundary (§6.9.12, on principles traded away). The **Domain Model** is anaemic in Fowler's sense [2], as §5.3.1 noted. EF Core's change tracker serves as the **Identity Map**.
 
 ### 6.9.17 Architectural patterns
 
@@ -427,7 +426,7 @@ flowchart TB
       HUB[2 SignalR hubs]
     end
     subgraph APP_L["GHCAA.Application"]
-      IFACE[60 service interfaces + DTOs]
+      IFACE[62 service interfaces + DTOs]
     end
     subgraph INF_L["GHCAA.Infrastructure"]
       direction TB

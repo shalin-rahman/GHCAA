@@ -96,10 +96,10 @@ constitution because the literature does not supply it.
 
 ### 2.5.1 Layered and hexagonal or clean architecture: claims and critiques
 
-Bass, Clements and Kazman give the discipline its working definition of architecture as the set of
-structures needed to reason about a system, comprising elements, their relations and their
-properties, and its central methodological claim that architecture is the earliest artefact against
-which quality attributes can be evaluated [13]. That claim is what allows Chapter 6 to argue about
+Bass, Clements and Kazman define architecture as the set of
+structures needed to reason about a system: elements, their relations and their properties. Their
+central claim is that architecture is the earliest artefact against which quality attributes can
+be evaluated [13]. That claim is what allows Chapter 6 to argue about
 maintainability before there is any measurement of it.
 
 The specific family this project sits in begins with Cockburn's hexagonal architecture, which frames
@@ -209,9 +209,9 @@ conditions software cannot supply the evidence Bernhard et al. require, and asse
 would substitute the maintainer's trustworthiness for a procedure the Association has already
 written down.
 
-The project therefore takes the following position, which is stated here so that Chapters 3, 5, 9
+The project therefore takes the following position, so that Chapters 3, 5, 9
 and 12 can be read against it. The platform supports governance and does not conduct binding
-elections. It maintains the authoritative voter roll, which is exactly the artefact the manual
+elections. It maintains the authoritative voter roll, the artefact the manual
 process most needs and least reliably has. It publishes the constitution, the amendment history and
 the committee record. It runs constitutional amendment voting and non-binding member polls, where
 the constitution itself sets the threshold and the outcome is a recorded expression of the
@@ -237,8 +237,8 @@ imagination.
 
 For verification requirements the project uses the OWASP Application Security Verification Standard
 as its requirement catalogue and the OWASP Top Ten as a coverage cross-check [7], [22]. Both have
-since been revised, ASVS to version 5.0.0 in May 2025 [60] and the Top Ten to its 2025 edition [61];
-the work reported here was carried out against the editions cited, and §4.5.4, the
+since been revised, ASVS to version 5.0.0 in May 2025 [60] and the Top Ten to its 2025 edition [61].
+The work reported here was carried out against the editions cited. §4.5.4, the
 security-evaluation strategy, states why a conformance claim is not carried across a revision. ASVS
 is used at level 2, on the grounds that the system holds identity documents and financial evidence
 but is not itself a payment processor. Section 8.11, the conformance assessment against ASVS, gives

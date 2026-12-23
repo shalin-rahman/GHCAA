@@ -82,7 +82,7 @@ Article I Section 5, and the members who tested registration and payment on thei
 their own mobile data, and reported what did not work.
 
 Officers and members are identified here by office rather than by name, for the reason given in
-§4.8.
+§4.8, on research ethics.
 
 ---
 
@@ -96,14 +96,13 @@ fifteen-position Executive Committee and a three-year election cycle, it had no 
 its members were.
 
 This dissertation reports the design, construction and evaluation of a platform for that
-association, conducted as a design science research study. The problem is not an absence of alumni
-software but the mismatch between what commercial products assume and what this institution can
-supply: no payment gateway credentials, no licence budget, no technical staff, a mobile-first and
-bandwidth-constrained membership, and a written constitution whose provisions the software must
-respect rather than reinterpret.
+association, conducted as a design science research study. The problem is not a lack of alumni
+software. Commercial products assume what this institution cannot supply: payment gateway
+credentials, a licence budget, technical staff and a bandwidth-rich membership. The institution
+also has a written constitution whose provisions the software must respect, not reinterpret.
 
-The artefact is a clean-architecture ASP.NET Core 9 API exposing 333 endpoints across 45
-controllers over 71 persisted entity sets, with an Angular 21 web client and a Flutter mobile
+The artefact is a clean-architecture ASP.NET Core 9 API exposing 432 endpoints across 50
+controllers over 93 persisted entity sets, with an Angular 21 web client and a Flutter mobile
 client. Three design positions distinguish it. Constitutional rules are encoded as testable
 business rules traced to the article that mandates them, so that voting rights, committee
 composition and membership tiers cannot drift from the governing document. Payment is deliberately
@@ -119,7 +118,7 @@ security conformance against OWASP ASVS, and usability. The finding of interest 
 legitimacy, rather than technical capability, is what bounds how much institutional governance can
 be moved into software.
 
-**Word count:** 349.
+**Word count:** 342.
 
 ---
 
@@ -423,11 +422,10 @@ reused, because the distinction changes how Chapter 12 should be read.
 **Claimed as a contribution.**
 
 1. A method for encoding the written constitution of a voluntary association as traceable software
-   business rules, in which every rule carries the article that mandates it, and a five-class
-   scheme, being deterministic, state, evidence, procedural and authority, that decides for each
-   rule what the software is permitted to do with it. The boundary between what may be automated
-   and what must stay with the officers becomes a property of the rule, read from the constitution,
-   rather than a matter of the designer's restraint. Applied to all sixteen constraints in §3.7, the
+   business rules. Every rule carries the article that mandates it. A five-class scheme
+   (deterministic, state, evidence, procedural, authority) decides what the software may do with
+   each rule. The boundary between what may be automated and what stays with the officers becomes a
+   property of the rule, read from the constitution, not a matter of the designer's restraint. Applied to all sixteen constraints in §3.7, the
    domain-constraint catalogue; enforced through the business rules of §5.5 and pinned by the
    constitutional tests of §9.4.5; and used to answer RQ3 in §12.6.
 2. An account of what an alumni platform becomes when payment gateway credentials are unavailable

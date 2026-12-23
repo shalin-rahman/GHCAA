@@ -40,32 +40,31 @@ Continuous integration runs from four GitHub Actions workflows in `.github/workf
 
 ## 7.2 Solution and Module Structure
 
-The solution (`GHCAA.sln`) has nine projects, not only the classic four layers. `GHCAA.Domain`, `GHCAA.Application`, `GHCAA.Infrastructure` and `GHCAA.API` make up the layered backend of Chapter 6. `GHCAA.Export` and `GHCAA.Tools` sit beside them as small projects with one purpose each. `GHCAA.Export` is one file (121 lines) and `GHCAA.Tools` is three (107 lines). Each stays separate because it shares no reason to change with the layer it would otherwise join. `GHCAA.Web` (Angular) and `GHCAA.Mobile` (Flutter) are the two clients, and `GHCAA.Tests` holds the
+The solution (`GHCAA.sln`) has nine projects, not only the classic four layers. `GHCAA.Domain`, `GHCAA.Application`, `GHCAA.Infrastructure` and `GHCAA.API` make up the layered backend of Chapter 6. `GHCAA.Export` and `GHCAA.Tools` sit beside them as small projects with one purpose each. `GHCAA.Export` is one file (119 lines) and `GHCAA.Tools` is three (107 lines). Each stays separate because it shares no reason to change with the layer it would otherwise join. `GHCAA.Web` (Angular) and `GHCAA.Mobile` (Flutter) are the two clients, and `GHCAA.Tests` holds the
 backend test suite; the clients carry their own test trees under their own roots rather than in
 `GHCAA.Tests`.
 
 Table 7.1 gives file and line counts by project (`.cs` files only for the backend projects, counted
-with `find` and `wc -l`, excluding `bin/` and `obj/`):
+with `find` and `wc -l` on 23 December 2026, excluding `bin/` and `obj/`):
 
 ### Table 7.1 — Size metrics by layer: files and lines of code
 
 | Project | Files | Lines |
 |---|---|---|
-| GHCAA.Domain | 52 | 1,700 |
-| GHCAA.Application | 96 | 2,924 |
-| GHCAA.Infrastructure (excluding EF migrations) | 105 | 14,488 |
-| GHCAA.Infrastructure — EF migrations (`Data/Migrations`) | 3 | 157,079 |
-| GHCAA.API | 73 | 6,917 |
-| GHCAA.Export | 1 | 121 |
+| GHCAA.Domain | 71 | 3,253 |
+| GHCAA.Application | 124 | 4,566 |
+| GHCAA.Infrastructure (excluding EF migrations) | 152 | 25,041 |
+| GHCAA.Infrastructure — EF migrations (`Data/Migrations`) | 88 | 348,900 |
+| GHCAA.API | 80 | 9,597 |
+| GHCAA.Export | 1 | 119 |
 | GHCAA.Tools | 3 | 107 |
-| GHCAA.Tests | 87 | 15,723 |
-| GHCAA.Web (`src/**/*.ts`) | 268 | 26,601 |
-| GHCAA.Mobile (`lib/**/*.dart`) | 126 | 25,159 |
+| GHCAA.Tests | 173 | 39,066 |
+| GHCAA.Web (`src/**/*.ts`) | 349 | 42,306 |
+| GHCAA.Mobile (`lib/**/*.dart`) | 176 | 35,766 |
 
-The migrations row is split out because it is not hand-written code: `20260907193705_InitialBaseline.cs`,
-its `.Designer.cs` and `ApplicationDbContextModelSnapshot.cs` together account for 157,079 of
-`GHCAA.Infrastructure`'s 171,567 lines, all of it EF Core's generated model-building code for the single
-squashed baseline migration referenced in §5.6 and §6.3.2. Reading the project's size from the combined
+The migrations row is split out because it is not hand-written code. The 88 files are EF Core's generated
+model-building code: the squashed baseline of §5.6 and §6.3.2 (`20260907193705_InitialBaseline.Designer.cs`)
+is 75,201 lines on its own, and each later migration carries its own `.Designer.cs`. Reading the project's size from the combined
 figure without separating that row would overstate the hand-written backend by an order of magnitude.
 
 ## 7.3 Coding Standards, Conventions and Static Enforcement
@@ -74,29 +73,27 @@ Static enforcement differs by layer rather than following one house rule uniform
 warning can therefore be introduced and merged without failing a build.
 
 `GHCAA.Web/.editorconfig` sets formatting conventions (two-space indent, UTF-8, single quotes in
-TypeScript) that editors and `ng build`'s formatter honour, but nothing in CI runs a linter against them;
-the enforcement that does exist for the web client is the `type-check` step described in §7.1, which
+TypeScript) that editors and `ng build`'s formatter honour, but nothing in CI lints against them.
+The only enforcement for the web client is the `type-check` step described in §7.1, which
 catches a type error, not a style one. `GHCAA.Mobile/analysis_options.yaml` is the one place a rule set
-is actually enforced at build time, through `flutter analyze` against `package:flutter_lints/flutter.yaml`,
-with no project-specific rule added on top of that default set at the time of writing.
+is enforced at build time, through `flutter analyze` against `package:flutter_lints/flutter.yaml`,
+with no project-specific rule added to that default set.
 
 ## 7.4 Implementation of the Domain and Persistence Layers
 
 `ApplicationDbContext` declares 72 `public DbSet<...>` properties (`grep -c "public DbSet<" GHCAA.Infrastructure/Data/ApplicationDbContext.cs`),
-71 of them domain models and the 72nd `DataProtectionKeys`, a framework table added so that ASP.NET Core's data-protection keys survive a Render redeploy rather than being
-regenerated, and, before that fix, silently invalidating every session and every value the application
-had encrypted with the previous key. The schema's migration history is a single file: the prior 31-migration
-history was squashed into `20260907193705_InitialBaseline.cs` on 8 September 2026, discussed in §7.12 as
-the change that closed the build-time-out problem the old history had started causing.
+71 of them domain models and the 72nd `DataProtectionKeys`. That framework table lets ASP.NET Core's data-protection keys survive a Render redeploy. Before it was added, each redeploy regenerated the keys and silently invalidated every session and every value encrypted with the previous key. The schema's migration history is a single file. The prior 31-migration
+history was squashed into `20260907193705_InitialBaseline.cs` on 8 September 2026. §7.12 discusses this as
+the change that closed the build time-out problem the old history had started causing.
 
 Persistence is EF Core against PostgreSQL in production and SQLite in the test and local-development
-path, a split Chapter 6 sets out the reasoning for. The domain layer (`GHCAA.Domain`, 52 files, 1,700 lines) has no EF Core reference. Entities are plain classes. Every EF-specific concern lives in `GHCAA.Infrastructure`: fluent configuration, converters such as the ISO-8601 `DateTime` converter that §5.3 and §6.4 describe, and the `IsActive` global query filter on `AlumniEvent`. A domain type can therefore be read without reading how it is stored.
+path, a split Chapter 6 sets out the reasoning for. The domain layer (`GHCAA.Domain`, 71 files, 3,253 lines) has no EF Core reference. Entities are plain classes. Every EF-specific concern lives in `GHCAA.Infrastructure`: fluent configuration, converters such as the ISO-8601 `DateTime` converter that §5.3 and §6.4 describe, and the `IsActive` global query filter on `AlumniEvent`. A domain type can therefore be read without reading how it is stored.
 
 ## 7.5 Implementation of the Application and Business Services
 
-`GHCAA.Application` defines the interfaces the API layer depends on and `GHCAA.Infrastructure` implements them, the direction Chapter 6 states as a rule. A count on the tree finds 45 service interfaces and 42 matching implementations, close enough to confirm the interface-per-service convention without claiming an exact mapping.
+`GHCAA.Application` defines the interfaces the API layer depends on and `GHCAA.Infrastructure` implements them, the direction Chapter 6 states as a rule. A count on 23 December 2026 finds 62 interfaces in `Interfaces/` and 59 with an implementing class, close enough to confirm the interface-per-service convention without claiming an exact mapping.
 
-Two conventions recur. A method that performs more than one write opens its own transaction, because one business operation may span several saves that must succeed or fail together (§7.13). A service that calls an external system, such as mail, the real-time hub or a payment provider, does so through its own interface, which let the fix in §7.13 move those calls out of the transaction.
+Two conventions recur. A method that performs more than one write opens its own transaction, because one business operation may span several saves that must succeed or fail together (the challenges in §7.13). A service that calls an external system, such as mail, the real-time hub or a payment provider, does so through its own interface, which let the fix in §7.13 move those calls out of the transaction.
 
 `CommunicationService` resolves a template, fills in member and organisation values, picks the channel and writes one log row per attempted delivery, recording the recipient, channel, scope, status and time. A missing number or a provider refusal is logged as unavailable and an exception as failed. The member history query takes the member from the caller's authenticated claims, so a client cannot ask for another member's history.
 
@@ -113,7 +110,7 @@ The oral-history archive groups transcripts, recordings and scans into collectio
 rest of the layer: routing and authorisation only, with the archive lookup, blind-review scoring and
 short-code verification itself left to their respective application services. Two real-time
 hubs live in the same project rather than a separate one (`Hubs/ChatHub.cs`, `Hubs/NotificationHub.cs`),
-covered in §7.7.
+covered in §7.7, on the clients and real-time features.
 
 `RequireStepUpAttribute` (§7.8) and the `SecurityStampMiddleware` check (also §7.8) are both applied at
 this layer rather than in `GHCAA.Application`, because both depend on the HTTP claims principal and the
@@ -121,25 +118,25 @@ response status code convention, neither of which the application layer has a re
 
 ## 7.7 Web Client, Mobile Client and Real-Time Features
 
-`GHCAA.Web/src` is 268 TypeScript files and 26,601 lines (re-counted 23 September 2026), of which 102
-components are declared `standalone: true`; Angular's module-free component style, used throughout
-rather than mixed with `NgModule`-declared components. The public `/legacy` and `/scholarships` pages
+`GHCAA.Web/src` is 349 TypeScript files and 42,306 lines (re-counted 23 December 2026), of which 127
+declarations are `standalone: true`, Angular's module-free component style. It is used throughout and
+not mixed with `NgModule`-declared components. The public `/legacy` and `/scholarships` pages
 (the archive and scholarship modules) and their `ArchiveService`/`ScholarshipService` HTTP clients account for
-part of that growth. `styles.scss` is 3,468 lines, the shared token and utility layer §8.5's
-theme audit and the design-system skill both work against; component-scoped styles sit alongside it
-rather than replacing it, which is also the source of the scoping bugs recorded in §7.13 and the
-`:host-context()` pattern those bugs led to.
+part of that growth. `styles.scss` is 3,960 lines, the shared token and utility layer that §8.5's
+theme audit and the design-system skill both work against. Component-scoped styles sit alongside it
+and do not replace it. This is also the source of the scoping bugs recorded in §7.13 and of the
+`:host-context()` pattern they led to.
 
 The build chain in §7.1 is what makes the client's institution-profile awareness (§7.14) a compile-time
 concern rather than a runtime one: `apply-brand` rewrites `index.html`, the sitemap and the favicon set
 before `ng build` runs, so the shipped bundle already carries the active profile's branding rather than
 fetching it after first paint.
 
-`GHCAA.Mobile/lib` is 126 files and 25,159 lines, state managed with `flutter_riverpod` and routing with
-`go_router` (`pubspec.yaml`). Secure, on-device storage of the JWT and refresh token goes through a single
+`GHCAA.Mobile/lib` is 176 files and 35,766 lines. State is managed with `flutter_riverpod` and routing with
+`go_router` (`pubspec.yaml`). The JWT and refresh token are stored on the device through a single
 `StorageService` (`GHCAA.Mobile/lib/core/storage/storage_service.dart`) wrapping `flutter_secure_storage`,
-rather than each screen touching the platform storage plugin directly, the wrapper is what made the
-fix in §7.13 a one-file change instead of a search-and-fix across every caller. `tool/apply_profile.dart`
+rather than each screen touching the platform storage plugin directly. The wrapper made the
+fix in §7.13 a one-file change, not a search-and-fix across every caller. `tool/apply_profile.dart`
 is the mobile equivalent of the web client's `apply-brand` script (§7.14): it rewrites the Android manifest
 label, the iOS display name and the launcher-icon/splash-screen generation inputs from the active profile
 before a platform build runs.
@@ -153,7 +150,7 @@ transport detail (SignalR specifically, as opposed to a different push mechanism
 
 ## 7.8 Security Implementation
 
-This section covers three mechanisms. Their threat model is in §8.3.
+This section covers three mechanisms. Their threat model is in §8.3, on authentication and session security.
 
 **Instant session revocation.** A token is normally valid until it expires, so a disabled account would keep working for the rest of its lifetime. `SecurityStampMiddleware` reads a stamp claim from the token, compares it with the value stored for the user and returns 401 when they differ. The stamp is rotated on revocation, on account changes and at approval steps that change a member's standing. The cost is one database read per authenticated request, which was accepted in preference to a short-lived token with a window of exposure. No unit test instantiates the middleware; it is exercised through the authentication controller tests and the mobile session test.
 
@@ -173,7 +170,7 @@ The verification endpoint is anonymous, since a person checking a printed card h
 
 The application always serves the latest ratified constitution, and no page or stored link may pin a version. Publishing a new version is one command, a documentation-side Python script that reads the ratified PDF, extracts the text in the form the Angular reader parses, rewrites the seed file as a single active record and repoints the one fallback PDF path in the client.
 
-Editing the seed file does not make a version live, because `EnsureCreated` does nothing on an existing database. `ConstitutionSeeder.SyncAsync` runs at every boot (§6.5.6). It matches by version, refreshes changed text, and marks versions no longer seeded as superseded without deleting them, because the version history panel and the amendment votes still point at them. An entry that only ever held placeholder text is removed outright.
+Editing the seed file does not make a version live, because `EnsureCreated` does nothing on an existing database. `ConstitutionSeeder.SyncAsync` runs at every boot (the seeding strategy of §6.5.6). It matches by version, refreshes changed text, and marks versions no longer seeded as superseded without deleting them, because the version history panel and the amendment votes still point at them. An entry that only ever held placeholder text is removed outright.
 
 The reader, the landing-page link, the version banner and the history panel all follow the active row. The fallback PDF path is the only version-bearing string left in application code.
 
@@ -199,17 +196,16 @@ one.
 
 ## 7.12 Software Configuration Management
 
-The repository has nine local branches: `dev`, `preprod`,
+As of 21 December 2026 the repository has nine local branches. They are `dev`, `preprod`,
 `release-1`, `release-2`, `release-3_b4_generic_N_refactor`, `release-4_white_paper`,
-`prepod-election-refactoring`, `preprod_ui` and `backup/2026-10-01-column-repair`, plus `dev-mobile` and
-`mobile_app` that exist only on the remote, as of 21 December 2026. `dev` is named as the integration
-branch, but `preprod` (the branch this chapter was written from) is ahead of it and `dev` holds nothing that `preprod` lacks. Work has been landing on
-`preprod`, the branch that deploys to the staging environment described in §10, and `dev` has not
-been brought up to it. The
-`release-N` branches are not conventional long-lived release trains; their names
+`prepod-election-refactoring`, `preprod_ui` and `backup/2026-10-01-column-repair`. `dev-mobile` and
+`mobile_app` exist only on the remote. `dev` is named as the integration
+branch, but `preprod` (the branch this chapter was written from) is ahead of it and `dev` holds nothing that `preprod` lacks. Work lands on
+`preprod`, which deploys to the staging environment described in §10. The
+`release-N` branches are not conventional long-lived release trains. Their names
 (`release-3_b4_generic_N_refactor`, `release-4_white_paper`) read as snapshots taken before a
-specific piece of work, not as a version-numbered release policy; no tag-based release
-identification scheme is in force as of this writing, and no change log file exists at
+specific piece of work, not as a version-numbered release policy. No tag-based release
+identification scheme is in force, and no change log file exists at
 the repository root.
 
 Four GitHub Actions workflows enforce change control mechanically rather than by review policy
@@ -258,8 +254,7 @@ The mechanism is a profile pack: a folder under `profiles/<name>/` (`profiles/gh
 `profiles/default/`) holding `org-config.json`, an institution's own seed data, static page text and
 image assets. `IInstitutionProfileProvider` reads the `ORG_PROFILE` environment variable at boot,
 resolves it to a folder, and falls back file by file to `profiles/default/` for anything the named
-profile does not supply, the same defaulting rule `Path.Combine`-based seed resolution elsewhere in
-the codebase already used, extended rather than replaced. The first version kept the hardcoded
+profile does not supply. This extends, and does not replace, the defaulting rule that the `Path.Combine`-based seed resolution already used. The first version kept the hardcoded
 values as the fallback, so an unset `ORG_PROFILE` behaved exactly as before. Task 62.6b removed that
 code. `OrgConfigService.BuildDefaults()` now returns the pack's `org-config.json` in every case, and
 an unset `ORG_PROFILE` stops the application at boot with a message naming the variable, because a
@@ -268,42 +263,42 @@ met by failing loudly rather than by preserving the old path. `OrgConfigGoldenSn
 the `profiles/ghc/` output with a snapshot taken on 4 September 2026, while the values were still
 hardcoded, so a dropped locale or renamed key in the pack fails the build. The same pack also
 supplies the ASP.NET Core data-protection application name, the Angular boot-time branding fallback
-and the Flutter mobile application identifier. Each of these protects something that breaks if it
+and the Flutter mobile application identifier. Each protects something that breaks if it
 changes under a live deployment: session cookies, first paint before the API responds, and the
 published app's store listing.
 
-Seed data required a second decision, independent of the first: a classification
-grades every seed file by whether its content is structural (every institution needs the same rows),
-shared-shape (every institution needs a row here, but not this one's), or historical (an empty table
+Seed data required a second decision. A classification
+grades every seed file as structural (every institution needs the same rows),
+shared-shape (every institution needs a row here, but not this one's) or historical (an empty table
 is the only correct starting state for a new institution). Moving the third class out of
 `Data/Seed/` and into `profiles/ghc/demo-data/` exposed two latent defects that had never been
-visible before, because the class of data being moved had always been present in the fallback path
-that both defects shared. `ApplicationDbContext.LoadSeed` tested whether it was safe to read a profile pack by checking if the EF Core design-time tooling assembly was loaded into the process. That is true for an ordinary test run as well as for a real `dotnet ef` call, because the API project references that package for its migration tooling. Also, the project file that copies seed fixtures into the test build output had never listed the `Data/Seed/Visual/` subfolder. Between
-them, every affected integration test had been silently reading the pre-migration seed file instead
-of the intended fixture set for as long as either defect existed, undetected because the fixture and
-the real data it stood in for happened to satisfy the same foreign keys. Replacing the assembly-scan
-check with the framework's own `EF.IsDesignTime` flag and adding the missing copy rule fixed both;
-the full backend suite (590 tests) is the evidence that nothing else depended on the accidental
+visible, because the data being moved had always been present in the fallback path
+both defects shared. First, `ApplicationDbContext.LoadSeed` decided whether it was safe to read a profile pack by checking if the EF Core design-time tooling assembly was loaded into the process. That is also true for an ordinary test run, because the API project references that package for its migration tooling. Second, the project file that copies seed fixtures into the test build output had never listed the `Data/Seed/Visual/` subfolder. Between
+them, every affected integration test had silently read the pre-migration seed file instead
+of the intended fixtures for as long as either defect existed. Nobody noticed, because the fixture and
+the real data it stood in for satisfied the same foreign keys. Replacing the assembly-scan
+check with the framework's own `EF.IsDesignTime` flag and adding the missing copy rule fixed both.
+The full backend suite (2,343 tests on 21 December 2026) is the evidence that nothing else depended on the accidental
 behaviour.
 
-Two build-time generators keep the web and mobile clients honest to the same pack rather than a
-second, hand-copied one: `GHCAA.Web/scripts/apply-brand.mjs` rewrites `index.html`, the sitemap and
+Two build-time generators keep the web and mobile clients tied to the same pack, not to a
+second, hand-copied one. `GHCAA.Web/scripts/apply-brand.mjs` rewrites `index.html`, the sitemap and
 the favicon set from the active profile before `ng build` runs, and
 `GHCAA.Mobile/tool/apply_profile.dart` does the equivalent for the Android manifest label, the iOS
 display name, and the launcher-icon/splash-screen generation inputs. Both are idempotent against the
-GHC profile specifically so that running them changes nothing observable in the current build; verified
-by diffing their output against the committed files rather than assumed. A brand lint script
+GHC profile, so running them changes nothing observable in the current build. This was verified
+by diffing their output against the committed files. A brand lint script
 scans the three client codebases for the literal strings this work package removed and reports any
-that return, currently warn-only until an acceptance test exists to prove a
-`default`-profile build is actually clean before that check is allowed to fail a build.
+that return. It is warn-only for now. It cannot fail a build until an acceptance test proves that a
+`default`-profile build is clean.
 
-A later piece of work added the second layer the framework needed before it was useful to a
-development environment other than the GHC deployment: `profiles/default/demo-data/` now holds a
-minimal but fully-relational sample dataset (members, users, an EC history, news items, gallery
-entries, financials and membership dues) sized to exercise every foreign-key path in the schema
-without importing any real alumni record. `DatabaseBootstrapperExtensions` seeds this pack when
-`ORG_PROFILE` is unset and the environment is non-production, so a clean `dotnet run` in development
-reaches a usable state without any manual SQL. A companion `profiles/default/constitution.json`
+A later piece of work added the second layer the framework needed to be useful outside the GHC
+deployment. `profiles/default/demo-data/` holds a
+minimal but fully relational sample dataset (members, users, an EC history, news items, gallery
+entries, financials and membership dues). It exercises every foreign-key path in the schema
+and imports no real alumni record. `InstitutionDataSeeder`, called from `DatabaseBootstrapperExtensions`, loads the active
+profile's pack into any empty table on every boot. With `ORG_PROFILE=default`, a clean `dotnet run` in
+development reaches a usable state without any manual SQL. A companion `profiles/default/constitution.json`
 provides a placeholder constitution for the same reason: the `ConstitutionSeeder` would abort
 otherwise, because it enforces the always-latest invariant regardless of profile.
 

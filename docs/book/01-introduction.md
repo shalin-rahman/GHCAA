@@ -29,10 +29,10 @@ sophisticated engagement engine but how to get a durable, honest record in place
 on nobody's salary.
 
 A second strand of context matters as much. The association studied here is a governed body, not
-merely a mailing list. It has a written constitution of twelve articles, five distinct membership
+merely a mailing list. It has a written constitution of twelve articles, five membership
 tiers with different rights, an Executive Committee of fifteen positions with a three-year term, a
-quorum rule, an amendment procedure requiring a two-thirds majority at a properly convened Annual
-General Meeting, and a separate corpus of seven election documents covering regulations, an
+quorum rule, and an amendment procedure requiring a two-thirds majority at a properly convened
+Annual General Meeting. A separate corpus of seven election documents covers regulations, an
 operational manual, a code of conduct, manual balloting, forms, ballot sealing and counting
 authorisation. Software that manages such a body is not free to invent rules. Its behaviour is
 constrained by a document that predates it and outranks it, and any place where the code disagrees
@@ -90,7 +90,7 @@ nothing for constitutional tiers, committee terms or amendment voting. The gap i
 feature. It is a missing combination: deep domain governance at close to zero operating cost, with
 manual payment treated as a deliberate design choice rather than a fallback.
 
-The motivation is practical. The Association keeps its roll, payments and elections by hand, and its officers change every term, so what one committee learns is easily lost. A system of record that one volunteer can keep running would outlast any single committee. Other college alumni bodies have the same need. That is why the platform is built to be reconfigured for a new institution and not rebuilt (§6.8).
+The motivation is practical. The Association keeps its roll, payments and elections by hand, and its officers change every term, so what one committee learns is easily lost. A system of record that one volunteer can keep running would outlast any single committee. Other college alumni bodies have the same need. That is why the platform is built to be reconfigured for a new institution and not rebuilt (§6.8, on configuration-driven design).
 
 ## 1.4 Conceptual Framework
 
@@ -327,6 +327,6 @@ flowchart LR
     classDef sys fill:#ffe9b3,stroke:#8a6d1f,stroke-width:2px
 ```
 
-The dashed path carries the design position of §8.7. Money moves between the member and the
+The dashed path carries the design position of §8.7, the no-gateway-keys posture. Money moves between the member and the
 financial channel outside the platform boundary. What crosses into the platform is a claim plus
 evidence, which an officer then verifies. The platform never holds a payment credential.
