@@ -39,7 +39,7 @@ IDs out of the active text (rule 9 in section 2).
   against the code; track H landed 2026-11-21. A new card uses the same form.
   `python scripts/backlog_inventory.py --card <session or item id>` prints a card skeleton and
   the tracker entry.
-- **Next session:** S17 (88.5 backend, import preview and cell errors). S27 and S28 closed 2026-12-23 (ahead of order at the owner's request). S25 and S26 closed 2026-12-17 (ahead of order at the owner's request); S24 closed 2026-12-17 (ahead of order at the owner's request); S23, S22, S16 and S15 closed 2026-12-16 (S22 and S23 ahead of order at the owner's request); S14, S113, S112, S20 and S21 closed 2026-12-15 and S110 and S111 closed 2026-12-14, not committed yet; S13 closed 2026-12-08. Run the sequence in section 3 top to bottom. Do not skip ahead
+- **Next session:** S17 (88.5 backend, import preview and cell errors). S79 closed 2026-12-27 (ahead of order at the owner's request), not committed yet. S27 and S28 closed 2026-12-23 (ahead of order at the owner's request). S25 and S26 closed 2026-12-17 (ahead of order at the owner's request); S24 closed 2026-12-17 (ahead of order at the owner's request); S23, S22, S16 and S15 closed 2026-12-16 (S22 and S23 ahead of order at the owner's request); S14, S113, S112, S20 and S21 closed 2026-12-15 and S110 and S111 closed 2026-12-14, not committed yet; S13 closed 2026-12-08. Run the sequence in section 3 top to bottom. Do not skip ahead
   unless a card's "After" column is met and the owner asks.
 - **Owner answers 2026-11-13:** plan as session cards in this file; ER-17 stays gated at Scrutiny
   (closed the same day, see the log); the book is one batch at the end (track H), never inside a feature session; owner-gated
@@ -213,7 +213,7 @@ summary text and link in sync with that card. Run top to bottom.
 | S76 | 37.7 (web mechanism) | [Add Bengali translation support to web](#s76) | M | web | | |
 | S77 | 37.7 (web strings) | [Translate web interface strings to Bengali](#s77) | M | web | | S76 |
 | S78 | 8.8 | [Add Bengali translations to mobile](#s78) | M | mobile | | S77 |
-| S79 | 62.2 | [Complete default and GHC profile data packs](#s79) | M | profiles | | |
+| S79 | done 2026-12-27, see log | [Completed; see progress log](#12-progress-log) | | | | |
 | S80 | 51.4 | [Test file-storage exclusions and image fallback](#s80) | S | backend tests | | |
 | S81 | 27.1, 27.8 | [Add cross-client coverage reporting and a local gate](#s81) | M | scripts | | |
 | S82 | 73.5 | [Generate the FR and NFR traceability matrix](#s82) | M | book build script (owner allows) | | |
@@ -2509,34 +2509,6 @@ the code does not have, or already has:
 - Done when: tests pass; 8.8 stays PARTIAL until G-BN.
 - Stop and ask if: golden tests change; ask before updating them.
 
-<a id="s79"></a>
-**S79 · 62.2 · M**
-- Goal: both profiles have the four files `ProfilePackFiles` reads, so a profile no longer falls back
-  to the shared seed by accident.
-- Before you start: no card dependency. The two other files the 62.2 entry asks for (membership
-  tiers and governance) have no reader, so they are dropped from 62.2, not written.
-- Read (only these): `ProfilePackFiles`, `ResolveProfilePackPath` and `LoadSeed<T>` in
-  `ApplicationDbContext.cs` (lines 95 to 132); `GHCAA.Infrastructure/Data/Seed/email_templates.json`,
-  `themes.json`, `site_content.json`; `profiles/default/` and `profiles/ghc/`;
-  `GHCAA.Tests/Services/InstitutionProfileProviderTests.cs`; `GHCAA.Tests/Data/SeedDataIntegrityTests.cs`.
-- Change (only these files): `profiles/default/email_templates.json` (new), `profiles/default/themes.json` (new),
-  `profiles/default/site_content.json` (new); `profiles/ghc/email_templates.json` (new),
-  `profiles/ghc/themes.json` (new), `profiles/ghc/site_content.json` (new),
-  `profiles/ghc/constitution.json` (new); `GHCAA.Tests/Data/ProfilePackFilesTests.cs` (new);
-  `docs/TODO.md`.
-- Do not touch: `GHCAA.Infrastructure/Data/Seed/*.json`; `ApplicationDbContext.cs`.
-- Steps:
-  1. The default profile files are byte copies of the shared seed files. -> check: test compares them.
-  2. GHC files: the owner supplies or approves any GHC-specific text; until then they are copies of
-     the default. -> check: owner answer recorded.
-  3. A test loads each file through `LoadSeed<T>` for both profiles and checks it parses into the
-     model. -> check: passes.
-- Contract: none.
-- Tests: `ProfilePackFilesTests.cs` :: `EveryProfile_HasEachPackFile`, `PackFile_ParsesIntoItsModel`.
-- Run: `dotnet test GHCAA.Tests/GHCAA.Tests.csproj --filter "FullyQualifiedName~ProfilePack|FullyQualifiedName~InstitutionProfileProvider"`.
-- Done when: tests pass; 62.2 DONE with the two dropped files named.
-- Stop and ask if: a copy would put GHC text in the default profile (white-label rule, WP62).
-
 <a id="s80"></a>
 **S80 · 51.4 · S**
 - Goal: storage tests prove that excluded types are never compressed and that a non-image tagged
@@ -4545,7 +4517,7 @@ Each opens with a line that says so.
 | `docs/AUTH_AND_DEVICE_FIX_PLAN.md` | Part A setup and check steps, B4-B5 code steps, owner decisions D1-D5 | 84.50, 84.49, 84.42, 95.6 |
 | `docs/specs/023-election-ballot-secrecy-and-standards/delivery-plan.md` | Session rules, F and N session build notes, what stays with a person | Stream E |
 | `docs/specs/023-election-ballot-secrecy-and-standards/plan-officials.md` and `plan.md` | Officials design, Phase 3 rules | 37.1p, 37.16e, 37.13f, 37.13g |
-| `docs/WHITE_LABEL_PLAN.md` | ADR-1 to ADR-5, phases A to F, verification | 62.2, 62.41, 62.42 |
+| `docs/WHITE_LABEL_PLAN.md` | ADR-1 to ADR-5, phases A to F, verification | 62.41, 62.42 |
 | `docs/specs/025-org-config-pack-export-import/plan.md` | Export and import shape | 62.56 |
 | `docs/specs/022-configurable-approval-workflows/plan.md` | Approval workflow steps | 92.1 to 92.5 |
 | `docs/specs/008-idempotent-member-batch-import/plan.md` | Import gaps and checks | 88.4, 88.5 |
@@ -4798,6 +4770,7 @@ brief asks for it.
 | 2026-11-26 | 37.16n (owner review) | Member ballot restyled with compact seat cards and choice rows, fingerprint wraps on a phone; public officials block spaces its groups apart. Type check 0, specs 61 of 61, mock browser check dark and light, desktop and phone | `member/election/election.{html,ts,scss}`, `public/elections/elections.{html,scss}`, `docs/TODO.md`, this file |
 | 2026-11-26 | 99.3 (S07) | Full `ci-local.py` run passed 17 of 17 steps across backend, contract, web and mobile, `vulnerable-packages` and `audit` included; no failures, so no new items. Owner accepted wave 1 the same day. 98.34 stays on hold with a note that its gate passed | `docs/TODO.md`, this file |
 | 2026-11-26 | 84.25, 28.25 (S08) | Mentorship refusal cases now all tested: added a 401 on send without a member claim, the admin-close note limit behind the 400, and the action's own AdminOnly policy refusing a member through `AddAppAuthorization`; reviewer pass made the 400 and 403 test names match what they assert. Focused run 30 of 30, `ci-local.py --only backend` 7 of 7. 28.25 closed as covered by `config-regression.spec.ts`: 6 of 6 against the local stack, no snapshot update | `MentorshipControllerTests.cs`, `docs/TODO.md`, spec 004 `tasks.md`, this file |
+| 2026-12-27 | 62.2 (S79) | Profile pack tests 28 of 28; full backend suite 2400 passed, 0 failed, 1 skipped (.NET 9 container). No code-reviewer pass | `profiles/default/`, `profiles/ghc/`, `ProfilePackFilesTests.cs`, `docs/TODO.md` |
 
 | 2026-11-26 | 84.49 API part, 84.51 run (S09) | Local API run. 84.49: member import 200; profile save with NID `12345` 400 with the NID reason, then a 10-digit NID 200 and stored. The save needs the imported member's empty required fields filled first, and a first academic record for another college gives 500 yet stores the NID; noted in 84.49. 84.49 stays PARTIAL for S33 and G-DEV. 84.51: five wrong setup passwords 400, the sixth 423, unlock 204, login after unlock 200; login while locked gave 401, not 423, so 84.51 stays PARTIAL on S09 for the owner's answer | `docs/TODO.md`, this file |
 | 2026-11-26 | 84.51 (S09) | Owner kept 401 for login on a locked account, so an outsider cannot tell the account is locked; the running-API lockout and unlock check passed | `docs/TODO.md`, this file |

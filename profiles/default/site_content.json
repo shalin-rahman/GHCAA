@@ -1,0 +1,47 @@
+[
+  {
+    "Id": 1,
+    "Key": "about-origin",
+    "Group": "about",
+    "Title": "The Institution and Its Origin",
+    "BodyHtml": "<p>Describe how the institution began here: when it opened, who founded it and why.</p>",
+    "DisplayOrder": 1,
+    "IsActive": true
+  },
+  {
+    "Id": 6,
+    "Key": "about-college-today",
+    "Group": "about",
+    "Title": "The Institution Today",
+    "BodyHtml": "<p>Describe the institution as it is today: where it is, what it teaches and how large it is.</p>",
+    "DisplayOrder": 2,
+    "IsActive": true
+  },
+  {
+    "Id": 2,
+    "Key": "about-association",
+    "Group": "about",
+    "Title": "The Association",
+    "BodyHtml": "<p>Describe the alumni association here: when it was founded and who may join.</p>",
+    "DisplayOrder": 3,
+    "IsActive": true
+  },
+  {
+    "Id": 4,
+    "Key": "about-objectives",
+    "Group": "about",
+    "Title": "What We Do",
+    "BodyHtml": "<p>In practice, the Association's work falls into four areas.</p><ul><li><strong>Connection</strong>: keeping alumni in touch.</li><li><strong>Students</strong>: supporting those studying today.</li><li><strong>Welfare</strong>: looking after members in difficulty.</li><li><strong>Heritage</strong>: safeguarding the institution's history.</li></ul>",
+    "DisplayOrder": 5,
+    "IsActive": true
+  },
+  {
+    "Id": 5,
+    "Key": "contact-intro",
+    "Group": "contact",
+    "Title": "Get in Touch",
+    "BodyHtml": "<p>Reach us by email, phone or the form below and a member of the Executive Committee will respond.</p>",
+    "DisplayOrder": 1,
+    "IsActive": true
+  }
+]

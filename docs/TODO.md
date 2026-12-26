@@ -839,7 +839,7 @@ anything is actually missing; flagged as needs-verification, not a confirmed gap
 
 ### PHASE A: PROFILE PACK FOUNDATION (blocking, no user-visible change)
 
-62.2 [PARTIAL 2026-09-16] **Priority: P2 | Depends on: none.** `org-config.json` and `seo.json` and `site-content.json` (hyphen-named)
+62.2 [DONE 2026-12-27] **Priority: P2 | Depends on: none.** `org-config.json` and `seo.json` and `site-content.json` (hyphen-named)
 now exist for both `profiles/default/` and `profiles/ghc/` — `seo.json` drives
 `scripts/apply-brand.mjs`'s SEO meta tags, `site-content.json` drives
 `scripts/generate-site-content.mjs` → `site-content.generated.ts`. `documents.json`'s governing-
@@ -854,6 +854,15 @@ exist yet is the premature-abstraction risk the project's own rule warns against
   - **Plan, 2026-10-14 (round 2).** Session N9 writes the remaining profile files. Plan: `docs/specs/023-election-ballot-secrecy-and-standards/delivery-plan.md`, Fast track.
   - **Review, 2026-10-14.** Priority added (P2), session N9. `constitution.json` exists in `profiles/default/` only; N9 writes the GHC copy.
   - **Card note, 2026-11-20.** Membership tiers and governance files are dropped from this item: nothing reads them. Card S79 writes the rest.
+  - **Card S79, 2026-12-27.** Both packs now have `email_templates.json`, `themes.json`, `site_content.json` and
+    `constitution.json`. The default `site_content.json` holds neutral text (owner's answer), because the shared
+    seed text names Haraganga College. The GHC files are copies of the shared seed. `membership-tiers.json` and
+    `governance.json` are dropped: nothing reads them.
+  - Not changed: the GHC About text is still in the `InitialBaseline` migration, so a fresh default install on
+    PostgreSQL gets it until an admin edits it. Scaffold future migrations with `ORG_PROFILE=ghc`, or they pick
+    up the neutral text.
+
+**Evidence:** in the .NET 9 SDK container, 2026-12-27: `--filter "FullyQualifiedName~ProfilePack|FullyQualifiedName~InstitutionProfileProvider"` 28 of 28; full `GHCAA.Tests` 2400 passed, 0 failed, 1 skipped. No separate code-reviewer pass.
 
 ### PHASE B: API DE-BRANDING
 
