@@ -83,7 +83,7 @@ jobs:
           # durable copy and release assets do not count against the artifact quota.
           retention-days: 1
       - name: Upload to TestFlight
-        uses: apple-actions/upload-testflight-build@54dc215b4cd5529730db39f11c84efdb71414e07 # v1
+        uses: apple-actions/upload-testflight-build@665328adbecbc3ad929d3da710696d928b8a7ba9 # v5.9.0
         with:
           app-path: GHCAA.Mobile/build/ios/ipa/*.ipa
           issuer-id: ${{ env.APP_STORE_ISSUER_ID }}
