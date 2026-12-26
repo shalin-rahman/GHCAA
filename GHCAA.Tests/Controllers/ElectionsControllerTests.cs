@@ -397,6 +397,35 @@ namespace GHCAA.Tests.Controllers
 
         [Test]
         [Category("FR-39")]
+        public async Task ConfirmKeyCopy_MapsServiceReplies()
+        {
+            SetUserContext(_controller, userId: 10, role: "ElectionOfficial");
+            _electionServiceMock.SetupSequence(x => x.ConfirmKeyCopyAsync(1, 10, It.IsAny<CancellationToken>()))
+                                .ReturnsAsync((string?)null)
+                                .ReturnsAsync(Constants.Elections.Replies.AlreadyRecorded)
+                                .ReturnsAsync(Constants.Elections.Replies.NotAHolder)
+                                .ReturnsAsync(Constants.Elections.Replies.NotFound);
+
+            Assert.That(await _controller.ConfirmKeyCopy(1, CancellationToken.None), Is.InstanceOf<NoContentResult>());
+            Assert.That(((ObjectResult)await _controller.ConfirmKeyCopy(1, CancellationToken.None)).StatusCode, Is.EqualTo(409));
+            Assert.That(((ObjectResult)await _controller.ConfirmKeyCopy(1, CancellationToken.None)).StatusCode, Is.EqualTo(403));
+            Assert.That(await _controller.ConfirmKeyCopy(1, CancellationToken.None), Is.InstanceOf<NotFoundResult>());
+        }
+
+        [Test]
+        [Category("FR-39")]
+        public async Task KeyCopies_ReturnsTheServiceList()
+        {
+            var copies = new List<ElectionKeyCopyDto> { new(4, "Holder", DateTime.UtcNow, null, null) };
+            _electionServiceMock.Setup(x => x.GetKeyCopiesAsync(1, It.IsAny<CancellationToken>())).ReturnsAsync(copies);
+
+            var result = await _controller.KeyCopies(1, CancellationToken.None);
+
+            Assert.That(((OkObjectResult)result).Value, Is.EqualTo(copies));
+        }
+
+        [Test]
+        [Category("FR-39")]
         public async Task TrackingCodes_TestElection_Returns404()
         {
             _electionServiceMock.Setup(x => x.IsTestAsync(1, It.IsAny<CancellationToken>())).ReturnsAsync(true);
@@ -855,7 +884,7 @@ namespace GHCAA.Tests.Controllers
         public async Task SetPhase_PollingNotReady_NamesTheUnmetItems_AndLeavesOutAdvisory()
         {
             SetUserContext(_controller, userId: 7);
-            _approvalServiceMock.Setup(x => x.RunOrRequestAsync(3, Enums.ElectionApprovalAction.OpenPolling, 7, It.IsAny<IReadOnlyCollection<string>>(), null, It.IsAny<CancellationToken>()))
+            _approvalServiceMock.Setup(x => x.RunOrRequestAsync(3, Enums.ElectionApprovalAction.OpenPolling, 7, It.IsAny<IReadOnlyCollection<string>>(), null, null, It.IsAny<CancellationToken>()))
                                 .ReturnsAsync(new ElectionApprovalRunResult(false, Constants.Elections.Replies.PollingNotReady, null));
             _electionServiceMock.Setup(x => x.GetReadinessAsync(3, It.IsAny<CancellationToken>())).ReturnsAsync(PartlyReady);
 
@@ -869,7 +898,7 @@ namespace GHCAA.Tests.Controllers
         public async Task Declare_Refused_SaysWhy(string error, int status, string detail)
         {
             SetUserContext(_controller, userId: 7);
-            _approvalServiceMock.Setup(x => x.RunOrRequestAsync(3, Enums.ElectionApprovalAction.Declare, 7, It.IsAny<IReadOnlyCollection<string>>(), null, It.IsAny<CancellationToken>()))
+            _approvalServiceMock.Setup(x => x.RunOrRequestAsync(3, Enums.ElectionApprovalAction.Declare, 7, It.IsAny<IReadOnlyCollection<string>>(), null, null, It.IsAny<CancellationToken>()))
                                 .ReturnsAsync(new ElectionApprovalRunResult(false, error, null));
 
             var result = (ObjectResult)await _controller.Declare(3, CancellationToken.None);
@@ -898,7 +927,7 @@ namespace GHCAA.Tests.Controllers
         public async Task Declare_CommitteeRefused_Returns409WithCode()
         {
             SetUserContext(_controller, userId: 7);
-            _approvalServiceMock.Setup(x => x.RunOrRequestAsync(3, Enums.ElectionApprovalAction.Declare, 7, It.IsAny<IReadOnlyCollection<string>>(), null, It.IsAny<CancellationToken>()))
+            _approvalServiceMock.Setup(x => x.RunOrRequestAsync(3, Enums.ElectionApprovalAction.Declare, 7, It.IsAny<IReadOnlyCollection<string>>(), null, null, It.IsAny<CancellationToken>()))
                                 .ThrowsAsync(new GHCAA.Domain.RequestConflictException("Member 1 is held by A. End their term first."));
 
             AssertCommitteeRefused(await _controller.Declare(3, CancellationToken.None));

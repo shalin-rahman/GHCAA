@@ -517,6 +517,31 @@ public sealed class ElectionsController(
         };
     }
 
+    /// <summary>37.14a: a named key holder confirms they hold their copy. The service checks the caller is that holder.</summary>
+    [HttpPost("{id:int}/key-copy/confirm")]
+    [Authorize(Policy = Policies.ElectionStaff)]
+    [GHCAA.API.Filters.RequireStepUp]
+    public async Task<IActionResult> ConfirmKeyCopy(int id, CancellationToken ct)
+    {
+        if (!int.TryParse(this.CurrentUserIdRaw(), out var userId))
+            return Unauthorized();
+        return await service.ConfirmKeyCopyAsync(id, userId, ct) switch
+        {
+            null => NoContent(),
+            Elections.Replies.NotFound => NotFound(),
+            Elections.Replies.AlreadyRecorded => Problem(detail: "You have already confirmed your key copy.", statusCode: StatusCodes.Status409Conflict),
+            Elections.Replies.HolderConflict => Problem(detail: "A candidate, proposer or seconder cannot hold a key copy.", statusCode: StatusCodes.Status409Conflict),
+            _ => Problem(detail: "Only a named key holder can confirm a key copy.", statusCode: StatusCodes.Status403Forbidden),
+        };
+    }
+
+    /// <summary>37.14a: who holds a key copy and who has confirmed.</summary>
+    [HttpGet("{id:int}/key-copies")]
+    [Authorize(Policy = Policies.ElectionStaff)]
+    [GHCAA.API.Filters.RequireElectionPermission(ElectionPermission.SetBallotKey)]
+    public async Task<IActionResult> KeyCopies(int id, CancellationToken ct) =>
+        Ok(await service.GetKeyCopiesAsync(id, ct));
+
     /// <summary>Spec 023 (37.12f): a second person agrees, and the stored step runs.</summary>
     [HttpPost("approvals/{approvalId:int}/approve")]
     [Authorize(Policy = Policies.ElectionStaff)]
@@ -696,7 +721,15 @@ public sealed class ElectionsController(
         "target-not-live" => Problem(detail: "This official is no longer active, so there is nothing to revoke.", statusCode: StatusCodes.Status409Conflict),
         "phase-closed" => Problem(detail: "The key cannot change once polling has opened.", statusCode: StatusCodes.Status400BadRequest),
         "invalid-key" => Problem(detail: "The stored key is not valid.", statusCode: StatusCodes.Status400BadRequest),
+        Elections.Replies.HolderCountWrong => Problem(detail: "The key holders no longer match the configured number.", statusCode: StatusCodes.Status400BadRequest),
+        Elections.Replies.HolderDuplicate => Problem(detail: "A key holder can be named only once.", statusCode: StatusCodes.Status400BadRequest),
+        Elections.Replies.HolderNotAppointed => Problem(detail: "Each key holder needs a live appointment in this election.", statusCode: StatusCodes.Status400BadRequest),
+        Elections.Replies.HolderConflict => Problem(detail: "A candidate, proposer or seconder cannot hold a key copy.", statusCode: StatusCodes.Status400BadRequest),
         "period-has-members" => Problem(detail: "The EC period this election fills already has committee members. Remove them before declaring.", statusCode: StatusCodes.Status409Conflict),
+        Elections.Replies.PollingClosed => Problem(detail: "Polling closed before this extension was approved, so it cannot be applied.", statusCode: StatusCodes.Status409Conflict),
+        Elections.Replies.ExtensionCountUsed => Problem(detail: "This election has used all its polling extensions. Follow \"Void and rerun an election\" in the officials handbook.", statusCode: StatusCodes.Status409Conflict),
+        Elections.Replies.WrongPhase => Problem(detail: "Polling is no longer open, so this extension cannot be applied.", statusCode: StatusCodes.Status409Conflict),
+        Elections.Replies.ExtensionTooLong => Problem(detail: "The extension is longer than this election allows.", statusCode: StatusCodes.Status400BadRequest),
         Elections.Replies.PollingNotReady => this.ProblemWithCode(ErrorCodes.PollingNotReady, "Polling cannot open until every readiness item is met.", StatusCodes.Status400BadRequest),
         _ => Problem(detail: "The election is not ready for this step.", statusCode: StatusCodes.Status400BadRequest),
     };

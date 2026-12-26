@@ -74,6 +74,12 @@ After replacement:
 Once polling has opened the app refuses a key change. A lost or leaked key at that point is handled
 as an incident, not a replacement.
 
+## Key holders and copies
+
+When the key is set or replaced, the request names the key holders. The number must match the key copy count in the election settings (default 2). Each holder is a different official with a live appointment in this election. A candidate, proposer or seconder cannot hold a copy.
+
+Each holder confirms their own copy once they have it. Nobody can confirm for another holder. Polling does not open until every copy is confirmed, and the readiness list shows `key-copies` until then. Replacing the key clears the old copy rows, so the new holders confirm again. Recording the key as destroyed marks every copy destroyed.
+
 ## Using the key at the count
 
 At Counting, the officer uploads the file once. The count needs a second official's approval, and that

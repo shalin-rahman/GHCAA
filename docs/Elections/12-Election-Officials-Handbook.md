@@ -771,7 +771,7 @@ Watch steps
 Extending polling: the Chief Commissioner can extend an open poll by up to 24 hours at a time, at most
 twice. It needs a written reason, a second approver and the step-up check, and it works only while
 polling is open. Voters are told each time and the extension is written to the audit history. A third
-extension is a level 3 incident: the election is void and is run again.
+extension is a level 3 incident: the election is void and is run again (see "Void and rerun an election" in section 10).
 
 If an official must be removed while the rules are frozen, use the emergency revoke:
 
@@ -963,6 +963,19 @@ polling may pause (A, B and C).
 | E | Poll stopped or service down | The Technical Administrator records the time. The Commission decides on an extension or a hand ballot using `04-Election-Manual-Ballot.md`. |
 
 The table is a summary. The authoritative text is `09-Election-Security-and-Compliance.md`, which this table follows.
+
+## Void and rerun an election
+
+Use this when polling has used all its extensions and the problem is not solved. The system refuses a
+further extension and names this section.
+
+1. The Chief Commissioner records a level 3 incident in the Incident Register, with the reason and the
+   times polling opened and was extended.
+2. The Commission and the Executive Committee decide that the election is void. Nobody reads or counts
+   the ballots cast.
+3. The Chief Commissioner announces the decision to the members and sets new dates.
+4. A new election is created and run from the start. Delete the key file of the voided election on the
+   same day, as in procedure D.
 
 ---
 

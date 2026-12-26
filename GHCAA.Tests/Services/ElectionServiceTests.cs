@@ -765,6 +765,23 @@ public sealed class ElectionServiceTests : TestBase
     }
 
     [Test]
+    [Category("FR-39")]
+    public async Task KeyDestroyed_MarksEveryCopyDestroyed()
+    {
+        var (service, id, _) = await DeclaredPollAsync();
+        var holders = await HolderIdsAsync(id);
+        _context.ElectionKeyCopies.AddRange(holders.Select(h => new ElectionKeyCopy { ElectionId = id, HolderAppointmentId = h, RecordedAt = DateTime.UtcNow, ConfirmedAt = DateTime.UtcNow }));
+        await _context.SaveChangesAsync();
+        await service.DeclareAsync(id);
+        await SetRecountWindowEndsAsync(id, DateTime.UtcNow.AddDays(-1));
+
+        (await service.RecordKeyDestroyedAsync(id, 7)).Should().BeNull();
+
+        _context.ChangeTracker.Clear();
+        _context.ElectionKeyCopies.Where(x => x.ElectionId == id).Should().OnlyContain(x => x.DestroyedAt != null);
+    }
+
+    [Test]
     [Category("FR-50")]
     public async Task KeyDestroyed_IndexRefusesASecondRowForTheSameElection()
     {
@@ -1065,6 +1082,174 @@ public sealed class ElectionServiceTests : TestBase
         _context.ElectionAppointments.AsNoTracking().Single(x => x.Id == appointmentId).ExpiresAt.Should().Be(fixedExpiry);
     }
 
+    private async Task<List<int>> HolderIdsAsync(int electionId, int count = 2)
+    {
+        var ids = new List<int>();
+        for (var i = 0; i < count; i++)
+            ids.Add(await AddLiveAppointmentAsync(electionId, null));
+        return ids;
+    }
+
+    private async Task ConfirmAllCopiesAsync(int electionId)
+    {
+        foreach (var copy in _context.ElectionKeyCopies.Where(x => x.ElectionId == electionId))
+            copy.ConfirmedAt = DateTime.UtcNow;
+        await _context.SaveChangesAsync();
+    }
+
+    private async Task<(PollingElection Poll, List<int> Holders, ElectionService Service)> CampaignWithHoldersAsync()
+    {
+        var poll = await CreatePollingElectionAsync(voters: 1);
+        var holders = await HolderIdsAsync(poll.Election.Id);
+        _context.Elections.Single(x => x.Id == poll.Election.Id).Phase = ElectionPhase.Campaign;
+        await _context.SaveChangesAsync();
+        return (poll, holders, new ElectionService(_context));
+    }
+
+    private int HolderUser(int appointmentId) => _context.ElectionAppointments.AsNoTracking().Single(x => x.Id == appointmentId).UserId;
+
+    [Test]
+    [Category("FR-39")]
+    public async Task SetBallotKey_WrongHolderCount_Refused()
+    {
+        var (poll, holders, service) = await CampaignWithHoldersAsync();
+
+        (await service.SetBallotKeyAsync(poll.Election.Id, OfficerPublicKey, holders.Take(1).ToList())).Error.Should().Be(Constants.Elections.Replies.HolderCountWrong);
+        (await service.SetBallotKeyAsync(poll.Election.Id, OfficerPublicKey, null)).Error.Should().Be(Constants.Elections.Replies.HolderCountWrong);
+    }
+
+    [Test]
+    [Category("FR-39")]
+    public async Task SetBallotKey_SameHolderTwice_Refused()
+    {
+        var (poll, holders, service) = await CampaignWithHoldersAsync();
+
+        (await service.SetBallotKeyAsync(poll.Election.Id, OfficerPublicKey, [holders[0], holders[0]])).Error.Should().Be(Constants.Elections.Replies.HolderDuplicate);
+    }
+
+    [Test]
+    [Category("FR-39")]
+    public async Task SetBallotKey_HolderWithoutLiveAppointment_Refused()
+    {
+        var (poll, holders, service) = await CampaignWithHoldersAsync();
+        _context.ElectionAppointments.Single(x => x.Id == holders[1]).RevokedAt = DateTime.UtcNow;
+        await _context.SaveChangesAsync();
+
+        (await service.SetBallotKeyAsync(poll.Election.Id, OfficerPublicKey, holders)).Error.Should().Be(Constants.Elections.Replies.HolderNotAppointed);
+        (await service.SetBallotKeyAsync(poll.Election.Id, OfficerPublicKey, [holders[0], 999999])).Error.Should().Be(Constants.Elections.Replies.HolderNotAppointed);
+    }
+
+    [Test]
+    [Category("FR-39")]
+    public async Task SetBallotKey_HolderIsCandidate_Refused()
+    {
+        var (poll, holders, service) = await CampaignWithHoldersAsync();
+        _context.ElectionAppointments.Single(x => x.Id == holders[0]).MemberId = poll.Nominations[0].CandidateMemberId;
+        await _context.SaveChangesAsync();
+
+        (await service.SetBallotKeyAsync(poll.Election.Id, OfficerPublicKey, holders)).Error.Should().Be(Constants.Elections.Replies.HolderConflict);
+    }
+
+    [Test]
+    [Category("FR-39")]
+    public async Task SetBallotKey_Replace_ClearsOldCopies()
+    {
+        var (poll, holders, service) = await CampaignWithHoldersAsync();
+        (await service.SetBallotKeyAsync(poll.Election.Id, OfficerPublicKey, holders)).Success.Should().BeTrue();
+        await ConfirmAllCopiesAsync(poll.Election.Id);
+
+        using var other = RSA.Create(3072);
+        (await service.SetBallotKeyAsync(poll.Election.Id, Convert.ToBase64String(other.ExportSubjectPublicKeyInfo()), holders)).Success.Should().BeTrue();
+
+        var copies = await service.GetKeyCopiesAsync(poll.Election.Id);
+        copies.Should().HaveCount(2).And.OnlyContain(x => x.ConfirmedAt == null);
+    }
+
+    [Test]
+    [Category("FR-39")]
+    public async Task ConfirmKeyCopy_NotAHolder_Refused()
+    {
+        var (poll, holders, service) = await CampaignWithHoldersAsync();
+        (await service.SetBallotKeyAsync(poll.Election.Id, OfficerPublicKey, holders)).Success.Should().BeTrue();
+
+        (await service.ConfirmKeyCopyAsync(poll.Election.Id, 987654)).Should().Be(Constants.Elections.Replies.NotAHolder);
+        (await service.ConfirmKeyCopyAsync(404404, 1)).Should().Be(Constants.Elections.Replies.NotFound);
+    }
+
+    [Test]
+    [Category("FR-39")]
+    public async Task ConfirmKeyCopy_Twice_Refused()
+    {
+        var (poll, holders, service) = await CampaignWithHoldersAsync();
+        (await service.SetBallotKeyAsync(poll.Election.Id, OfficerPublicKey, holders)).Success.Should().BeTrue();
+        var holderUser = HolderUser(holders[0]);
+
+        (await service.ConfirmKeyCopyAsync(poll.Election.Id, holderUser)).Should().BeNull();
+        (await service.ConfirmKeyCopyAsync(poll.Election.Id, holderUser)).Should().Be(Constants.Elections.Replies.AlreadyRecorded);
+        _context.ElectionAuditEntries.Count(x => x.Action == Constants.Elections.AuditActions.KeyCopyConfirmed).Should().Be(1);
+    }
+
+    [Test]
+    [Category("FR-39")]
+    public async Task ConfirmKeyCopy_RevokedHolder_Refused()
+    {
+        var (poll, holders, service) = await CampaignWithHoldersAsync();
+        (await service.SetBallotKeyAsync(poll.Election.Id, OfficerPublicKey, holders)).Success.Should().BeTrue();
+        _context.ElectionAppointments.Single(x => x.Id == holders[0]).RevokedAt = DateTime.UtcNow;
+        await _context.SaveChangesAsync();
+
+        (await service.ConfirmKeyCopyAsync(poll.Election.Id, HolderUser(holders[0]))).Should().Be(Constants.Elections.Replies.NotAHolder);
+    }
+
+    [Test]
+    [Category("FR-39")]
+    public async Task Readiness_ConfirmedCopyOfRevokedHolder_NoLongerCounts()
+    {
+        var (poll, holders, service) = await CampaignWithHoldersAsync();
+        (await service.SetBallotKeyAsync(poll.Election.Id, OfficerPublicKey, holders)).Success.Should().BeTrue();
+        foreach (var h in holders)
+            (await service.ConfirmKeyCopyAsync(poll.Election.Id, HolderUser(h))).Should().BeNull();
+        async Task<bool> MetAsync() => (await service.GetReadinessAsync(poll.Election.Id))!.Items.Single(x => x.Key == Constants.Elections.Readiness.KeyCopies).Met;
+        (await MetAsync()).Should().BeTrue();
+
+        _context.ElectionAppointments.Single(x => x.Id == holders[0]).RevokedAt = DateTime.UtcNow;
+        await _context.SaveChangesAsync();
+
+        (await MetAsync()).Should().BeFalse();
+    }
+
+    [Test]
+    [Category("FR-39")]
+    public async Task Readiness_ListsKeyCopiesUntilAllConfirmed()
+    {
+        var (poll, holders, service) = await CampaignWithHoldersAsync();
+        (await service.SetBallotKeyAsync(poll.Election.Id, OfficerPublicKey, holders)).Success.Should().BeTrue();
+        async Task<bool> MetAsync() => (await service.GetReadinessAsync(poll.Election.Id))!.Items.Single(x => x.Key == Constants.Elections.Readiness.KeyCopies).Met;
+        (await MetAsync()).Should().BeFalse();
+
+        foreach (var h in holders)
+            (await service.ConfirmKeyCopyAsync(poll.Election.Id, HolderUser(h))).Should().BeNull();
+
+        (await MetAsync()).Should().BeTrue();
+    }
+
+    [Test]
+    [Category("FR-39")]
+    public async Task SetPhase_Polling_RefusedUntilCopiesConfirmed()
+    {
+        var (poll, holders, service) = await CampaignWithHoldersAsync();
+        var order = 1;
+        foreach (var n in _context.Nominations.Where(x => x.ElectionId == poll.Election.Id))
+            n.BallotOrder = order++;
+        await _context.SaveChangesAsync();
+        await AttestAllAsync(service, poll.Election.Id);
+        (await service.SetBallotKeyAsync(poll.Election.Id, OfficerPublicKey, holders)).Success.Should().BeTrue();
+
+        (await service.SetPhaseAsync(poll.Election.Id, ElectionPhase.Polling)).Should().BeFalse();
+        await ConfirmAllCopiesAsync(poll.Election.Id);
+        (await service.SetPhaseAsync(poll.Election.Id, ElectionPhase.Polling)).Should().BeTrue();
+    }
+
     private async Task<int> AddLiveAppointmentAsync(int electionId, DateTime? expiresAt)
     {
         var persona = new ElectionPersona { Name = "Scrutineer " + Guid.NewGuid(), GroupName = "Officials", Description = "d", DeclarationText = "d", IsActive = true };
@@ -1084,13 +1269,15 @@ public sealed class ElectionServiceTests : TestBase
     public async Task SetPhaseAsync_WillNotOpenPollingWithoutAKey()
     {
         var poll = await CreatePollingElectionAsync(voters: 1);
-        poll.Election.BallotPublicKey = null;
+        var holders = await HolderIdsAsync(poll.Election.Id);
+        _context.Elections.Single(x => x.Id == poll.Election.Id).BallotPublicKey = null;
         var service = await BackToCampaignAsync(poll);
 
         await AttestAllAsync(service, poll.Election.Id);
 
         (await service.SetPhaseAsync(poll.Election.Id, ElectionPhase.Polling)).Should().BeFalse();
-        (await service.SetBallotKeyAsync(poll.Election.Id, OfficerPublicKey)).Success.Should().BeTrue();
+        (await service.SetBallotKeyAsync(poll.Election.Id, OfficerPublicKey, holders)).Success.Should().BeTrue();
+        await ConfirmAllCopiesAsync(poll.Election.Id);
         _context.ElectionAuditEntries.Select(x => x.Action).Should().Contain(Constants.Elections.AuditActions.BallotKeySet);
         (await service.SetPhaseAsync(poll.Election.Id, ElectionPhase.Polling)).Should().BeTrue();
     }
@@ -1227,15 +1414,16 @@ public sealed class ElectionServiceTests : TestBase
     public async Task SetBallotKeyAsync_RefusesAWeakKeyAndAnyChangeOncePollingOpens()
     {
         var poll = await CreatePollingElectionAsync(voters: 1);
+        var holders = await HolderIdsAsync(poll.Election.Id);
         var service = new ElectionService(_context);
         using var weak = RSA.Create(2048);
 
-        (await service.SetBallotKeyAsync(poll.Election.Id, OfficerPublicKey)).Error.Should().Be("phase-closed");
-        poll.Election.Phase = ElectionPhase.Scrutiny;
+        (await service.SetBallotKeyAsync(poll.Election.Id, OfficerPublicKey, holders)).Error.Should().Be("phase-closed");
+        _context.Elections.Single(x => x.Id == poll.Election.Id).Phase = ElectionPhase.Scrutiny;
         await _context.SaveChangesAsync();
-        (await service.SetBallotKeyAsync(poll.Election.Id, Convert.ToBase64String(weak.ExportSubjectPublicKeyInfo()))).Error.Should().Be("invalid-key");
-        (await service.SetBallotKeyAsync(poll.Election.Id, "junk")).Error.Should().Be("invalid-key");
-        var ok = await service.SetBallotKeyAsync(poll.Election.Id, OfficerPublicKey);
+        (await service.SetBallotKeyAsync(poll.Election.Id, Convert.ToBase64String(weak.ExportSubjectPublicKeyInfo()), holders)).Error.Should().Be("invalid-key");
+        (await service.SetBallotKeyAsync(poll.Election.Id, "junk", holders)).Error.Should().Be("invalid-key");
+        var ok = await service.SetBallotKeyAsync(poll.Election.Id, OfficerPublicKey, holders);
         ok.Fingerprint.Should().Be(BallotSeal.PrivateKeyFingerprint(OfficerKey));
     }
 
@@ -1243,11 +1431,12 @@ public sealed class ElectionServiceTests : TestBase
     public async Task SetBallotKeyAsync_SavesTheKeyAndItsAuditRowTogether()
     {
         var poll = await CreatePollingElectionAsync(voters: 1);
-        poll.Election.Phase = ElectionPhase.Scrutiny;
+        var holders = await HolderIdsAsync(poll.Election.Id);
+        _context.Elections.Single(x => x.Id == poll.Election.Id).Phase = ElectionPhase.Scrutiny;
         await _context.SaveChangesAsync();
 
         using var other = RSA.Create(3072);
-        var result = await new ElectionService(_context).SetBallotKeyAsync(poll.Election.Id, Convert.ToBase64String(other.ExportSubjectPublicKeyInfo()));
+        var result = await new ElectionService(_context).SetBallotKeyAsync(poll.Election.Id, Convert.ToBase64String(other.ExportSubjectPublicKeyInfo()), holders);
 
         result.Success.Should().BeTrue();
         _context.ChangeTracker.Clear();
@@ -1260,14 +1449,15 @@ public sealed class ElectionServiceTests : TestBase
     public async Task SetBallotKeyAsync_JoinsAnOuterTransactionAndLeavesNothingWhenItRollsBack()
     {
         var poll = await CreatePollingElectionAsync(voters: 1);
-        poll.Election.Phase = ElectionPhase.Scrutiny;
+        var holders = await HolderIdsAsync(poll.Election.Id);
+        _context.Elections.Single(x => x.Id == poll.Election.Id).Phase = ElectionPhase.Scrutiny;
         await _context.SaveChangesAsync();
 
         var before = poll.Election.BallotKeyFingerprint;
         using var other = RSA.Create(3072);
         await using (var outer = await _context.Database.BeginTransactionAsync())
         {
-            (await new ElectionService(_context).SetBallotKeyAsync(poll.Election.Id, Convert.ToBase64String(other.ExportSubjectPublicKeyInfo()))).Success.Should().BeTrue();
+            (await new ElectionService(_context).SetBallotKeyAsync(poll.Election.Id, Convert.ToBase64String(other.ExportSubjectPublicKeyInfo()), holders)).Success.Should().BeTrue();
             await outer.RollbackAsync();
         }
 
@@ -2730,8 +2920,31 @@ public sealed class ElectionServiceTests : TestBase
     private async Task<ElectionService> BackToCampaignAsync(PollingElection poll)
     {
         poll.Election.Phase = ElectionPhase.Campaign;
+        _context.Elections.Single(x => x.Id == poll.Election.Id).Phase = ElectionPhase.Campaign;
         for (var i = 0; i < poll.Nominations.Length; i++)
+        {
             poll.Nominations[i].BallotOrder = i + 1;
+            var id = poll.Nominations[i].Id;
+            _context.Nominations.Single(x => x.Id == id).BallotOrder = i + 1;
+        }
+        // Confirmed key copies, so a readiness test sees only the item it targets as unmet.
+        if (!_context.ElectionKeyCopies.Any(x => x.ElectionId == poll.Election.Id))
+        {
+            await _context.SaveChangesAsync();
+            var persona = new ElectionPersona { Name = "Holder " + Guid.NewGuid(), GroupName = "Officials", Description = "d", DeclarationText = "d", IsActive = true };
+            _context.ElectionPersonas.Add(persona);
+            await _context.SaveChangesAsync();
+            for (var i = 0; i < new ElectionSettingsDto().KeyCopyCount; i++)
+            {
+                var user = new User { Username = "holder-" + Guid.NewGuid(), PasswordHash = "x" };
+                _context.Users.Add(user);
+                await _context.SaveChangesAsync();
+                var appointment = new ElectionAppointment { ElectionId = poll.Election.Id, PersonaId = persona.Id, UserId = user.Id, DisplayName = "h", Email = "h@example.com", AppointedByUserId = user.Id, AppointedAt = DateTime.UtcNow, AcceptedAt = DateTime.UtcNow, DeclarationSignedAt = DateTime.UtcNow };
+                _context.ElectionAppointments.Add(appointment);
+                await _context.SaveChangesAsync();
+                _context.ElectionKeyCopies.Add(new ElectionKeyCopy { ElectionId = poll.Election.Id, HolderAppointmentId = appointment.Id, RecordedAt = DateTime.UtcNow, ConfirmedAt = DateTime.UtcNow });
+            }
+        }
         await _context.SaveChangesAsync();
         return new ElectionService(_context);
     }
@@ -2898,5 +3111,100 @@ public sealed class ElectionServiceTests : TestBase
 
         ballot!.Seats.Should().BeEmpty();
         _context.ElectionResults.Should().BeEmpty();
+    }
+
+    [TestCase(0, "Because the roll was slow", Constants.Elections.Replies.ExtensionHoursInvalid)]
+    [TestCase(25, "Because the roll was slow", Constants.Elections.Replies.ExtensionTooLong)]
+    [TestCase(2, " ", Constants.Elections.Replies.ExtensionReasonRequired)]
+    [Category("FR-39")]
+    public async Task CheckPollingExtension_BadInput_Refused(int hours, string reason, string expected)
+    {
+        var poll = await CreatePollingElectionAsync(1);
+
+        (await new ElectionService(_context).CheckPollingExtensionAsync(poll.Election.Id, hours, reason)).Should().Be(expected);
+    }
+
+    [Test]
+    [Category("FR-39")]
+    public async Task CheckPollingExtension_NotInPolling_Refused()
+    {
+        var poll = await CreatePollingElectionAsync(1);
+        _context.Elections.Single(x => x.Id == poll.Election.Id).Phase = ElectionPhase.Campaign;
+        await _context.SaveChangesAsync();
+
+        (await new ElectionService(_context).CheckPollingExtensionAsync(poll.Election.Id, 2, "Slow roll")).Should().Be(Constants.Elections.Replies.WrongPhase);
+    }
+
+    [Test]
+    [Category("FR-39")]
+    public async Task CheckPollingExtension_AfterClose_Refused()
+    {
+        var poll = await CreatePollingElectionAsync(1);
+        _context.Elections.Single(x => x.Id == poll.Election.Id).PollingClosesOn = DateTime.UtcNow.AddMinutes(-1);
+        await _context.SaveChangesAsync();
+
+        (await new ElectionService(_context).CheckPollingExtensionAsync(poll.Election.Id, 2, "Slow roll")).Should().Be(Constants.Elections.Replies.PollingClosed);
+    }
+
+    [Test]
+    [Category("FR-39")]
+    public async Task CheckPollingExtension_CountUsedUp_Refused()
+    {
+        var poll = await CreatePollingElectionAsync(1);
+        var e = _context.Elections.Single(x => x.Id == poll.Election.Id);
+        e.PollingExtensionCount = 2;
+        await _context.SaveChangesAsync();
+
+        (await new ElectionService(_context).CheckPollingExtensionAsync(poll.Election.Id, 2, "Slow roll")).Should().Be(Constants.Elections.Replies.ExtensionCountUsed);
+    }
+
+    [Test]
+    [Category("FR-39")]
+    public async Task ExtendPolling_MovesCloseCountsAndAuditsApproval()
+    {
+        var poll = await CreatePollingElectionAsync(1);
+        var before = _context.Elections.Single(x => x.Id == poll.Election.Id).PollingClosesOn;
+
+        var error = await new ElectionService(_context).ExtendPollingAsync(poll.Election.Id, 3, "Slow roll", 1);
+
+        error.Should().BeNull();
+        var e = _context.Elections.AsNoTracking().Single(x => x.Id == poll.Election.Id);
+        e.PollingClosesOn.Should().Be(before.AddHours(3));
+        e.PollingExtensionCount.Should().Be(1);
+        _context.ElectionAuditEntries.Any(x => x.ElectionId == poll.Election.Id && x.Action == Constants.Elections.AuditActions.PollingExtensionApproved).Should().BeTrue();
+    }
+
+    [Test]
+    [Category("FR-39")]
+    public async Task ExtendPolling_SendsOneNoticePerEligibleVoter()
+    {
+        var poll = await CreatePollingElectionAsync(3);
+        var notifications = new Mock<INotificationService>();
+        var service = new ElectionService(_context, notifications: notifications.Object);
+
+        (await service.ExtendPollingAsync(poll.Election.Id, 2, "Slow roll", 1)).Should().BeNull();
+        notifications.Invocations.Should().BeEmpty();
+        await service.NotifyPollingExtensionAsync(poll.Election.Id);
+
+        var eligible = _context.VoterRolls.Count(x => x.ElectionId == poll.Election.Id && x.IsEligible);
+        notifications.Verify(n => n.CreateNotificationAsync(It.IsAny<int>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<NotificationType>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Exactly(eligible));
+    }
+
+    [Test]
+    [Category("FR-39")]
+    public async Task Vote_AfterOldCloseWithinExtension_Accepted()
+    {
+        var poll = await CreatePollingElectionAsync(1);
+        var e = _context.Elections.Single(x => x.Id == poll.Election.Id);
+        e.PollingClosesOn = DateTime.UtcNow.AddMinutes(-30);
+        e.PollingExtensionCount = 1;
+        await _context.SaveChangesAsync();
+        var service = new ElectionService(_context);
+        (await service.CastBallotAsync(poll.Election.Id, poll.Voters[0].Id, poll.BallotFor(0))).Success.Should().BeFalse();
+
+        e.PollingClosesOn = DateTime.UtcNow.AddHours(1);
+        await _context.SaveChangesAsync();
+
+        (await service.CastBallotAsync(poll.Election.Id, poll.Voters[0].Id, poll.BallotFor(0))).Success.Should().BeTrue();
     }
 }

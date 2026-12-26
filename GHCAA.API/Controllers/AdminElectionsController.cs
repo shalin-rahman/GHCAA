@@ -98,6 +98,28 @@ public sealed class AdminElectionsController(IElectionService service, IElection
     public async Task<IActionResult> Publish(int id, CancellationToken ct)
         => await RunAsync(id, ElectionApprovalAction.Publish, "Election is not ready to publish.", ct);
 
+    /// <summary>37.12y: asks to keep polling open for more hours. Always waits for a second official (202).</summary>
+    [HttpPost("{id:int}/polling-extension")]
+    [GHCAA.API.Filters.RequireElectionPermission(ElectionPermission.ChangePhase)]
+    public async Task<IActionResult> ExtendPolling(int id, [FromBody] ExtendPollingRequest request, CancellationToken ct)
+    {
+        if (!int.TryParse(this.CurrentUserIdRaw(), out var userId))
+            return Unauthorized();
+        var run = await approvals.RequestPollingExtensionAsync(id, request.Hours, request.Reason, userId, ct);
+        if (this.ApprovalReply(run) is { } reply) return reply;
+        return run.Error switch
+        {
+            Elections.Replies.NotFound => NotFound(),
+            Elections.Replies.ExtensionCountUsed => Problem(detail: "This election has used all its polling extensions. Follow \"Void and rerun an election\" in the officials handbook.", statusCode: StatusCodes.Status409Conflict),
+            Elections.Replies.PollingClosed => Problem(detail: "Polling has already closed.", statusCode: StatusCodes.Status409Conflict),
+            Elections.Replies.WrongPhase => Problem(detail: "Polling can only be extended while it is open.", statusCode: StatusCodes.Status409Conflict),
+            Elections.Replies.ExtensionReasonRequired => Problem(detail: "Give a reason for the extension.", statusCode: StatusCodes.Status400BadRequest),
+            Elections.Replies.ExtensionTooLong => Problem(detail: "The extension is longer than this election allows.", statusCode: StatusCodes.Status400BadRequest),
+            Elections.Replies.ExtensionHoursInvalid => Problem(detail: "The extension must be at least one hour.", statusCode: StatusCodes.Status400BadRequest),
+            _ => Problem(detail: "The extension request was not accepted.", statusCode: StatusCodes.Status400BadRequest),
+        };
+    }
+
     /// <summary>Spec 023 FR-001: stores the returning officer's public key. Allowed only before polling opens.
     /// Replacing a key already set may wait for a second person (37.12f, 202).</summary>
     [HttpPost("{id:int}/ballot-key")]
@@ -106,13 +128,17 @@ public sealed class AdminElectionsController(IElectionService service, IElection
     {
         if (!int.TryParse(this.CurrentUserIdRaw(), out var userId))
             return Unauthorized();
-        var run = await approvals.RunOrRequestAsync(id, ElectionApprovalAction.ReplaceBallotKey, userId, CallerRoles(), request.PublicKey, ct);
+        var run = await approvals.RunOrRequestAsync(id, ElectionApprovalAction.ReplaceBallotKey, userId, CallerRoles(), request.PublicKey, request.HolderAppointmentIds, ct);
         if (this.ApprovalReply(run) is { } reply) return reply;
         if (run.Error is null) return Ok(await DetailAsync(id, ct));
         return run.Error switch
         {
             Elections.Replies.NotFound => NotFound(),
             "phase-closed" => Problem(detail: "The key cannot change once polling has opened.", statusCode: StatusCodes.Status400BadRequest),
+            Elections.Replies.HolderCountWrong => Problem(detail: "Name exactly the configured number of key holders.", statusCode: StatusCodes.Status400BadRequest),
+            Elections.Replies.HolderDuplicate => Problem(detail: "A key holder can be named only once.", statusCode: StatusCodes.Status400BadRequest),
+            Elections.Replies.HolderNotAppointed => Problem(detail: "Each key holder needs a live appointment in this election.", statusCode: StatusCodes.Status400BadRequest),
+            Elections.Replies.HolderConflict => Problem(detail: "A candidate, proposer or seconder cannot hold a key copy.", statusCode: StatusCodes.Status400BadRequest),
             _ => Problem(detail: $"The key must be an RSA public key of at least {Elections.BallotKeyMinBits} bits.", statusCode: StatusCodes.Status400BadRequest),
         };
     }

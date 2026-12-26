@@ -5668,6 +5668,52 @@
         }
       }
     },
+    "/api/elections/{id}/key-copy/confirm": {
+      "post": {
+        "tags": [
+          "Elections"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/elections/{id}/key-copies": {
+      "get": {
+        "tags": [
+          "Elections"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/elections/approvals/{approvalId}/approve": {
       "post": {
         "tags": [
@@ -10085,6 +10131,56 @@
             "name": "id",
             "in": "path",
             "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/networking/organizations": {
+      "get": {
+        "tags": [
+          "Networking"
+        ],
+        "parameters": [
+          {
+            "name": "sector",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/networking/organizations/public": {
+      "get": {
+        "tags": [
+          "Networking"
+        ],
+        "parameters": [
+          {
+            "name": "sector",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
             "schema": {
               "type": "integer",
               "format": "int32"
@@ -16304,6 +16400,9 @@
           "enablePublicDirectory": {
             "type": "boolean"
           },
+          "enablePublicOrganizations": {
+            "type": "boolean"
+          },
           "enableDigitalIdCard": {
             "type": "boolean"
           },
@@ -18294,6 +18393,14 @@
         "properties": {
           "publicKey": {
             "type": "string",
+            "nullable": true
+          },
+          "holderAppointmentIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            },
             "nullable": true
           }
         },

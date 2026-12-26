@@ -298,6 +298,19 @@ namespace GHCAA.Domain
                 // wrong, or the new end date falls after the roll freeze or polling start.
                 public const string SeatHasCandidate = "seat-has-candidate";
                 public const string ReopenTooLate = "reopen-too-late";
+                // 37.14a. Why a set of key holders was refused, or a copy could not be confirmed.
+                public const string HolderCountWrong = "holder-count-wrong";
+                public const string HolderNotAppointed = "holder-not-appointed";
+                public const string HolderDuplicate = "holder-duplicate";
+                public const string HolderConflict = "holder-conflict";
+                public const string NotAHolder = "not-a-holder";
+                // 37.12y. Why a polling extension was refused. The used-up reply points to the
+                // void-and-rerun section of the officials handbook.
+                public const string ExtensionReasonRequired = "extension-reason-required";
+                public const string ExtensionHoursInvalid = "extension-hours-invalid";
+                public const string ExtensionTooLong = "extension-too-long";
+                public const string ExtensionCountUsed = "extension-count-used";
+                public const string PollingClosed = "polling-closed";
             }
             // 37.16e. Why a step was refused for a tie between an official and a nominee.
             public static class ConflictErrors
@@ -348,6 +361,11 @@ namespace GHCAA.Domain
                 public const string NominationPhotoRejected = "NominationPhotoRejected";
                 // 37.16e. An official or the Chief Commissioner recorded a tie to a nomination.
                 public const string ConflictDeclared = "ConflictDeclared";
+                // 37.14a. A key holder confirmed receipt of their own copy.
+                public const string KeyCopyConfirmed = "KeyCopyConfirmed";
+                // 37.12y. Polling was asked to run longer, then a second official approved it.
+                public const string PollingExtensionRequested = "PollingExtensionRequested";
+                public const string PollingExtensionApproved = "PollingExtensionApproved";
             }
             // 37.12w. The items checked before polling opens (Regulations Article 11). Approvers is
             // the 37.13t warning and does not stop polling.
@@ -358,6 +376,7 @@ namespace GHCAA.Domain
                 public const string BallotKey = "ballot-key";
                 public const string Appointments = "appointments";
                 public const string PollingWindow = "polling-window";
+                public const string KeyCopies = "key-copies";
                 public const string MockElection = "mock-election";
                 public const string TechnicalAudit = "technical-audit";
                 public const string AppealsDecided = "appeals-decided";
@@ -370,6 +389,7 @@ namespace GHCAA.Domain
                     [RollFrozen] = "the voter roll is frozen",
                     [CandidateList] = "every candidate has a place on the ballot",
                     [BallotKey] = "the ballot key is set",
+                    [KeyCopies] = "every key holder has confirmed their copy",
                     [Appointments] = "every appointed official has signed the declaration",
                     [PollingWindow] = "the polling window has not closed",
                     [MockElection] = "a mock election was run",

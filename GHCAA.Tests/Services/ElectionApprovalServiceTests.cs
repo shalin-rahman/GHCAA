@@ -251,13 +251,13 @@ public sealed class ElectionApprovalServiceTests : TestBase
     [Test]
     public async Task FirstKey_IsSetAtOnce_AndAReplacementWaits_ThenStoresTheApprovedKey()
     {
-        var first = await _service.RunOrRequestAsync(_election.Id, ElectionApprovalAction.ReplaceBallotKey, _alice, Admin, NewPublicKey());
+        var first = await _service.RunOrRequestAsync(_election.Id, ElectionApprovalAction.ReplaceBallotKey, _alice, Admin, NewPublicKey(), await HoldersAsync());
         first.Ran.Should().BeTrue();
         first.Error.Should().BeNull();
         var firstFingerprint = (await ReloadAsync()).BallotKeyFingerprint;
         firstFingerprint.Should().NotBeNull();
 
-        var replace = await _service.RunOrRequestAsync(_election.Id, ElectionApprovalAction.ReplaceBallotKey, _alice, Admin, NewPublicKey());
+        var replace = await _service.RunOrRequestAsync(_election.Id, ElectionApprovalAction.ReplaceBallotKey, _alice, Admin, NewPublicKey(), await HoldersAsync());
         replace.Ran.Should().BeFalse();
         replace.Pending!.KeyFingerprint.Should().NotBeNull().And.NotBe(firstFingerprint);
         (await ReloadAsync()).BallotKeyFingerprint.Should().Be(firstFingerprint);
@@ -271,13 +271,16 @@ public sealed class ElectionApprovalServiceTests : TestBase
     public async Task KeyReplacement_WhileOpenPollingWaits_IsLocked()
     {
         await MakeReadyForPollingAsync(setKey: false);
-        await _service.RunOrRequestAsync(_election.Id, ElectionApprovalAction.ReplaceBallotKey, _alice, Admin, NewPublicKey());
-        var replace = await _service.RunOrRequestAsync(_election.Id, ElectionApprovalAction.ReplaceBallotKey, _alice, Admin, NewPublicKey());
+        await _service.RunOrRequestAsync(_election.Id, ElectionApprovalAction.ReplaceBallotKey, _alice, Admin, NewPublicKey(), await HoldersAsync());
+        foreach (var copy in _context.ElectionKeyCopies.Where(x => x.ElectionId == _election.Id))
+            copy.ConfirmedAt = DateTime.UtcNow;
+        await _context.SaveChangesAsync();
+        var replace = await _service.RunOrRequestAsync(_election.Id, ElectionApprovalAction.ReplaceBallotKey, _alice, Admin, NewPublicKey(), await HoldersAsync());
         var fingerprint = (await ReloadAsync()).BallotKeyFingerprint;
         (await _service.RunOrRequestAsync(_election.Id, ElectionApprovalAction.OpenPolling, _alice, Admin)).Pending.Should().NotBeNull();
 
         var approve = () => _service.ApproveAsync(replace.Pending!.Id, _bob, Admin);
-        var again = () => _service.RunOrRequestAsync(_election.Id, ElectionApprovalAction.ReplaceBallotKey, _carol, Admin, NewPublicKey());
+        var again = async () => await _service.RunOrRequestAsync(_election.Id, ElectionApprovalAction.ReplaceBallotKey, _carol, Admin, NewPublicKey(), await HoldersAsync());
 
         await approve.Should().ThrowAsync<ElectionRulesFrozenException>();
         await again.Should().ThrowAsync<ElectionRulesFrozenException>();
@@ -325,6 +328,18 @@ public sealed class ElectionApprovalServiceTests : TestBase
         (await ReloadAsync()).Phase.Should().Be(ElectionPhase.Polling);
     }
 
+    // 37.14a. Two live appointments to name as key holders.
+    private async Task<List<int>> HoldersAsync()
+    {
+        var persona = new ElectionPersona { Name = "Holder " + Guid.NewGuid(), GroupName = "Officials", Description = "d", DeclarationText = "d", IsActive = true };
+        _context.ElectionPersonas.Add(persona);
+        await _context.SaveChangesAsync();
+        var rows = new[] { _alice, _bob }.Select(u => new ElectionAppointment { ElectionId = _election.Id, PersonaId = persona.Id, UserId = u, DisplayName = "h", Email = "h@example.com", AppointedByUserId = _alice, AppointedAt = DateTime.UtcNow, AcceptedAt = DateTime.UtcNow, DeclarationSignedAt = DateTime.UtcNow }).ToList();
+        _context.ElectionAppointments.AddRange(rows);
+        await _context.SaveChangesAsync();
+        return rows.Select(r => r.Id).ToList();
+    }
+
     // 37.12w. Sets the stored items, then records the four attestations.
     private async Task MakeReadyForPollingAsync(bool setKey = true)
     {
@@ -341,6 +356,12 @@ public sealed class ElectionApprovalServiceTests : TestBase
             e.BallotKeyFingerprint = BallotSeal.Fingerprint(e.BallotPublicKey);
         }
         await _context.SaveChangesAsync();
+        if (setKey)
+        {
+            foreach (var holder in await HoldersAsync())
+                _context.ElectionKeyCopies.Add(new ElectionKeyCopy { ElectionId = _election.Id, HolderAppointmentId = holder, RecordedAt = DateTime.UtcNow, ConfirmedAt = DateTime.UtcNow });
+            await _context.SaveChangesAsync();
+        }
         var elections = new ElectionService(_context);
         foreach (var key in Constants.Elections.Readiness.Attested)
             (await elections.AttestReadinessAsync(_election.Id, _alice, key)).Should().BeNull();
@@ -349,9 +370,9 @@ public sealed class ElectionApprovalServiceTests : TestBase
     [Test]
     public async Task KeyReplacement_WithABadKey_IsRefusedBeforeStoring()
     {
-        await _service.RunOrRequestAsync(_election.Id, ElectionApprovalAction.ReplaceBallotKey, _alice, Admin, NewPublicKey());
+        await _service.RunOrRequestAsync(_election.Id, ElectionApprovalAction.ReplaceBallotKey, _alice, Admin, NewPublicKey(), await HoldersAsync());
 
-        var run = await _service.RunOrRequestAsync(_election.Id, ElectionApprovalAction.ReplaceBallotKey, _alice, Admin, "not a key");
+        var run = await _service.RunOrRequestAsync(_election.Id, ElectionApprovalAction.ReplaceBallotKey, _alice, Admin, "not a key", await HoldersAsync());
 
         run.Error.Should().Be("invalid-key");
         (await _service.ListOpenAsync(_election.Id)).Should().BeEmpty();
@@ -919,5 +940,60 @@ public sealed class ElectionApprovalServiceTests : TestBase
         row.DecidedByUserId.Should().Be(_bob);
         (await AuditAsync()).Should().Contain(Constants.Elections.AuditActions.RecountDecisionRequested)
             .And.Contain(Constants.Elections.AuditActions.RecountDecided);
+    }
+
+    private async Task StartPollingAsync()
+    {
+        var e = await _context.Elections.SingleAsync(x => x.Id == _election.Id);
+        e.Phase = ElectionPhase.Polling;
+        e.PollingClosesOn = DateTime.UtcNow.AddHours(2);
+        await _context.SaveChangesAsync();
+    }
+
+    [Test]
+    [Category("FR-39")]
+    public async Task ExtendPolling_AlwaysNeedsSecond_EvenForSuperAdminActingAlone()
+    {
+        await StartPollingAsync();
+        UseSettings(new ElectionSettingsDto { SuperAdminActsAlone = true });
+
+        var run = await _service.RequestPollingExtensionAsync(_election.Id, 3, "Slow roll", _alice);
+
+        run.Ran.Should().BeFalse();
+        run.Pending.Should().NotBeNull();
+        (await ReloadAsync()).PollingExtensionCount.Should().Be(0);
+        (await _service.ApproveAsync(run.Pending!.Id, _alice, SuperAdmin)).Error.Should().Be("same-person");
+        (await _service.RequestPollingExtensionAsync(_election.Id, 3, "Slow roll", _bob)).Error.Should().Be("already-pending");
+    }
+
+    [Test]
+    [Category("FR-39")]
+    public async Task ExtendPolling_SecondApproves_MovesCloseAndAuditsBothSteps()
+    {
+        await StartPollingAsync();
+        var before = (await ReloadAsync()).PollingClosesOn;
+        var run = await _service.RequestPollingExtensionAsync(_election.Id, 3, "Slow roll", _alice);
+
+        (await _service.ApproveAsync(run.Pending!.Id, _bob, Admin)).Success.Should().BeTrue();
+
+        var e = await ReloadAsync();
+        e.PollingClosesOn.Should().Be(before.AddHours(3));
+        e.PollingExtensionCount.Should().Be(1);
+        (await AuditAsync()).Should().Contain(Constants.Elections.AuditActions.PollingExtensionRequested)
+            .And.Contain(Constants.Elections.AuditActions.PollingExtensionApproved);
+    }
+
+    [Test]
+    [Category("FR-39")]
+    public async Task ExtendPolling_ApprovedAfterOldClose_Refused()
+    {
+        await StartPollingAsync();
+        var run = await _service.RequestPollingExtensionAsync(_election.Id, 3, "Slow roll", _alice);
+        var e = await _context.Elections.SingleAsync(x => x.Id == _election.Id);
+        e.PollingClosesOn = DateTime.UtcNow.AddMinutes(-1);
+        await _context.SaveChangesAsync();
+
+        (await _service.ApproveAsync(run.Pending!.Id, _bob, Admin)).Error.Should().Be(Constants.Elections.Replies.PollingClosed);
+        (await ReloadAsync()).PollingExtensionCount.Should().Be(0);
     }
 }

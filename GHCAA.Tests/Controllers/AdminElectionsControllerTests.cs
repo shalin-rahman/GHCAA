@@ -31,7 +31,7 @@ namespace GHCAA.Tests.Controllers
         [Test]
         public async Task Publish_ElectionNotReady_Returns400Problem()
         {
-            _approvalsMock.Setup(x => x.RunOrRequestAsync(1, ElectionApprovalAction.Publish, 1, It.IsAny<IReadOnlyCollection<string>>(), null, It.IsAny<CancellationToken>()))
+            _approvalsMock.Setup(x => x.RunOrRequestAsync(1, ElectionApprovalAction.Publish, 1, It.IsAny<IReadOnlyCollection<string>>(), null, null, It.IsAny<CancellationToken>()))
                           .ReturnsAsync(new ElectionApprovalRunResult(true, "not-ready", null));
 
             var result = await _controller.Publish(1, CancellationToken.None);
@@ -47,7 +47,7 @@ namespace GHCAA.Tests.Controllers
         public async Task Publish_WaitingForSecondPerson_Returns202WithTheRequest()
         {
             var pending = new ElectionApprovalDto(9, 1, ElectionApprovalAction.Publish, 1, "admin", DateTime.UtcNow, DateTime.UtcNow.AddHours(48), null);
-            _approvalsMock.Setup(x => x.RunOrRequestAsync(1, ElectionApprovalAction.Publish, 1, It.IsAny<IReadOnlyCollection<string>>(), null, It.IsAny<CancellationToken>()))
+            _approvalsMock.Setup(x => x.RunOrRequestAsync(1, ElectionApprovalAction.Publish, 1, It.IsAny<IReadOnlyCollection<string>>(), null, null, It.IsAny<CancellationToken>()))
                           .ReturnsAsync(new ElectionApprovalRunResult(false, null, pending));
 
             var result = await _controller.Publish(1, CancellationToken.None);
@@ -62,7 +62,7 @@ namespace GHCAA.Tests.Controllers
         [Category("FR-39")]
         public async Task SetBallotKey_AlreadyPending_Returns409WithTheCode()
         {
-            _approvalsMock.Setup(x => x.RunOrRequestAsync(1, ElectionApprovalAction.ReplaceBallotKey, 1, It.IsAny<IReadOnlyCollection<string>>(), "key", It.IsAny<CancellationToken>()))
+            _approvalsMock.Setup(x => x.RunOrRequestAsync(1, ElectionApprovalAction.ReplaceBallotKey, 1, It.IsAny<IReadOnlyCollection<string>>(), "key", null, It.IsAny<CancellationToken>()))
                           .ReturnsAsync(new ElectionApprovalRunResult(false, "already-pending", null));
 
             var result = await _controller.SetBallotKey(1, new SetBallotKeyRequest("key"), CancellationToken.None);
@@ -70,6 +70,22 @@ namespace GHCAA.Tests.Controllers
             var obj = result as ObjectResult;
             Assert.That(obj!.StatusCode, Is.EqualTo(409));
             Assert.That(((ProblemDetails)obj.Value!).Extensions["code"], Is.EqualTo(Constants.ErrorCodes.ApprovalPending));
+        }
+
+        [TestCase("holder-count-wrong")]
+        [TestCase("holder-duplicate")]
+        [TestCase("holder-not-appointed")]
+        [TestCase("holder-conflict")]
+        [Category("FR-39")]
+        public async Task SetBallotKey_HolderRefusal_Returns400(string reply)
+        {
+            var holders = new List<int> { 4, 5 };
+            _approvalsMock.Setup(x => x.RunOrRequestAsync(1, ElectionApprovalAction.ReplaceBallotKey, 1, It.IsAny<IReadOnlyCollection<string>>(), "key", holders, It.IsAny<CancellationToken>()))
+                          .ReturnsAsync(new ElectionApprovalRunResult(false, reply, null));
+
+            var result = await _controller.SetBallotKey(1, new SetBallotKeyRequest("key", holders), CancellationToken.None);
+
+            Assert.That(((ObjectResult)result).StatusCode, Is.EqualTo(400));
         }
 
         [Test]
@@ -186,6 +202,35 @@ namespace GHCAA.Tests.Controllers
 
             Assert.That(obj!.StatusCode, Is.EqualTo(400));
             Assert.That(((ProblemDetails)obj.Value!).Detail, Is.EqualTo("Give one figure for each candidate."));
+        }
+
+        [TestCase(Constants.Elections.Replies.ExtensionCountUsed, 409)]
+        [TestCase(Constants.Elections.Replies.PollingClosed, 409)]
+        [TestCase(Constants.Elections.Replies.WrongPhase, 409)]
+        [TestCase(Constants.Elections.Replies.ExtensionTooLong, 400)]
+        [TestCase(Constants.Elections.Replies.ExtensionReasonRequired, 400)]
+        [TestCase(Constants.Elections.Replies.NotFound, 404)]
+        [Category("FR-39")]
+        public async Task ExtendPolling_Refusal_MapsToStatus(string reply, int status)
+        {
+            _approvalsMock.Setup(x => x.RequestPollingExtensionAsync(1, 3, "Slow roll", 1, It.IsAny<CancellationToken>()))
+                          .ReturnsAsync(new ElectionApprovalRunResult(false, reply, null));
+
+            var obj = await _controller.ExtendPolling(1, new ExtendPollingRequest(3, "Slow roll"), CancellationToken.None) as Microsoft.AspNetCore.Mvc.Infrastructure.IStatusCodeActionResult;
+
+            Assert.That(obj!.StatusCode, Is.EqualTo(status));
+        }
+
+        [Test]
+        [Category("FR-39")]
+        public async Task ExtendPolling_CountUsed_PointsToTheRerunProcedure()
+        {
+            _approvalsMock.Setup(x => x.RequestPollingExtensionAsync(1, 3, "Slow roll", 1, It.IsAny<CancellationToken>()))
+                          .ReturnsAsync(new ElectionApprovalRunResult(false, Constants.Elections.Replies.ExtensionCountUsed, null));
+
+            var obj = await _controller.ExtendPolling(1, new ExtendPollingRequest(3, "Slow roll"), CancellationToken.None) as ObjectResult;
+
+            Assert.That(((ProblemDetails)obj!.Value!).Detail, Does.Contain("Void and rerun an election"));
         }
     }
 }

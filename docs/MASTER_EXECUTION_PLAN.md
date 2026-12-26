@@ -39,7 +39,7 @@ IDs out of the active text (rule 9 in section 2).
   against the code; track H landed 2026-11-21. A new card uses the same form.
   `python scripts/backlog_inventory.py --card <session or item id>` prints a card skeleton and
   the tracker entry.
-- **Next session:** S17 (88.5 backend, import preview and cell errors). S25 and S26 closed 2026-12-17 (ahead of order at the owner's request); S24 closed 2026-12-17 (ahead of order at the owner's request); S23, S22, S16 and S15 closed 2026-12-16 (S22 and S23 ahead of order at the owner's request); S14, S113, S112, S20 and S21 closed 2026-12-15 and S110 and S111 closed 2026-12-14, not committed yet; S13 closed 2026-12-08. Run the sequence in section 3 top to bottom. Do not skip ahead
+- **Next session:** S17 (88.5 backend, import preview and cell errors). S27 and S28 closed 2026-12-23 (ahead of order at the owner's request). S25 and S26 closed 2026-12-17 (ahead of order at the owner's request); S24 closed 2026-12-17 (ahead of order at the owner's request); S23, S22, S16 and S15 closed 2026-12-16 (S22 and S23 ahead of order at the owner's request); S14, S113, S112, S20 and S21 closed 2026-12-15 and S110 and S111 closed 2026-12-14, not committed yet; S13 closed 2026-12-08. Run the sequence in section 3 top to bottom. Do not skip ahead
   unless a card's "After" column is met and the owner asks.
 - **Owner answers 2026-11-13:** plan as session cards in this file; ER-17 stays gated at Scrutiny
   (closed the same day, see the log); the book is one batch at the end (track H), never inside a feature session; owner-gated
@@ -158,8 +158,8 @@ summary text and link in sync with that card. Run top to bottom.
 | S24 | done 2026-12-17, see log | [Completed; see progress log](#12-progress-log) | | | | |
 | S25 | done 2026-12-17, see log | [Completed; see progress log](#12-progress-log) | | | | |
 | S26 | done 2026-12-17, see log | [Completed; see progress log](#12-progress-log) | | | | |
-| S27 | 37.14a | [Track election key holders and readiness](#s27) | M | backend, security | | S26 |
-| S28 | 37.12y | [Add controlled polling extensions](#s28) | M | backend, security | | S27 |
+| S27 | done 2026-12-23, see log | [Completed; see progress log](#12-progress-log) | | | | |
+| S28 | done 2026-12-23, see log | [Completed; see progress log](#12-progress-log) | | | | |
 | S29 | 37.1p (unopposed, paper counts) | [Handle unopposed seats and approved paper counts](#s29) | M | backend, security | | S28 |
 | S30 | 37.14f | [Add two-person election data purge](#s30) | M | backend, security | | S29 |
 | S31 | F5 web part 1 | [Build web readiness, key and polling controls](#s31) | M | web | | S30 |
@@ -513,109 +513,6 @@ Tests carry the FR or NFR category of the tracker item (for example `[Category("
   the step runs with one person on old data. Default: `NeedsSecondAsync` treats `DecideRecount` as
   always two-person, like `EmergencyRevoke`. (b) The election walkthrough accepts a nomination before
   consent. Default: add the consent step to the walkthrough in S32 and keep the rule.
-
-<a id="s27"></a>
-**S27 · 37.14a · M · security**
-- Goal: the ballot key has named holders and recorded copies, each holder confirms their own copy,
-  and polling cannot open until every copy is confirmed.
-- Before you start: S26 closed. `grep -rn "ElectionKeyCopy" GHCAA.Infrastructure/Services` gives
-  nothing.
-- Read (only these): `SetBallotKeyAsync`, `RecordKeyDestroyedAsync`, `GetReadinessAsync`,
-  `ReadinessOfAsync` and `SetPhaseAsync` in `ElectionService.cs`; `ElectionReadinessDto` and
-  `ElectionReadinessItemDto` in `ElectionDtos.cs`; `Constants.Elections.Readiness`; the ballot key
-  route in `AdminElectionsController.cs` and the key-destroyed route in `ElectionsController.cs`;
-  `ElectionAppointment` in `Election.cs`; `docs/Elections/11-Election-Key-Procedure.md`; tracker
-  entry 37.14a.
-- Change (only these files): `ElectionService.cs`, `IElectionService.cs`, `ElectionDtos.cs`,
-  `Constants.cs`, `AdminElectionsController.cs`, `ElectionsController.cs`; `ElectionServiceTests.cs`,
-  `AdminElectionsControllerTests.cs`, `ElectionsControllerTests.cs`; `docs/API_CONTRACT_REGISTRY.md`,
-  `docs/Elections/11-Election-Key-Procedure.md`, `docs/TODO.md`.
-- Do not touch: how the key is made or encrypted; the `ReplaceBallotKey` approval; the unique index
-  `IX_ElectionAuditEntries_KeyDestroyed_Once`; the private key never reaches the server and no step
-  here changes that.
-- Steps:
-  1. `SetBallotKeyAsync` takes the holder appointment ids. It refuses unless the count equals the
-     OrgConfig `KeyCopyCount`, each holder has a live accepted appointment in this election, none is
-     a candidate, proposer or seconder, and all are distinct. It writes one `ElectionKeyCopy` row per
-     holder with `RecordedAt`. Replacing the key removes the old rows. -> check: tests.
-  2. `ConfirmKeyCopyAsync(electionId, actorUserId, ct)`: only the holder, only their own copy, once.
-     Sets `ConfirmedAt` and writes an audit entry (`KeyCopyConfirmed`, new). -> check: tests.
-  3. Readiness gains the item `KeyCopies`, met when every copy is confirmed. `ReadinessOfAsync`
-     counts it, so `SetPhaseAsync` and `IsReadyForPollingAsync` refuse Polling without it.
-     -> check: tests.
-  4. `RecordKeyDestroyedAsync` sets `DestroyedAt` on every copy of the election in the same save.
-     -> check: test.
-  5. Update the key procedure document: holders, confirmation, what blocks polling. -> check: the
-     steps there match the routes.
-- Contract: `POST api/admin/elections/{id}/ballot-key` body gains `holderAppointmentIds`; 400 with a
-  named reply for each refusal. `POST api/elections/{id}/key-copy/confirm` (`Policies.ElectionStaff`,
-  step-up): 204, 403 not a holder, 409 already confirmed. `GET api/elections/{id}/key-copies` (staff)
-  returns holder name, recorded, confirmed and destroyed times. The readiness reply gains one item.
-  Registry entry.
-- Tests: `ElectionServiceTests.cs` :: `SetBallotKey_WrongHolderCount_Refused`,
-  `SetBallotKey_HolderIsCandidate_Refused`, `SetBallotKey_SameHolderTwice_Refused`,
-  `SetBallotKey_HolderWithoutLiveAppointment_Refused`, `SetBallotKey_Replace_ClearsOldCopies`,
-  `ConfirmKeyCopy_NotAHolder_Refused`, `ConfirmKeyCopy_Twice_Refused`,
-  `Readiness_ListsKeyCopiesUntilAllConfirmed`, `SetPhase_Polling_RefusedUntilCopiesConfirmed`,
-  `KeyDestroyed_MarksEveryCopyDestroyed`.
-- Run: `dotnet test GHCAA.Tests/GHCAA.Tests.csproj --filter "FullyQualifiedName~ElectionServiceTests|FullyQualifiedName~AdminElectionsControllerTests|FullyQualifiedName~ElectionsControllerTests"`;
-  then `python scripts/ci-local.py --only backend` and `--only contract`.
-- Done when: the tests pass; one `security-reviewer` pass on the diff; 37.14a PARTIAL (screens in S31
-  and S33).
-- Stop and ask if: (a) the web and mobile key screens send no holders yet, so setting a key fails
-  between this card and S31. Default: accept that on the working branch and run S31 and S33 before
-  any release; the election walkthrough is updated in S31. (b) An election in Polling or later has a
-  key and no copy rows. Default: readiness counts `KeyCopies` only for elections that have not
-  reached Polling.
-
-<a id="s28"></a>
-**S28 · 37.12y · M · security**
-- Goal: polling can be extended only by a request from the Chief Commissioner plus a second approval,
-  within the election's limits, with one notice to voters and an audit entry for each step.
-- Before you start: S27 closed. `grep -n "PollingExtension" GHCAA.Infrastructure/Services/*.cs` gives
-  nothing.
-- Read (only these): `ElectionApprovalService.cs` (`RunOrRequestAsync`, `RequestAsync`, `ApproveAsync`,
-  `NeedsSecondAsync`); `ElectionApprovalAction`; the readers of `PollingClosesOn` in
-  `ElectionService.cs`, `ElectionDocumentService.cs` and `ElectionFormService.cs`;
-  `INotificationService.cs` and `NotificationType`; tracker entry 37.12y (its refusal cases);
-  `docs/Elections/12-Election-Officials-Handbook.md` near "L1 to L3".
-- Change (only these files): `Enums.cs`, `Constants.cs`, `ElectionService.cs`, `IElectionService.cs`,
-  `ElectionApprovalService.cs`, `ElectionDtos.cs`, `AdminElectionsController.cs`;
-  `ElectionServiceTests.cs`, `ElectionApprovalServiceTests.cs`, `AdminElectionsControllerTests.cs`;
-  `docs/API_CONTRACT_REGISTRY.md`, `docs/Elections/12-Election-Officials-Handbook.md`, `docs/TODO.md`.
-- Do not touch: `PollingOpensOn`; ballots already cast; the count; the `ClosePolling` approval.
-- Steps:
-  1. Add `ExtendPolling` to `ElectionApprovalAction` (at the end). It always needs a second person,
-     like `EmergencyRevoke`. -> check: approval test.
-  2. `RequestPollingExtensionAsync(electionId, hours, reason, actorUserId, ct)`: only in Polling, only
-     before `PollingClosesOn`, hours from 1 to the election's `MaxExtensionHours` (OrgConfig default
-     when null), `PollingExtensionCount` below `MaxPollingExtensions`, reason required, permission
-     `ChangePhase`. Each refusal has a named reply. -> check: one test per refusal on the tracker.
-  3. On approval, in one transaction: move `PollingClosesOn` by the hours, add one to
-     `PollingExtensionCount`, write audit entries for the request and the approval
-     (`PollingExtensionRequested`, `PollingExtensionApproved`, new). After the save, send one
-     broadcast to the voters on the frozen roll. A failed notice does not undo the extension and is
-     logged. -> check: tests.
-  4. A request when the count is used up is refused and the reply names the handbook's void-and-rerun
-     procedure. Add that procedure as a short named section in the handbook next to "L1 to L3" (the
-     handbook has no such section today). -> check: the reply text and the heading match.
-  5. Every reader of `PollingClosesOn` uses the stored value, so forms and the voting window follow
-     the new time. -> check: test `Vote_AfterOldCloseWithinExtension_Accepted`.
-- Contract: `POST api/admin/elections/{id}/polling-extension` (body `{ hours, reason }`, step-up,
-  `ChangePhase`): 202 with the approval; 400 or 409 with the named reply. Approval goes through the
-  existing approve route, with step-up. Election DTOs gain `pollingExtensionCount` and the three
-  limits. Registry entry.
-- Tests: `ElectionServiceTests.cs` :: `ExtendPolling_NotInPolling_Refused`, `_AfterClose_Refused`,
-  `_HoursAboveLimit_Refused`, `_CountUsedUp_RefusedAndNamesTheProcedure`, `_NoReason_Refused`,
-  `_Approved_MovesCloseAndCounts`, `_Approved_SendsOneNotice`, `_Approved_AuditsBothSteps`,
-  `Vote_AfterOldCloseWithinExtension_Accepted`; `ElectionApprovalServiceTests.cs` ::
-  `ExtendPolling_AlwaysNeedsSecond`, `ExtendPolling_SamePersonCannotApprove`.
-- Run: `dotnet test GHCAA.Tests/GHCAA.Tests.csproj --filter "FullyQualifiedName~ElectionServiceTests|FullyQualifiedName~ElectionApprovalServiceTests|FullyQualifiedName~AdminElectionsControllerTests"`;
-  then `python scripts/ci-local.py --only backend` and `--only contract`.
-- Done when: the tests pass; one `security-reviewer` pass; 37.12y PARTIAL (screens in S31).
-- Stop and ask if: (a) `NotificationType` has no value that fits and a new one would change both
-  clients. Default: use `GeneralSystem`. (b) The approval arrives after the old close time has passed.
-  Default: refuse it, since polling has closed, and say so in the reply.
 
 <a id="s29"></a>
 **S29 · 37.1p (unopposed, paper counts) · M · security**
@@ -4928,6 +4825,8 @@ brief asks for it.
 | 2026-12-17 | 37.14d (S24), DONE | Four tables (`ElectionConflictDeclaration`, `ElectionKeyCopy`, `ElectionPaperCount`, `ElectionPurgeRecord`), five columns (`Election.PollingExtensionCount`, `MaxPollingExtensions`, `MaxExtensionHours`, `NominationReopenDays`, `ElectionSeat.NominationsReopenedUntil`) and the audit entry foreign key set to Restrict. `ElectionSettingsDto` gains `KeyCopyCount`, `MaxExtensionHours`, `MaxPollingExtensions`, `NominationReopenDays`; create and edit requests take the three limits and answer 400 `limit-above-default` above the default. Migration `20261217100000_ElectionF2` (ledger row 6): fresh database through `dotnet ef database update` (apply, history row deleted and reapplied, rollback to `20261216130000`, apply); on `GHCAADB_v2` (1 election, 77 audit entries, none orphaned) the steps ran in one transaction that was rolled back, because the running API blocked a database copy, and a delete of the election was refused. code-reviewer: matches model and snapshot; the `SummaryJson` column default was dropped to match the model. Election filter and golden test: 605 passed, 1 skipped. The golden `org-config-ghc.golden.json` was refreshed with the owner's yes (four new fields only). Outside the card file list: `AdminElectionsController.cs` (passes the limits), `ElectionsController.cs` (message for the new reply). No service logic for the new tables | `Election.cs`, `Enums.cs`, `Constants.cs`, `ElectionConfigurations.cs`, `ApplicationDbContext.cs`, `OrgConfigDto.cs`, `ElectionDtos.cs`, `ElectionService.cs`, `ElectionFormService.cs`, both election controllers, migration with `.Designer.cs`, snapshot, four test files, golden JSON, `API_CONTRACT_REGISTRY.md`, `docs/TODO.md`, this file |
 | 2026-12-17 | 37.16e (S25), DONE | `ElectionAccessService.CheckConflictAsync`, `IsNomineeAsync` and `HoldsAppointmentAsync`; refusals on nominate, add candidate, scrutinise, appoint and accept as 409 codes from `Constants.Elections.ConflictErrors` (`ElectionConflictException`); `DeclareConflictAsync` and `ListConflictsAsync` with the `ConflictDeclared` audit entry; routes `POST` and `GET api/elections/{id}/conflicts`. Both routes carry `RequireElectionPermission(ViewDashboard)`. Tests: each path refused, an untied official still allowed, a later declaration taking effect at once. Web and mobile screens are S32 and S33 | `ElectionConflictException.cs`, `Constants.cs`, `ElectionAccessService.cs`, `ElectionService.cs`, `ElectionAppointmentService.cs`, three election controllers, `ElectionDtos.cs`, test files, `API_CONTRACT_REGISTRY.md`, `docs/TODO.md`, Master Overview |
 | 2026-12-17 | 37.1p (S26), DONE | `DecideRecount` added as the last `ElectionApprovalAction`; `RunOrRequestRecountAsync` always needs a second official (not in OrgConfig `TwoPersonActions`), audits `RecountDecisionRequested`, and the decide route answers 202 then 409 on a repeat. `RecordRecountAsync` refuses a second undecided request for a seat (`recount-pending`). `DecideNominationAsync` refuses an acceptance without `ConsentAt` (`consent-missing`). `ReopenNominationsAsync` and `POST api/admin/elections/{id}/seats/{seatId}/reopen-nominations`: only for a seat with no accepted candidate, in Scrutiny, Withdrawal or CandidateList, for `NominationReopenDays`, audited as `NominationsReopened`. Gap: the roll has no freeze date field, so the limit is `PollingOpensOn`. A reopened seat takes nominations and scrutiny decisions outside the Nomination phase. Seats with no accepted candidate stay off the ballot (test added). The two `DecideRecount_*` tests sit in `ElectionApprovalServiceTests`, where the two-person logic lives. The election walkthrough already saves consent before scrutiny, so its accept step still fits; it was not run, and steps for the consent refusal, the reopen and the two-person recount come with S32. The `DeclareConflict` route got a `ViewDashboard` permission filter so the guard test passes | `Enums.cs`, `Constants.cs`, `ElectionApprovalService.cs`, `ElectionFormService.cs`, `ElectionService.cs`, `OrgConfigDto.cs`, `ElectionDtos.cs`, two election controllers, interfaces, test files, `API_CONTRACT_REGISTRY.md`, `docs/TODO.md`, Master Overview, this file |
+| 2026-12-23 | 37.14a (S27), PARTIAL | `SetBallotKeyAsync` takes the holder appointment ids: the count must equal `KeyCopyCount` (replies `holder-count-wrong`, `holder-duplicate`, `holder-not-appointed`, `holder-conflict`), holders ride in the approval payload, and one `ElectionKeyCopy` row is written per holder. `ConfirmKeyCopyAsync` and `POST api/elections/{id}/key-copy/confirm` (staff, step-up): the caller confirms the first unconfirmed copy of a live appointment, audited `KeyCopyConfirmed`; `GET api/elections/{id}/key-copies`. Readiness item `key-copies` counts only confirmed copies of live appointments and stops Polling from opening; replacing the key deletes the old copies and `RecordKeyDestroyedAsync` marks them destroyed. Review fixes: revoked holders cannot confirm, a holder tied to a nomination is refused at confirm, one user holding two copies is refused as a duplicate. `dotnet test` election and authorization filter: 649 passed, 1 skipped; `ci-local --only backend` 7 of 7 and `--only contract` 4 of 4 before the review fixes. Screens are S31 and S33; the walkthrough step is S31 | `Constants.cs`, `ElectionDtos.cs`, `IElectionService.cs`, `IElectionApprovalService.cs`, `ElectionService.cs`, `ElectionApprovalService.cs`, two election controllers, test files, `authorization-catalog.md`, `swagger.json`, `API_CONTRACT_REGISTRY.md`, `11-Election-Key-Procedure.md`, `docs/TODO.md` |
+| 2026-12-23 | 37.12y (S28), PARTIAL | `POST api/admin/elections/{id}/polling-extension` (staff with the phase permission, step-up) raises an `ExtendPolling` approval that always needs a second person; `SuperAdminActsAlone` does not bypass it. `CheckPollingExtensionAsync` refuses with `wrong-phase`, `polling-closed`, `extension-reason-required`, `extension-count-used`, `extension-hours-invalid` or `extension-too-long`, against the election's own limits or the OrgConfig defaults. On approval `ExtendPollingAsync` rechecks, moves `PollingClosesOn`, counts the extension and audits `PollingExtensionRequested` and `PollingExtensionApproved`; `NotifyPollingExtensionAsync` sends one notice per eligible voter after the commit, and a failed notice does not undo the extension. A used-up count points to the new "Void and rerun an election" section of the officials handbook. `AdminElectionDto` gains the count and limit fields. Review fixes: notices moved out of the approval transaction, the close boundary matches the ballot check, approve-time `wrong-phase` maps to 409. Not fixed, low: rejected or expired requests write no audit row, the approved row omits the approval id, the close-time write has no phase guard. `dotnet test` election and authorization filter: 668 passed, 1 skipped. Screens and the walkthrough step are S31 | `Enums.cs`, `Constants.cs`, `ElectionDtos.cs`, `IElectionService.cs`, `IElectionApprovalService.cs`, `ElectionService.cs`, `ElectionApprovalService.cs`, two election controllers, test files, `authorization-catalog.md`, `swagger.json`, `API_CONTRACT_REGISTRY.md`, `12-Election-Officials-Handbook.md`, `docs/TODO.md` |
 <!-- backlog-check: on -->
 
 ## 13. History

@@ -9,10 +9,12 @@ public interface IElectionApprovalService
 {
     // Runs the step at once when it is not a two-person step, or the caller is SuperAdmin and
     // SuperAdminActsAlone is on. Otherwise stores it. newPublicKey is used only by ReplaceBallotKey.
-    Task<ElectionApprovalRunResult> RunOrRequestAsync(int electionId, ElectionApprovalAction action, int userId, IReadOnlyCollection<string> roles, string? newPublicKey = null, CancellationToken ct = default);
+    Task<ElectionApprovalRunResult> RunOrRequestAsync(int electionId, ElectionApprovalAction action, int userId, IReadOnlyCollection<string> roles, string? newPublicKey = null, IReadOnlyList<int>? holderAppointmentIds = null, CancellationToken ct = default);
     // 37.1p. A recount decision always needs a second person, unless SuperAdminActsAlone is on and the caller is SuperAdmin.
+    // 37.12y. Always needs a second person, even with SuperAdminActsAlone on. Error is a named refusal.
+    Task<ElectionApprovalRunResult> RequestPollingExtensionAsync(int electionId, int hours, string? reason, int userId, CancellationToken ct = default);
     Task<ElectionApprovalRunResult> RunOrRequestRecountAsync(int electionId, int recountId, DecideRecountRequest decision, int userId, IReadOnlyCollection<string> roles, CancellationToken ct = default);
-    Task<(bool Success, string? Error, ElectionApprovalDto? Approval)> RequestAsync(int electionId, ElectionApprovalAction action, int userId, string? newPublicKey = null, CancellationToken ct = default);
+    Task<(bool Success, string? Error, ElectionApprovalDto? Approval)> RequestAsync(int electionId, ElectionApprovalAction action, int userId, string? newPublicKey = null, IReadOnlyList<int>? holderAppointmentIds = null, CancellationToken ct = default);
     // Spec 023 FR-040 (37.13r). Always needs a second person, even with SuperAdminActsAlone on.
     Task<(bool Success, string? Error, ElectionApprovalDto? Approval)> RequestEmergencyRevokeAsync(int appointmentId, int userId, IReadOnlyCollection<string> roles, string? reason, CancellationToken ct = default);
     Task<(bool Success, string? Error)> ApproveAsync(int approvalId, int userId, IReadOnlyCollection<string> roles, CancellationToken ct = default);

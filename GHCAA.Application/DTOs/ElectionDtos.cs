@@ -58,7 +58,11 @@ public static class ElectionLimitRules
     }
 }
 // Spec 023 FR-001. The returning officer's public key, base64 SPKI. The private half never reaches the server until the count.
-public record SetBallotKeyRequest(string PublicKey);
+// 37.12y. Hours to add to the polling close time, and why.
+public record ExtendPollingRequest(int Hours, string? Reason);
+public record SetBallotKeyRequest(string PublicKey, IReadOnlyList<int>? HolderAppointmentIds = null);
+
+public record ElectionKeyCopyDto(int AppointmentId, string HolderName, DateTime RecordedAt, DateTime? ConfirmedAt, DateTime? DestroyedAt);
 // The private key, base64 PKCS#8. It is used for the count and not stored. Left out once the count has run, to read the stored results.
 public record CountElectionRequest(string? PrivateKey);
 // 95.2: PositionId is an EcPosition.Id. Title is matched against position keys and names when it is left out.
@@ -113,7 +117,7 @@ public record CastBallotResultDto(string TrackingCode, string? ReceiptPdfBase64 
 public record ElectionSummaryDto(int Id, string Title, ElectionPhase Phase, int ECPeriodId, int VoterCount, int EligibleVoterCount, string? BallotKeyFingerprint = null);
 public record AdminElectionPositionDto(int Id, string Title, string? Description, int Seats);
 public record AdminElectionCandidateDto(int Id, int MemberId, string Name, string? PhotoUrl, string? Statement, int PositionId, string PositionTitle);
-public record AdminElectionDto(int Id, string Title, string? Description, ElectionPhase Phase, DateTime? AnnouncedOn, DateTime? NominationOpensOn, DateTime? NominationClosesOn, DateTime? ScrutinyOn, DateTime? WithdrawalClosesOn, DateTime? PollingOpensOn, DateTime? PollingClosesOn, DateTime? DeclaredOn, bool IsActive, IReadOnlyList<AdminElectionPositionDto> Positions, IReadOnlyList<AdminElectionCandidateDto> Candidates, int EligibleVoterCount, bool HasVoted, ElectionTieRule TieRule, string? BallotKeyFingerprint = null, IReadOnlyList<string>? MyPermissions = null, bool AdminHandedOver = false, bool TooFewApprovers = false, bool IsTest = false, ElectionFormDetailsDto? FormDetails = null);
+public record AdminElectionDto(int Id, string Title, string? Description, ElectionPhase Phase, DateTime? AnnouncedOn, DateTime? NominationOpensOn, DateTime? NominationClosesOn, DateTime? ScrutinyOn, DateTime? WithdrawalClosesOn, DateTime? PollingOpensOn, DateTime? PollingClosesOn, DateTime? DeclaredOn, bool IsActive, IReadOnlyList<AdminElectionPositionDto> Positions, IReadOnlyList<AdminElectionCandidateDto> Candidates, int EligibleVoterCount, bool HasVoted, ElectionTieRule TieRule, string? BallotKeyFingerprint = null, IReadOnlyList<string>? MyPermissions = null, bool AdminHandedOver = false, bool TooFewApprovers = false, bool IsTest = false, ElectionFormDetailsDto? FormDetails = null, int PollingExtensionCount = 0, int? MaxPollingExtensions = null, int? MaxExtensionHours = null, int? NominationReopenDays = null);
 // ConsentAt is the ER-10 time the candidate signed consent. It is null until recorded, and always null on the public list.
 // CandidateName and PositionTitle also go out on the admin list only, so officials scrutinise by name, not by row ids.
 public record NominationViewDto(int Id, int ElectionSeatId, int CandidateMemberId, NominationStatus Status, string Statement, DateTime? ConsentAt = null,

@@ -27,10 +27,11 @@ public sealed class ElectionApprovalService(
     private readonly IElectionAuditWriter _audit = audit ?? new ElectionAuditWriter(db);
     private readonly IElectionFormService _forms = forms ?? new ElectionFormService(db, audit);
     private sealed record RecountPayload(int RecountId, bool Allowed, string? Reason);
-    private sealed record BallotKeyPayload(string PublicKey, string Fingerprint);
+    private sealed record BallotKeyPayload(string PublicKey, string Fingerprint, IReadOnlyList<int>? Holders = null);
     private sealed record RevokePayload(int AppointmentId, string Reason);
+    private sealed record ExtensionPayload(int Hours, string Reason);
 
-    public async Task<ElectionApprovalRunResult> RunOrRequestAsync(int electionId, ElectionApprovalAction action, int userId, IReadOnlyCollection<string> roles, string? newPublicKey = null, CancellationToken ct = default)
+    public async Task<ElectionApprovalRunResult> RunOrRequestAsync(int electionId, ElectionApprovalAction action, int userId, IReadOnlyCollection<string> roles, string? newPublicKey = null, IReadOnlyList<int>? holderAppointmentIds = null, CancellationToken ct = default)
     {
         var needsSecond = await NeedsSecondAsync(action, roles);
         // Setting the first key replaces nothing, so it runs at once.
@@ -40,11 +41,11 @@ public sealed class ElectionApprovalService(
 
         if (needsSecond)
         {
-            var (_, requestError, approval) = await RequestAsync(electionId, action, userId, newPublicKey, ct);
+            var (_, requestError, approval) = await RequestAsync(electionId, action, userId, newPublicKey, holderAppointmentIds, ct);
             return new ElectionApprovalRunResult(false, requestError, approval);
         }
 
-        var (payloadError, payload) = BuildPayload(action, newPublicKey);
+        var (payloadError, payload) = BuildPayload(action, newPublicKey, holderAppointmentIds);
         if (payloadError != null)
             return new ElectionApprovalRunResult(false, payloadError, null);
         await EnsureKeyNotFrozenAsync(electionId, action, payload, ct);
@@ -62,6 +63,40 @@ public sealed class ElectionApprovalService(
             await RollBackAfterClashAsync(transaction, electionId, action, ex);
             return new ElectionApprovalRunResult(true, Constants.Elections.Replies.Busy, null);
         }
+    }
+
+    public async Task<ElectionApprovalRunResult> RequestPollingExtensionAsync(int electionId, int hours, string? reason, int userId, CancellationToken ct = default)
+    {
+        var error = await elections.CheckPollingExtensionAsync(electionId, hours, reason, ct);
+        if (error != null)
+            return new ElectionApprovalRunResult(false, error, null);
+
+        var now = DateTime.UtcNow;
+        var key = ElectionApproval.KeyFor(electionId, ElectionApprovalAction.ExtendPolling);
+        await ReleaseKeyAsync(key, now, ct);
+        if (await Blocking(now).AnyAsync(x => x.OpenKey == key, ct))
+            return new ElectionApprovalRunResult(false, "already-pending", null);
+
+        var text = reason!.Trim();
+        text = text[..Math.Min(text.Length, 500)];
+        var expiry = Math.Max(1, (await orgConfig.GetConfigAsync()).Elections.ApprovalExpiryHours);
+        var approval = new ElectionApproval
+        {
+            ElectionId = electionId,
+            Action = ElectionApprovalAction.ExtendPolling,
+            PayloadJson = JsonSerializer.Serialize(new ExtensionPayload(hours, text)),
+            RequestedByUserId = userId,
+            RequestedAt = now,
+            ExpiresAt = now.AddHours(expiry),
+            OpenKey = key
+        };
+        if (!await TryInsertAsync(approval, ct))
+            return new ElectionApprovalRunResult(false, "already-pending", null);
+        await _audit.AppendAsync(electionId, Constants.Elections.AuditActions.PollingExtensionRequested, userId,
+            new { hours, reason = text, approvalId = approval.Id }, ct);
+        await _audit.SaveAsync(ct);
+        logger.LogInformation("Election {ElectionId}: user {UserId} asked to extend polling by {Hours} hours (approval {ApprovalId}).", electionId, userId, hours, approval.Id);
+        return new ElectionApprovalRunResult(false, null, (await ToDtos(db.ElectionApprovals.Where(x => x.Id == approval.Id), ct)).Single());
     }
 
     public async Task<ElectionApprovalRunResult> RunOrRequestRecountAsync(int electionId, int recountId, DecideRecountRequest decision, int userId, IReadOnlyCollection<string> roles, CancellationToken ct = default)
@@ -124,7 +159,7 @@ public sealed class ElectionApprovalService(
         logger.LogWarning(ex, "Election {ElectionId}: {Action} clashed with another audit write and was rolled back.", electionId, action);
     }
 
-    public async Task<(bool Success, string? Error, ElectionApprovalDto? Approval)> RequestAsync(int electionId, ElectionApprovalAction action, int userId, string? newPublicKey = null, CancellationToken ct = default)
+    public async Task<(bool Success, string? Error, ElectionApprovalDto? Approval)> RequestAsync(int electionId, ElectionApprovalAction action, int userId, string? newPublicKey = null, IReadOnlyList<int>? holderAppointmentIds = null, CancellationToken ct = default)
     {
         var election = await db.Elections.AsNoTracking().Where(x => x.Id == electionId).Select(x => new { x.Phase }).FirstOrDefaultAsync(ct);
         if (election is null)
@@ -136,7 +171,7 @@ public sealed class ElectionApprovalService(
         if (action == ElectionApprovalAction.OpenPolling && !await IsReadyForPollingAsync(electionId, ct))
             return (false, Constants.Elections.Replies.PollingNotReady, null);
 
-        var (payloadError, payload) = BuildPayload(action, newPublicKey);
+        var (payloadError, payload) = BuildPayload(action, newPublicKey, holderAppointmentIds);
         if (payloadError != null)
             return (false, payloadError, null);
         await EnsureKeyNotFrozenAsync(electionId, action, payload, ct);
@@ -261,6 +296,8 @@ public sealed class ElectionApprovalService(
             await RollBackAfterClashAsync(transaction, approval.ElectionId, approval.Action, ex);
             return (false, Constants.Elections.Replies.Busy);
         }
+        if (approval.Action == ElectionApprovalAction.ExtendPolling)
+            await elections.NotifyPollingExtensionAsync(approval.ElectionId, ct);
         logger.LogInformation("Election {ElectionId}: user {UserId} approved {Action} (approval {ApprovalId}).", approval.ElectionId, userId, approval.Action, approvalId);
         return (true, null);
     }
@@ -324,7 +361,7 @@ public sealed class ElectionApprovalService(
             .OrderBy(x => x.ApprovedAt).AsNoTracking().FirstOrDefaultAsync(ct);
         if (approved is null)
         {
-            var (_, requestError, pending) = await RequestAsync(electionId, ElectionApprovalAction.Count, userId, null, ct);
+            var (_, requestError, pending) = await RequestAsync(electionId, ElectionApprovalAction.Count, userId, null, null, ct);
             return new ElectionCountRunResult(null, requestError, pending);
         }
         if (approved.ApprovedByUserId == userId)
@@ -620,13 +657,13 @@ public sealed class ElectionApprovalService(
             r.Approval.ExecutedByUserId)).ToList();
     }
 
-    private static (string? Error, string? PayloadJson) BuildPayload(ElectionApprovalAction action, string? newPublicKey)
+    private static (string? Error, string? PayloadJson) BuildPayload(ElectionApprovalAction action, string? newPublicKey, IReadOnlyList<int>? holders)
     {
         if (action != ElectionApprovalAction.ReplaceBallotKey)
             return (null, null);
         var key = newPublicKey?.Trim();
         var fingerprint = string.IsNullOrEmpty(key) ? null : BallotSeal.Fingerprint(key);
-        return fingerprint == null ? ("invalid-key", null) : (null, JsonSerializer.Serialize(new BallotKeyPayload(key!, fingerprint)));
+        return fingerprint == null ? ("invalid-key", null) : (null, JsonSerializer.Serialize(new BallotKeyPayload(key!, fingerprint, holders)));
     }
 
     private static BallotKeyPayload? ReadKey(string? payloadJson) =>
@@ -649,11 +686,14 @@ public sealed class ElectionApprovalService(
                 return recount is null
                     ? "not-ready"
                     : await _forms.DecideRecountAsync(electionId, recount.RecountId, new DecideRecountRequest { Allowed = recount.Allowed, Reason = recount.Reason }, actorUserId, ct);
+            case ElectionApprovalAction.ExtendPolling:
+                var extension = string.IsNullOrEmpty(payloadJson) ? null : JsonSerializer.Deserialize<ExtensionPayload>(payloadJson);
+                return extension is null ? "not-ready" : await elections.ExtendPollingAsync(electionId, extension.Hours, extension.Reason, actorUserId, ct);
             case ElectionApprovalAction.ReplaceBallotKey:
                 var payload = ReadKey(payloadJson);
                 if (payload is null)
                     return "invalid-key";
-                var (success, error, fingerprint) = await elections.SetBallotKeyAsync(electionId, payload.PublicKey, ct);
+                var (success, error, fingerprint) = await elections.SetBallotKeyAsync(electionId, payload.PublicKey, payload.Holders, ct);
                 if (!success)
                     return error;
                 return fingerprint == payload.Fingerprint ? null : "invalid-key";

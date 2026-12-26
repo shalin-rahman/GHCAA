@@ -51,6 +51,7 @@ namespace GHCAA.Tests.Controllers
             [("AdminElectionsController", "Close")] = new(Constants.Policies.ElectionStaff, false, true),
             [("AdminElectionsController", "Create")] = new(Constants.Policies.AdminOnly, false, true),
             [("AdminElectionsController", "DecideRecount")] = new(Constants.Policies.ElectionStaff, false, true),
+            [("AdminElectionsController", "ExtendPolling")] = new(Constants.Policies.ElectionStaff, false, true),
             [("AdminElectionsController", "GetScrutinyChecks")] = new(Constants.Policies.ElectionStaff, false, true),
             [("AdminElectionsController", "Nominations")] = new(Constants.Policies.ElectionStaff, false, true),
             [("AdminElectionsController", "ListRecounts")] = new(Constants.Policies.ElectionStaff, false, true),
@@ -188,6 +189,8 @@ namespace GHCAA.Tests.Controllers
             [("ElectionsController", "Readiness")] = new(Constants.Policies.ElectionStaff, false, false),
             [("ElectionsController", "AttestReadiness")] = new(Constants.Policies.ElectionStaff, false, true),
             [("ElectionsController", "KeyDestroyed")] = new(Constants.Policies.ElectionStaff, false, true),
+            [("ElectionsController", "ConfirmKeyCopy")] = new(Constants.Policies.ElectionStaff, false, true),
+            [("ElectionsController", "KeyCopies")] = new(Constants.Policies.ElectionStaff, false, false),
             [("ElectionsController", "BlankForm")] = new(Constants.Policies.AdminOnly, false, false),
             [("ElectionsController", "Document")] = new(Constants.Policies.ElectionStaff, false, false),
             [("ElectionsController", "VerifyDocument")] = new(null, true, false),
@@ -505,7 +508,7 @@ namespace GHCAA.Tests.Controllers
         // Spec 023 (37.12e): ElectionStaff alone lets any official in, so an election write must also
         // carry the per-election filter, unless it is AdminOnly. Member actions check the member instead.
         // Actions a member or appointee takes on their own row, not on the election.
-        private static readonly HashSet<string> ElectionMemberActions = ["Nominate", "Withdraw", "UploadNominationPhoto", "Vote", "Accept", "Decline"];
+        private static readonly HashSet<string> ElectionMemberActions = ["Nominate", "Withdraw", "UploadNominationPhoto", "Vote", "Accept", "Decline", "ConfirmKeyCopy"];
 
         [Test]
         public void EveryElectionWriteAction_HasThePermissionFilterOrAdminOnly()

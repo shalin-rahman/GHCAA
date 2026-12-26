@@ -12,6 +12,18 @@ remove or rename). This file is the *record* of each time that rule was
 applied — one entry per change, so a client left behind is visible at a
 glance.
 
+### 2026-12-23 — POST /api/admin/elections/{id}/polling-extension, AdminElectionDto extension fields
+- Change: `POST /api/admin/elections/{id}/polling-extension` takes `{ hours, reason }` (staff with the phase permission, step-up). It answers 202 with the pending approval, and a second official approves it through the existing approve route. Refusals: 404 no election; 409 not in Polling, polling already closed, extensions used up (the reply names "Void and rerun an election" in the officials handbook), or a request already pending; 400 no reason, under one hour, or over the election's hour limit. On approval the closing time moves, the count goes up, every eligible voter gets one notice and both steps are audited. `AdminElectionDto` gains `pollingExtensionCount`, `maxPollingExtensions`, `maxExtensionHours` and `nominationReopenDays` (all additive).
+- Reason: TODO 37.12y. Spec 023.
+- Web: not yet. The request form and the new closing time on the board come in S31.
+- Mobile: not applicable.
+
+### 2026-12-23 — POST /api/elections/{id}/key-copy/confirm, GET /api/elections/{id}/key-copies, ballot-key holders
+- Change: `POST /api/admin/elections/{id}/ballot-key` takes an optional `holderAppointmentIds` next to `publicKey`. Without the configured number of distinct holders it answers 400 (wrong count, a holder named twice, no live appointment in this election, or a candidate, proposer or seconder as holder). `POST /api/elections/{id}/key-copy/confirm` (staff, step-up, no body) lets a named holder confirm their own copy: 204, 403 for anyone else, 409 if already confirmed, 404 for an unknown election. `GET /api/elections/{id}/key-copies` (staff, `SetBallotKey` permission) lists `{ appointmentId, holderName, recordedAt, confirmedAt, destroyedAt }`. Readiness gains the item `key-copies`, so polling stays shut until every copy is confirmed.
+- Reason: TODO 37.14a. Spec 023.
+- Web: not yet. The holder picker and the confirm button come in S31 and S33, so the web client still sends no holders and its key replacement is refused until then.
+- Mobile: not applicable.
+
 ### 2026-12-21 — GET /api/networking/organizations/public, OrgConfig Features.EnablePublicOrganizations
 - Change: new anonymous route. Optional `sector` and `limit` queries. Answers `PublicOrganizationDto[]` (`name`, `sector`, `location`, `memberCount`), the same groups and order as `GET /api/networking/organizations` but with no member details. It returns at most 100 rows, whatever `limit` asks for. It answers 404 unless the new OrgConfig flag `Features.EnablePublicOrganizations` is on. The flag is off by default in both profile packs. Additive only.
 - Reason: TODO 100.23. Owner asked for employers and member counts on the public directory and landing page, behind a setting, with the list of names kept to signed-in members.

@@ -16,7 +16,7 @@ namespace GHCAA.Infrastructure.Services;
 // orgConfig is optional so tests can build the service from a context alone. Without it the
 // ballot order falls back to the CandidateOrder default, Random. Without fileStorage a nominee
 // cannot upload a photo.
-public sealed class ElectionService(ApplicationDbContext db, ILogger<ElectionService>? logger = null, IOrgConfigService? orgConfig = null, IElectionAuditWriter? audit = null, IFileStorageService? fileStorage = null, IElectionAccessService? access = null) : IElectionService
+public sealed class ElectionService(ApplicationDbContext db, ILogger<ElectionService>? logger = null, IOrgConfigService? orgConfig = null, IElectionAuditWriter? audit = null, IFileStorageService? fileStorage = null, IElectionAccessService? access = null, INotificationService? notifications = null) : IElectionService
 {
     private readonly IFileStorageService? _fileStorage = fileStorage;
     private readonly IElectionAccessService? _access = access;
@@ -24,6 +24,7 @@ public sealed class ElectionService(ApplicationDbContext db, ILogger<ElectionSer
     private readonly IElectionAuditWriter _audit = audit ?? new ElectionAuditWriter(db);
     private readonly ILogger<ElectionService>? _logger = logger;
     private readonly IOrgConfigService? _orgConfig = orgConfig;
+    private readonly INotificationService? _notifications = notifications;
 
     public async Task<(ElectionSummaryDto? Election, string? Error)> CreateAsync(CreateElectionDto request, CancellationToken ct = default)
     {
@@ -164,8 +165,8 @@ public sealed class ElectionService(ApplicationDbContext db, ILogger<ElectionSer
     }
 
     // 37.12w. Regulations Article 11. Polling opens only from Campaign, which follows CandidateList,
-    // where the ballot order is set. Until 37.14a records the key copies, the key item checks only
-    // that a key is set (FR-001: no ballot may be cast before there is a key to seal it under).
+    // where the ballot order is set. The key item needs a key (FR-001: no ballot may be cast before
+    // there is a key to seal it under); the key-copies item needs every holder's confirmation.
     private async Task<ElectionReadinessDto> ReadinessOfAsync(Election e, CancellationToken ct)
     {
         var now = DateTime.UtcNow;
@@ -180,12 +181,19 @@ public sealed class ElectionService(ApplicationDbContext db, ILogger<ElectionSer
         var window = e.PollingOpensOn < e.PollingClosesOn && e.PollingClosesOn > now;
         var attested = await AttestedConditionsAsync(e.Id, ct);
         var approvers = await ElectionAccessService.LiveApproverCountAsync(_db, e.Id, ct);
+        // 37.14a. Counted only before polling; an election already past it keeps no copy rows to check.
+        var copyCount = _orgConfig == null ? new ElectionSettingsDto().KeyCopyCount : Math.Max(1, (await _orgConfig.GetConfigAsync()).Elections.KeyCopyCount);
+        // A copy counts only while its holder's appointment is live.
+        var copies = await _db.ElectionKeyCopies.AsNoTracking().Where(x => x.ElectionId == e.Id)
+            .Select(x => x.ConfirmedAt != null && _db.ElectionAppointments.Where(ElectionAppointment.LiveAt(now)).Any(a => a.Id == x.HolderAppointmentId)).ToListAsync(ct);
+        var keyCopies = e.Phase >= ElectionPhase.Polling || (copies.Count == copyCount && copies.All(x => x));
 
         List<ElectionReadinessItemDto> items =
         [
             new(Elections.Readiness.RollFrozen, await _db.VoterRolls.AnyAsync(x => x.ElectionId == e.Id, ct)),
             new(Elections.Readiness.CandidateList, candidateList),
             new(Elections.Readiness.BallotKey, !string.IsNullOrEmpty(e.BallotPublicKey)),
+            new(Elections.Readiness.KeyCopies, keyCopies),
             new(Elections.Readiness.Appointments, appointmentsDone),
             new(Elections.Readiness.PollingWindow, window),
             .. Elections.Readiness.Attested.Select(key => new ElectionReadinessItemDto(key, attested.Contains(key), Attestation: true)),
@@ -302,7 +310,7 @@ public sealed class ElectionService(ApplicationDbContext db, ILogger<ElectionSer
         await _audit.AppendAsync(id, Elections.AuditActions.CandidateOrderSet, null, new { order = order.ToString(), seats }, ct);
     }
 
-    public async Task<(bool Success, string? Error, string? Fingerprint)> SetBallotKeyAsync(int id, string publicKeySpkiBase64, CancellationToken ct = default)
+    public async Task<(bool Success, string? Error, string? Fingerprint)> SetBallotKeyAsync(int id, string publicKeySpkiBase64, IReadOnlyList<int>? holderAppointmentIds = null, CancellationToken ct = default)
     {
         var e = await _db.Elections.FindAsync([id], ct);
         if (e == null) return (false, Elections.Replies.NotFound, null);
@@ -311,6 +319,8 @@ public sealed class ElectionService(ApplicationDbContext db, ILogger<ElectionSer
         var key = publicKeySpkiBase64?.Trim();
         var fingerprint = string.IsNullOrEmpty(key) ? null : BallotSeal.Fingerprint(key);
         if (fingerprint == null) return (false, "invalid-key", null);
+        var holders = holderAppointmentIds ?? [];
+        if (await CheckKeyHoldersAsync(id, holders, ct) is { } holderError) return (false, holderError, null);
         // The key and its audit row are saved together. The approval service already holds a
         // transaction when it calls this one, so that one is joined. Called alone, this opens its own.
         var ownsTransaction = _db.Database.CurrentTransaction == null;
@@ -321,11 +331,112 @@ public sealed class ElectionService(ApplicationDbContext db, ILogger<ElectionSer
             .ExecuteUpdateAsync(s => s.SetProperty(x => x.BallotPublicKey, key).SetProperty(x => x.BallotKeyFingerprint, fingerprint), ct);
         _db.Entry(e).State = EntityState.Detached;
         if (updated != 1) return (false, "phase-closed", null);
-        await _audit.AppendAsync(id, Elections.AuditActions.BallotKeySet, null, new { fingerprint }, ct);
+        // A replaced key voids the old copies, so the holders start again.
+        await _db.ElectionKeyCopies.Where(x => x.ElectionId == id).ExecuteDeleteAsync(ct);
+        var recordedAt = DateTime.UtcNow;
+        _db.ElectionKeyCopies.AddRange(holders.Select(h => new ElectionKeyCopy { ElectionId = id, HolderAppointmentId = h, RecordedAt = recordedAt }));
+        await _audit.AppendAsync(id, Elections.AuditActions.BallotKeySet, null, new { fingerprint, holders }, ct);
         await _audit.SaveAsync(ct);
         if (transaction != null) await transaction.CommitAsync(ct);
         return (true, null, fingerprint);
     }
+
+    // 37.14a. The count must match OrgConfig, each holder must hold a live accepted appointment in this
+    // election, none may be a candidate, proposer or seconder, and nobody may appear twice.
+    private async Task<string?> CheckKeyHoldersAsync(int electionId, IReadOnlyList<int> holders, CancellationToken ct)
+    {
+        var required = _orgConfig == null ? new ElectionSettingsDto().KeyCopyCount : Math.Max(1, (await _orgConfig.GetConfigAsync()).Elections.KeyCopyCount);
+        if (holders.Count != required) return Elections.Replies.HolderCountWrong;
+        if (holders.Distinct().Count() != holders.Count) return Elections.Replies.HolderDuplicate;
+        var now = DateTime.UtcNow;
+        var live = await _db.ElectionAppointments.AsNoTracking()
+            .Where(x => x.ElectionId == electionId && holders.Contains(x.Id)).Where(ElectionAppointment.LiveAt(now))
+            .Select(x => new { x.Id, x.MemberId, x.UserId }).ToListAsync(ct);
+        if (live.Count != holders.Count) return Elections.Replies.HolderNotAppointed;
+        // Two appointments of one person would give that person both copies.
+        if (live.Select(x => x.UserId).Distinct().Count() != live.Count) return Elections.Replies.HolderDuplicate;
+        var members = live.Where(x => x.MemberId != null).Select(x => x.MemberId!.Value).ToList();
+        return await AnyTiedToNominationAsync(electionId, members, ct) ? Elections.Replies.HolderConflict : null;
+    }
+
+    private Task<bool> AnyTiedToNominationAsync(int electionId, List<int> memberIds, CancellationToken ct) =>
+        _db.Nominations.AnyAsync(n => n.ElectionId == electionId
+            && (memberIds.Contains(n.CandidateMemberId) || memberIds.Contains(n.ProposerMemberId) || memberIds.Contains(n.SeconderMemberId)), ct);
+
+    public async Task<string?> ConfirmKeyCopyAsync(int id, int actorUserId, CancellationToken ct = default)
+    {
+        if (!await _db.Elections.AnyAsync(x => x.Id == id, ct)) return Elections.Replies.NotFound;
+        var now = DateTime.UtcNow;
+        var mine = await _db.ElectionKeyCopies
+            .Where(x => x.ElectionId == id && _db.ElectionAppointments.Where(ElectionAppointment.LiveAt(now)).Any(a => a.Id == x.HolderAppointmentId && a.UserId == actorUserId))
+            .OrderBy(x => x.Id).ToListAsync(ct);
+        if (mine.Count == 0) return Elections.Replies.NotAHolder;
+        var copy = mine.FirstOrDefault(x => x.ConfirmedAt == null);
+        if (copy == null) return Elections.Replies.AlreadyRecorded;
+        var memberId = await _db.ElectionAppointments.Where(a => a.Id == copy.HolderAppointmentId).Select(a => a.MemberId).FirstAsync(ct);
+        if (memberId != null && await AnyTiedToNominationAsync(id, [memberId.Value], ct)) return Elections.Replies.HolderConflict;
+        copy.ConfirmedAt = DateTime.UtcNow;
+        await _audit.AppendAsync(id, Elections.AuditActions.KeyCopyConfirmed, actorUserId, new { appointmentId = copy.HolderAppointmentId }, ct);
+        await _audit.SaveAsync(ct);
+        return null;
+    }
+
+    public async Task<string?> CheckPollingExtensionAsync(int id, int hours, string? reason, CancellationToken ct = default)
+    {
+        var e = await _db.Elections.AsNoTracking().Where(x => x.Id == id)
+            .Select(x => new { x.Phase, x.PollingClosesOn, x.PollingExtensionCount, x.MaxExtensionHours, x.MaxPollingExtensions }).FirstOrDefaultAsync(ct);
+        return await CheckPollingExtensionAsync(e?.Phase, e?.PollingClosesOn, e?.PollingExtensionCount, e?.MaxExtensionHours, e?.MaxPollingExtensions, hours, reason);
+    }
+
+    private async Task<string?> CheckPollingExtensionAsync(ElectionPhase? phase, DateTime? closesOn, int? used, int? maxHours, int? maxCount, int hours, string? reason)
+    {
+        if (phase == null) return Elections.Replies.NotFound;
+        if (phase != ElectionPhase.Polling) return Elections.Replies.WrongPhase;
+        if (closesOn == null || DateTime.UtcNow > closesOn) return Elections.Replies.PollingClosed;
+        if (string.IsNullOrWhiteSpace(reason)) return Elections.Replies.ExtensionReasonRequired;
+        var defaults = _orgConfig == null ? new ElectionSettingsDto() : (await _orgConfig.GetConfigAsync()).Elections;
+        if (used >= (maxCount ?? defaults.MaxPollingExtensions)) return Elections.Replies.ExtensionCountUsed;
+        if (hours < 1) return Elections.Replies.ExtensionHoursInvalid;
+        return hours > (maxHours ?? defaults.MaxExtensionHours) ? Elections.Replies.ExtensionTooLong : null;
+    }
+
+    public async Task<string?> ExtendPollingAsync(int id, int hours, string? reason, int actorUserId, CancellationToken ct = default)
+    {
+        var e = await _db.Elections.FirstOrDefaultAsync(x => x.Id == id, ct);
+        var error = await CheckPollingExtensionAsync(e?.Phase, e?.PollingClosesOn, e?.PollingExtensionCount, e?.MaxExtensionHours, e?.MaxPollingExtensions, hours, reason);
+        if (error != null) return error;
+        var before = e!.PollingClosesOn;
+        e.PollingClosesOn = before.AddHours(hours);
+        e.PollingExtensionCount++;
+        await _audit.AppendAsync(id, Elections.AuditActions.PollingExtensionApproved, actorUserId,
+            new { hours, reason = reason!.Trim(), closesBefore = before, closesAfter = e.PollingClosesOn, extensionCount = e.PollingExtensionCount }, ct);
+        await _audit.SaveAsync(ct);
+        return null;
+    }
+
+    // Called after the approval commits. A failed notice is logged and never undoes the extension.
+    public async Task NotifyPollingExtensionAsync(int id, CancellationToken ct = default)
+    {
+        if (_notifications == null) return;
+        try
+        {
+            var e = await _db.Elections.AsNoTracking().FirstAsync(x => x.Id == id, ct);
+            var voters = await _db.VoterRolls.AsNoTracking().Where(x => x.ElectionId == id && x.IsEligible).Select(x => x.MemberId).ToListAsync(ct);
+            var message = $"Polling for {e.Title} now closes on {e.PollingClosesOn:dd-MM-yyyy HH:mm} UTC.";
+            foreach (var memberId in voters)
+                await _notifications.CreateNotificationAsync(memberId, "Polling extended", message, NotificationType.GeneralSystem, "/elections", ct);
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogWarning(ex, "Election {ElectionId}: the polling extension notice failed.", id);
+        }
+    }
+
+    public async Task<IReadOnlyList<ElectionKeyCopyDto>> GetKeyCopiesAsync(int id, CancellationToken ct = default) =>
+        await _db.ElectionKeyCopies.AsNoTracking().Where(x => x.ElectionId == id).OrderBy(x => x.Id)
+            .Select(x => new ElectionKeyCopyDto(x.HolderAppointmentId,
+                _db.ElectionAppointments.Where(a => a.Id == x.HolderAppointmentId).Select(a => a.DisplayName).First(),
+                x.RecordedAt, x.ConfirmedAt, x.DestroyedAt)).ToListAsync(ct);
 
     public async Task<int> FreezeVoterRollAsync(int id, CancellationToken ct = default)
     {
@@ -760,6 +871,9 @@ public sealed class ElectionService(ApplicationDbContext db, ILogger<ElectionSer
         if (await _db.ElectionAuditEntries.AnyAsync(x => x.ElectionId == id && x.Action == Elections.AuditActions.KeyDestroyed, ct))
             return Elections.Replies.AlreadyRecorded;
         await _audit.AppendAsync(id, Elections.AuditActions.KeyDestroyed, actorUserId, new { fingerprint = e.BallotKeyFingerprint }, ct);
+        var destroyedAt = DateTime.UtcNow;
+        foreach (var copy in await _db.ElectionKeyCopies.Where(x => x.ElectionId == id).ToListAsync(ct))
+            copy.DestroyedAt = destroyedAt;
         await _audit.SaveAsync(ct);
         return null;
     }
@@ -1129,7 +1243,11 @@ public sealed class ElectionService(ApplicationDbContext db, ILogger<ElectionSer
             election.BallotKeyFingerprint,
             IsTest: election.IsTest,
             FormDetails: new ElectionFormDetailsDto(election.FinalListOn, election.CampaignOpensOn, election.CampaignClosesOn, election.SilenceStartsAt,
-                election.Venue, election.NoticeReference, election.RecountWindowEndsOn));
+                election.Venue, election.NoticeReference, election.RecountWindowEndsOn),
+            PollingExtensionCount: election.PollingExtensionCount,
+            MaxPollingExtensions: election.MaxPollingExtensions,
+            MaxExtensionHours: election.MaxExtensionHours,
+            NominationReopenDays: election.NominationReopenDays);
     }
 
     // 95.2: callers load Seats with ThenInclude(s => s.EcPosition).

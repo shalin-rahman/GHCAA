@@ -28,7 +28,16 @@ public interface IElectionService
     Task<bool> WithdrawNominationAsync(int nominationId, int memberId, CancellationToken ct = default);
     Task<(bool Success, string? Error, string? TrackingCode)> CastBallotAsync(int id, int memberId, CastBallotDto request, CancellationToken ct = default);
     // Null when the election is not in Counting or ballots are still waiting to be moved.
-    Task<(bool Success, string? Error, string? Fingerprint)> SetBallotKeyAsync(int id, string publicKeySpkiBase64, CancellationToken ct = default);
+    // 37.14a. The holders are appointment ids; their count must equal the OrgConfig KeyCopyCount.
+    Task<(bool Success, string? Error, string? Fingerprint)> SetBallotKeyAsync(int id, string publicKeySpkiBase64, IReadOnlyList<int>? holderAppointmentIds = null, CancellationToken ct = default);
+    /// <summary>37.14a. Null when confirmed, else NotFound, NotAHolder or AlreadyRecorded.</summary>
+    Task<string?> ConfirmKeyCopyAsync(int id, int actorUserId, CancellationToken ct = default);
+    /// <summary>37.12y. Null when polling may be extended by this many hours, else the named refusal.</summary>
+    Task<string?> CheckPollingExtensionAsync(int id, int hours, string? reason, CancellationToken ct = default);
+    /// <summary>37.12y. Checks again, moves the close time, counts it, audits it and tells the voters. Null when done.</summary>
+    Task NotifyPollingExtensionAsync(int id, CancellationToken ct = default);
+    Task<string?> ExtendPollingAsync(int id, int hours, string? reason, int actorUserId, CancellationToken ct = default);
+    Task<IReadOnlyList<ElectionKeyCopyDto>> GetKeyCopiesAsync(int id, CancellationToken ct = default);
     Task<(IReadOnlyList<ElectionResultDto>? Results, string? Error)> CountAsync(int id, string? privateKeyPkcs8Base64, CancellationToken ct = default);
     Task<bool> DeclareAsync(int id, CancellationToken ct = default);
     /// <summary>FR-050. Null when recorded, else one of Elections.Replies: NotFound, NotDeclared or AlreadyRecorded.</summary>
