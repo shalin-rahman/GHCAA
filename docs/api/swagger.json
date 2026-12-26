@@ -861,6 +861,48 @@
         }
       }
     },
+    "/api/admin/elections/{id}/polling-extension": {
+      "post": {
+        "tags": [
+          "AdminElections"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExtendPollingRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExtendPollingRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExtendPollingRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/admin/elections/{id}/ballot-key": {
       "post": {
         "tags": [
@@ -13250,6 +13292,25 @@
           },
           "formDetails": {
             "$ref": "#/components/schemas/ElectionFormDetailsDto"
+          },
+          "pollingExtensionCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "maxPollingExtensions": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "maxExtensionHours": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "nominationReopenDays": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
           }
         },
         "additionalProperties": false
@@ -15427,7 +15488,8 @@
           "Archive",
           "Count",
           "EmergencyRevoke",
-          "DecideRecount"
+          "DecideRecount",
+          "ExtendPolling"
         ],
         "type": "string"
       },
@@ -16311,6 +16373,20 @@
           },
           "eventGallery": {
             "$ref": "#/components/schemas/EventGallery"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ExtendPollingRequest": {
+        "type": "object",
+        "properties": {
+          "hours": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
           }
         },
         "additionalProperties": false
