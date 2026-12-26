@@ -1,0 +1,47 @@
+[
+  {
+    "Id": 1,
+    "Key": "about-origin",
+    "Group": "about",
+    "Title": "Our Origin",
+    "BodyHtml": "<p>Sample Alumni Association brings together former students of Sample College. Replace this text with the story of how your association began.</p>",
+    "DisplayOrder": 1,
+    "IsActive": true
+  },
+  {
+    "Id": 6,
+    "Key": "about-college-today",
+    "Group": "about",
+    "Title": "The College Today",
+    "BodyHtml": "<p>Describe Sample College as it is now: its programmes, its campus and its students.</p>",
+    "DisplayOrder": 2,
+    "IsActive": true
+  },
+  {
+    "Id": 2,
+    "Key": "about-association",
+    "Group": "about",
+    "Title": "The Association",
+    "BodyHtml": "<p>The association is a voluntary, non-political and non-profit body run by its members. An elected Executive Committee manages its work.</p>",
+    "DisplayOrder": 3,
+    "IsActive": true
+  },
+  {
+    "Id": 4,
+    "Key": "about-objectives",
+    "Group": "about",
+    "Title": "Our Objectives",
+    "BodyHtml": "<ul><li>Keep former students in touch with each other and with the college.</li><li>Support current students through mentoring and scholarships.</li><li>Organise reunions, seminars and community work.</li></ul>",
+    "DisplayOrder": 5,
+    "IsActive": true
+  },
+  {
+    "Id": 5,
+    "Key": "contact-intro",
+    "Group": "contact",
+    "Title": "Get in Touch",
+    "BodyHtml": "<p>Questions about membership, events or your account? Write to us at <a href=\"mailto:support@example.org\">support@example.org</a>.</p>",
+    "DisplayOrder": 1,
+    "IsActive": true
+  }
+]

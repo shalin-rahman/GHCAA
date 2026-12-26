@@ -177,6 +177,20 @@ CREATE UNIQUE INDEX "IX_OrganizationConfigs_OrgId" ON "OrganizationConfigs" ("Or
 
 ---
 
+## Institution profile packs
+
+`InstitutionProfileProvider` (registered as a singleton) reads the folder under `profiles/` named by `ORG_PROFILE`, falling back file by file to `profiles/default/`. It validates `org-config.json` at startup and stops the app if the file is unusable.
+
+| File | Layer |
+|------|-------|
+| `GHCAA.Application/Interfaces/IInstitutionProfileProvider.cs` | Application |
+| `GHCAA.Infrastructure/Profiles/InstitutionProfileProvider.cs` | Infrastructure |
+| `profiles/default/` | Data |
+
+`GET /api/config` does not use the profile yet. It still comes from `OrgConfigService` as described above. The plan for moving it over is in [GENERICIZATION_PLAN.md](GENERICIZATION_PLAN.md).
+
+---
+
 ## 8. Guest Membership Type — Sync Checklist
 
 A new `Guest` value was added to `MembershipType` enum. All three platforms must reflect this:

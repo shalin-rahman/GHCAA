@@ -1,0 +1,13 @@
+[
+  {
+    "Id": 1,
+    "Title": "Sample Gallery",
+    "Description": "Placeholder pictures.",
+    "EventDate": "2025-01-10T00:00:00Z",
+    "CreatedAt": "2025-01-10T00:00:00Z",
+    "CreatedByAdminId": 1,
+    "IsActive": true,
+    "IsFeatured": true,
+    "Location": "Sample College"
+  }
+]

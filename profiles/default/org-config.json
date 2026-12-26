@@ -1,0 +1,190 @@
+{
+  "orgId": "default",
+  "schemaVersion": 1,
+  "branding": {
+    "shortName": "SAA",
+    "fullName": "Sample Alumni Association",
+    "memberNickname": "Alum",
+    "institutionName": "Sample College",
+    "institutionAcronym": "SC",
+    "membershipNumberPrefix": "SAA-",
+    "approvalSeal": "SAA APPROVED",
+    "establishedOn": "",
+    "logoUrl": "/assets/logo.png",
+    "primaryColor": "#121212",
+    "accentColor": "#2f6f8f"
+  },
+  "contact": {
+    "supportEmail": "support@example.org",
+    "importEmailBase": "alumni",
+    "registeredOffice": "",
+    "campusAddress": "",
+    "phoneNumbers": [],
+    "portalBaseUrl": "https://example.org/portal",
+    "socialLinks": {
+      "facebook": "#",
+      "whatsapp": "#",
+      "youtube": "#",
+      "linkedin": "#",
+      "instagram": "#"
+    }
+  },
+  "currency": {
+    "code": "BDT",
+    "symbol": "৳",
+    "name": "Bangladeshi Taka"
+  },
+  "features": {},
+  "workflow": {
+    "memberApprovalMode": "ManualReview",
+    "otpVerificationRequired": true,
+    "defaultMembershipType": "General",
+    "adminEmailOnNewRegistration": true,
+    "membershipTypes": [
+      "Founding",
+      "Executive",
+      "General",
+      "Associate",
+      "Honorary",
+      "Advisory",
+      "Guest"
+    ]
+  },
+  "localization": {
+    "defaultLocale": "en",
+    "supportedLocales": [
+      "en",
+      "bn"
+    ],
+    "locales": {
+      "en": {
+        "orgName": "Sample Alumni Association",
+        "tagline": "Stay connected",
+        "memberLabel": "Member",
+        "memberPluralLabel": "Members",
+        "memberNickname": "Alum",
+        "alumniLabel": "Alumni",
+        "membershipLabel": "Membership",
+        "membershipTypeLabels": {
+          "Founding": "Founding Member",
+          "Executive": "Executive Member",
+          "General": "General Member",
+          "Associate": "Associate Member",
+          "Honorary": "Honorary Member",
+          "Advisory": "Advisory Member",
+          "Guest": "Guest Member"
+        },
+        "memberCategoryLabels": {
+          "None": "None",
+          "LifelongPatron": "Lifelong Patron",
+          "Sponsor": "Sponsor",
+          "Advisor": "Advisor",
+          "Mentor": "Mentor",
+          "Recruiter": "Recruiter",
+          "Active": "Active",
+          "Volunteer": "Volunteer",
+          "Contributor": "Contributor",
+          "Guest": "Guest",
+          "Student": "Student"
+        },
+        "ecRoleLabels": {
+          "None": "None",
+          "President": "President",
+          "VicePresident": "Vice President",
+          "GeneralSecretary": "General Secretary",
+          "OfficeSecretary": "Office Secretary",
+          "JointSecretary1": "Joint Secretary (1)",
+          "JointSecretary2": "Joint Secretary (2)",
+          "Treasurer": "Treasurer",
+          "MediaCulturalAndSportsSecretary": "Media Cultural & Sports Secretary",
+          "OrganizationalSecretary": "Organizational Secretary",
+          "InformationAndTechnologySecretary": "Information and Technology Secretary",
+          "Member1": "Member-1",
+          "Member2": "Member-2",
+          "LawSecretary": "Law Secretary",
+          "ImmediatePastPresident": "Immediate Past President",
+          "InstitutionalRepresentative": "Institutional Representative"
+        },
+        "nav": {
+          "administration": "ADMINISTRATION",
+          "myAccount": "MY ACCOUNT",
+          "community": "COMMUNITY",
+          "mediaAndTools": "MEDIA & TOOLS",
+          "adminRoleLabel": "ADMINISTRATOR",
+          "memberRoleLabel": "ALUMNI MEMBER",
+          "batchPrefix": "Batch: "
+        },
+        "emailSubjects": {
+          "passwordReset": "SAA Account Password Reset",
+          "otpVerification": "SAA Verification Code",
+          "welcome": "Welcome to SAA",
+          "feeReminder": "SAA Membership Fee Reminder"
+        }
+      },
+      "bn": {
+        "orgName": "নমুনা প্রাক্তন ছাত্রছাত্রী সমিতি",
+        "tagline": "সংযুক্ত থাকুন",
+        "memberLabel": "সদস্য",
+        "memberPluralLabel": "সদস্যগণ",
+        "memberNickname": "প্রাক্তনী",
+        "alumniLabel": "প্রাক্তন ছাত্রছাত্রী",
+        "membershipLabel": "সদস্যপদ",
+        "membershipTypeLabels": {
+          "Founding": "প্রতিষ্ঠাতা সদস্য",
+          "Executive": "নির্বাহী সদস্য",
+          "General": "সাধারণ সদস্য",
+          "Associate": "সহযোগী সদস্য",
+          "Honorary": "সম্মানসূচক সদস্য",
+          "Advisory": "উপদেষ্টা সদস্য",
+          "Guest": "অতিথি সদস্য"
+        },
+        "memberCategoryLabels": {
+          "None": "কোনোটি নয়",
+          "LifelongPatron": "আজীবন পৃষ্ঠপোষক",
+          "Sponsor": "স্পনসর",
+          "Advisor": "উপদেষ্টা",
+          "Mentor": "মেন্টর",
+          "Recruiter": "নিয়োগকর্তা",
+          "Active": "সক্রিয়",
+          "Volunteer": "স্বেচ্ছাসেবক",
+          "Contributor": "অবদানকারী",
+          "Guest": "অতিথি",
+          "Student": "ছাত্র"
+        },
+        "ecRoleLabels": {
+          "None": "কোনোটি নয়",
+          "President": "সভাপতি",
+          "VicePresident": "সহ-সভাপতি",
+          "GeneralSecretary": "সাধারণ সম্পাদক",
+          "OfficeSecretary": "কার্যালয় সম্পাদক",
+          "JointSecretary1": "যুগ্ম সম্পাদক (১)",
+          "JointSecretary2": "যুগ্ম সম্পাদক (২)",
+          "Treasurer": "কোষাধ্যক্ষ",
+          "MediaCulturalAndSportsSecretary": "মিডিয়া, সাংস্কৃতিক ও ক্রীড়া সম্পাদক",
+          "OrganizationalSecretary": "সাংগঠনিক সম্পাদক",
+          "InformationAndTechnologySecretary": "তথ্য ও প্রযুক্তি সম্পাদক",
+          "Member1": "সদস্য-১",
+          "Member2": "সদস্য-২",
+          "LawSecretary": "আইন সম্পাদক",
+          "ImmediatePastPresident": "সাবেক সভাপতি",
+          "InstitutionalRepresentative": "প্রাতিষ্ঠানিক প্রতিনিধি"
+        },
+        "nav": {
+          "administration": "প্রশাসন",
+          "myAccount": "আমার অ্যাকাউন্ট",
+          "community": "সম্প্রদায়",
+          "mediaAndTools": "মিডিয়া ও সরঞ্জাম",
+          "adminRoleLabel": "প্রশাসক",
+          "memberRoleLabel": "প্রাক্তন সদস্য",
+          "batchPrefix": "ব্যাচ: "
+        },
+        "emailSubjects": {
+          "passwordReset": "SAA অ্যাকাউন্ট পাসওয়ার্ড রিসেট",
+          "otpVerification": "SAA যাচাইকরণ কোড",
+          "welcome": "SAA-তে স্বাগতম",
+          "feeReminder": "SAA সদস্যপদ ফি স্মারক"
+        }
+      }
+    }
+  }
+}

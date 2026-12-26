@@ -1,0 +1,66 @@
+[
+  {
+    "Id": -1,
+    "Code": "OTP_EMAIL",
+    "Subject": "{{OrgShortName}} Verification Code: {{OtpCode}}",
+    "Body": "<div style='font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #e0e0e0; border-radius: 8px;'><h2 style='color: #2f6f8f;'>Verify your email</h2><p>Dear {{FullName}},</p><p>Use this code to finish verifying your email address:</p><p style='font-size: 28px; font-weight: bold; letter-spacing: 6px;'>{{OtpCode}}</p><p>If you did not ask for it, ignore this email.</p><p>Regards,<br>{{OrgName}}</p><p style='font-size: 12px; color: #777;'>Need help? Write to {{SupportEmail}}.</p></div>",
+    "Variables": "['FullName', 'OtpCode']",
+    "Description": "Verification code for registration and sign-in"
+  },
+  {
+    "Id": -2,
+    "Code": "WELCOME_EMAIL",
+    "Subject": "Welcome to {{OrgName}}",
+    "Body": "<div style='font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #e0e0e0; border-radius: 8px;'><h2 style='color: #2f6f8f;'>Your membership is approved</h2><p>Dear {{FullName}},</p><p>Your membership number is <strong>{{MembershipNumber}}</strong>.</p><p>Your temporary password is <strong>{{DefaultPassword}}</strong>. Change it after you first sign in.</p><p>Regards,<br>{{OrgName}}</p><p style='font-size: 12px; color: #777;'>Need help? Write to {{SupportEmail}}.</p></div>",
+    "Variables": "['FullName', 'MembershipNumber', 'DefaultPassword']",
+    "Description": "Sent when a membership application is approved"
+  },
+  {
+    "Id": -3,
+    "Code": "PASSWORD_RESET",
+    "Subject": "{{OrgShortName}} Password Reset",
+    "Body": "<div style='font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #e0e0e0; border-radius: 8px;'><h2 style='color: #2f6f8f;'>Reset your password</h2><p>Dear {{FullName}},</p><p>We received a request to reset your password.</p><p><a href='{{ResetUrl}}' style='display: inline-block; padding: 10px 18px; background: #121212; color: #fff; text-decoration: none; border-radius: 4px;'>Reset password</a></p><p>The link is valid for 24 hours. If you did not ask for it, ignore this email.</p><p>Regards,<br>{{OrgName}}</p><p style='font-size: 12px; color: #777;'>Need help? Write to {{SupportEmail}}.</p></div>",
+    "Variables": "['FullName', 'ResetUrl']",
+    "Description": "Password reset link"
+  },
+  {
+    "Id": -4,
+    "Code": "APPLICATION_REJECTED",
+    "Subject": "Your {{OrgShortName}} membership application",
+    "Body": "<div style='font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #e0e0e0; border-radius: 8px;'><h2 style='color: #2f6f8f;'>Application not approved</h2><p>Dear {{FullName}},</p><p>We could not approve your membership application.</p><p>Reason: {{Reason}}</p><p>Regards,<br>{{OrgName}}</p><p style='font-size: 12px; color: #777;'>Need help? Write to {{SupportEmail}}.</p></div>",
+    "Variables": "['FullName', 'Reason']",
+    "Description": "Sent when a membership application is rejected"
+  },
+  {
+    "Id": -5,
+    "Code": "PAYMENT_RECEIVED",
+    "Subject": "Payment Received: {{Amount}} BDT",
+    "Body": "<div style='font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #e0e0e0; border-radius: 8px;'><h2 style='color: #2f6f8f;'>Payment received</h2><p>Dear {{FullName}},</p><p>We received your payment of <strong>{{Amount}} BDT</strong>.</p><p>Transaction ID: {{TrxID}}</p><p>It will be verified shortly.</p><p>Regards,<br>{{OrgName}}</p><p style='font-size: 12px; color: #777;'>Need help? Write to {{SupportEmail}}.</p></div>",
+    "Variables": "['FullName', 'Amount', 'TrxID']",
+    "Description": "Acknowledges a submitted payment"
+  },
+  {
+    "Id": -6,
+    "Code": "PAYMENT_STATUS_UPDATED",
+    "Subject": "Payment status updated: {{Status}}",
+    "Body": "<div style='font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #e0e0e0; border-radius: 8px;'><h2 style='color: #2f6f8f;'>Payment status updated</h2><p>Dear {{FullName}},</p><p>Your payment with transaction ID {{TrxID}} is now <strong>{{Status}}</strong>.</p><p>Regards,<br>{{OrgName}}</p><p style='font-size: 12px; color: #777;'>Need help? Write to {{SupportEmail}}.</p></div>",
+    "Variables": "['FullName', 'TrxID', 'Status']",
+    "Description": "Sent when an admin changes a payment status"
+  },
+  {
+    "Id": -7,
+    "Code": "FAMILY_LINK_REQUEST",
+    "Subject": "{{RequesterName}} wants to link as family",
+    "Body": "<div style='font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #e0e0e0; border-radius: 8px;'><h2 style='color: #2f6f8f;'>Family link request</h2><p>Dear {{FullName}},</p><p>{{RequesterName}} has asked to add you as their {{Relationship}}.</p><p><a href='{{ProfileUrl}}' style='display: inline-block; padding: 10px 18px; background: #121212; color: #fff; text-decoration: none; border-radius: 4px;'>Review request</a></p><p>Regards,<br>{{OrgName}}</p><p style='font-size: 12px; color: #777;'>Need help? Write to {{SupportEmail}}.</p></div>",
+    "Variables": "['FullName', 'RequesterName', 'Relationship', 'ProfileUrl']",
+    "Description": "Asks a member to confirm a family link"
+  },
+  {
+    "Id": -8,
+    "Code": "FAMILY_LINK_ACCEPTED",
+    "Subject": "{{TargetName}} accepted your family link",
+    "Body": "<div style='font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 24px; border: 1px solid #e0e0e0; border-radius: 8px;'><h2 style='color: #2f6f8f;'>Family link accepted</h2><p>Dear {{FullName}},</p><p>{{TargetName}} accepted your family link request.</p><p>Regards,<br>{{OrgName}}</p><p style='font-size: 12px; color: #777;'>Need help? Write to {{SupportEmail}}.</p></div>",
+    "Variables": "['FullName', 'TargetName']",
+    "Description": "Tells the requester the link was accepted"
+  }
+]

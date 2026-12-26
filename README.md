@@ -215,6 +215,7 @@ GHCAA/
 ├── GHCAA.Tests/           # NUnit unit and integration test suites
 ├── GHCAA.Export/          # Excel/CSV generation utilities
 ├── GHCAA.Tools/           # Local run/stop/config PowerShell helpers
+├── profiles/              # Institution profile packs (branding, seed text, assets)
 ├── docs/                  # Specification and reference documentation
 ├── .github/workflows/     # CI/CD (GitHub Actions)
 └── Dockerfile             # Multi-stage production build (API + web)
@@ -279,6 +280,12 @@ Do not commit real passwords, API keys, or production connection strings. Base s
    dotnet user-secrets set "GmailSettings:Email" "you@example.com"
    dotnet user-secrets set "GmailSettings:AppPassword" "your-app-password"
    ```
+
+### Institution profile
+
+`ORG_PROFILE` picks a folder under [`profiles/`](profiles/). It defaults to `default`, a neutral sample pack. A file missing from the chosen folder is read from `profiles/default/`. `Profiles__Root` points the API at a different `profiles/` directory.
+
+The API checks `org-config.json` at startup and will not boot if the profile folder is missing or a required key is absent. Nothing else reads the pack yet, so the live site still takes its branding from the database. Leave `ORG_PROFILE` unset until `profiles/ghc/` exists.
 
 ### Production / hosted
 

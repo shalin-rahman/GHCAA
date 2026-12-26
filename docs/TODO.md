@@ -3105,15 +3105,17 @@ tone rule. Not worth a standalone edit today — it's a diagnostic script, not s
 
 ### PHASE A: PROFILE PACK FOUNDATION (blocking, no user-visible change)
 
-62.1 [TODO] **Priority: P1 | Depends on: none.** Infra: `IInstitutionProfileProvider` +
+62.1 [DONE 2026-12-26] **Priority: P1 | Depends on: none.** Infra: `IInstitutionProfileProvider` +
 implementation. Resolves `ORG_PROFILE` env var (default `default`), loads `profiles/<name>/*.json`,
 merges file-by-file over `profiles/default/`, caches, validates on boot and fails with a readable
 error listing missing keys. Registered in DI ahead of `OrgConfigService`.
+`InstitutionProfileProvider` in `GHCAA.Infrastructure/Profiles`, checked from `Program.cs` at boot. Only `org-config.json` has required keys. Nothing reads the config from it yet (62.6). 525 tests passed in the .NET 9 SDK container.
 
-62.2 [TODO] **Priority: P1 | Depends on: 62.1.** Create `profiles/default/` neutral pack:
+62.2 [DONE 2026-12-26] **Priority: P1 | Depends on: 62.1.** Create `profiles/default/` neutral pack:
 org-config.json, site-content.json, email-templates.json, lookups.json, membership-tiers.json,
 governance.json, documents.json, seo.json, assets/ (neutral logo, favicons, seal), demo-data/ (small
 synthetic set). Must contain zero real personal data and zero GHC strings.
+Also holds `documents/constitution.md`, a placeholder. The boot check still reads only `org-config.json`; `DefaultProfilePackTests` covers the other files. No code loads them yet. 530 tests passed in the .NET 9 SDK container.
 
 62.3 [TODO] **Priority: P1 | Depends on: 62.1.** Create `profiles/ghc/` by extracting today's values
 verbatim from `OrgConfigService.BuildGhcaaDefaults()`, `Constants.Defaults`, `appsettings.json`

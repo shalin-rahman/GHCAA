@@ -1,5 +1,6 @@
 using GHCAA.Application.Interfaces;
 using GHCAA.Infrastructure.Data;
+using GHCAA.Infrastructure.Profiles;
 using GHCAA.Infrastructure.Repositories;
 using GHCAA.Infrastructure.Services;
 using GHCAA.Infrastructure.Gateways;
@@ -54,6 +55,11 @@ namespace GHCAA.Infrastructure
 
             // Add Health Checks
             services.AddHealthChecks().AddDbContextCheck<ApplicationDbContext>();
+
+            // Built on first use; Program.cs asks for it at startup so a bad pack stops the boot.
+            services.AddSingleton<IInstitutionProfileProvider>(_ => new InstitutionProfileProvider(
+                configuration["Profiles:Root"] ?? Path.Combine(AppContext.BaseDirectory, "profiles"),
+                configuration["ORG_PROFILE"]));
 
             // 2. Automated Service Registration
             // Registers classes in .Services namespace against their implemented IInterfaces in GHCAA.Application.Interfaces

@@ -187,6 +187,10 @@ neutral "Sample Alumni Association" pack. Add the `brand-lint` CI check in warn-
 
 Exit criteria: `ORG_PROFILE=ghc` produces a byte-identical `GET /api/config` response to today.
 
+Status (2026-12-26): the provider and `profiles/default/` are done (TODO 62.1, 62.2). The boot check
+covers only `org-config.json`, and no code loads the other files yet. `documents/constitution.md` in
+the default pack is a placeholder. `profiles/ghc/` and the `brand-lint` check are still to do.
+
 ### Phase B: API de-branding
 
 `BuildGhcaaDefaults()` becomes `BuildDefaultsFromProfile()`. `Constants.Defaults` brand fields move

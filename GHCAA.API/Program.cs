@@ -176,6 +176,10 @@ builder.Services.AddCors(options =>
 
 var app = builder.Build();
 
+// Fail here, outside any try/catch, if the institution profile is missing or incomplete.
+var profile = app.Services.GetRequiredService<GHCAA.Application.Interfaces.IInstitutionProfileProvider>();
+app.Logger.LogInformation("Institution profile: {Profile}", profile.ProfileName);
+
 // SECURITY AUDIT (2026-08-29): must run before everything else. Render terminates TLS at its edge
 // and forwards to this container over plain HTTP with X-Forwarded-Proto: https — without this,
 // Request.IsHttps is permanently false in production, which silently made THREE controls inert:

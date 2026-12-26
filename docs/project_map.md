@@ -722,6 +722,7 @@ graph TD
 | Interface | Impl | Key Methods |
 |---|---|---|
 | `IAuthService` | `AuthService` | `LoginAsync`, `GoogleLoginAsync`, `FacebookLoginAsync` |
+| `IInstitutionProfileProvider` | `InstitutionProfileProvider` | `ProfileName`, `GetOrgConfig()`, `ResolvePath(relativePath)` |
 | `IUserService` | `UserService` | CRUD on User entity |
 | `ITokenService` | `TokenService` | `GenerateToken(user)` |
 | `IRoleService` | `RoleService` | `CreateRole`, `AssignRoleToUser`, `RemoveRole`, `GetUserRoles` |
@@ -796,6 +797,7 @@ All services are registered as **Scoped** unless noted.
 
 | Interface | Concrete Class | File |
 |---|---|---|
+| `IInstitutionProfileProvider` | `InstitutionProfileProvider` | Profiles/ (**Singleton**) |
 | `IFileStorageService` | `LocalFileStorageService` | Services/ |
 | `IFileUploadRepository` | `FileUploadRepository` | Repositories/ |
 | `IEmailService` | `GmailEmailService` | Services/ |

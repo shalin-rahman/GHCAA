@@ -1,0 +1,16 @@
+[
+  {
+    "Id": 1,
+    "EventGalleryId": 1,
+    "PhotoPath": "demo-data/photos/sample-1.png",
+    "Caption": "Sample photo 1",
+    "UploadedAt": "2025-01-10T00:00:00Z"
+  },
+  {
+    "Id": 2,
+    "EventGalleryId": 1,
+    "PhotoPath": "demo-data/photos/sample-2.png",
+    "Caption": "Sample photo 2",
+    "UploadedAt": "2025-01-10T00:00:00Z"
+  }
+]

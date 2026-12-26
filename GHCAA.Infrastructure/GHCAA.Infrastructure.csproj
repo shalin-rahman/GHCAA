@@ -38,5 +38,10 @@
     <None Update="Data\Seed\*.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
+    <!-- Institution profile packs live at the repo root and ship next to the binaries. -->
+    <Content Include="..\profiles\**\*">
+      <Link>profiles\%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
   </ItemGroup>
 </Project>

@@ -1,0 +1,24 @@
+{
+  "title": "Sample Alumni Association | Official Portal",
+  "description": "Official portal of Sample Alumni Association. Reconnecting Sample College alumni through networking, events and mentoring.",
+  "keywords": [
+    "Sample College",
+    "Alumni",
+    "Alumni Association"
+  ],
+  "author": "Sample Alumni Association",
+  "canonicalBase": "https://example.org/",
+  "jsonLd": {
+    "@context": "https://schema.org",
+    "@type": "AlumniOrganization",
+    "name": "Sample Alumni Association",
+    "alternateName": "SAA",
+    "url": "https://example.org/",
+    "logo": "https://example.org/assets/logo.png",
+    "description": "Official portal of Sample Alumni Association. Reconnecting Sample College alumni through networking, events and mentoring.",
+    "parentOrganization": {
+      "@type": "CollegeOrUniversity",
+      "name": "Sample College"
+    }
+  }
+}
