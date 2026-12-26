@@ -13,7 +13,7 @@
 
   <ItemGroup>
     <!-- Runtime / Auth -->
-    <PackageReference Include="DotNetEnv" Version="3.1.1" />
+    <PackageReference Include="DotNetEnv" Version="3.2.0" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="9.0.23" />
     <PackageReference Include="Swashbuckle.AspNetCore" Version="6.6.2" />
 
