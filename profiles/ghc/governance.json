@@ -1,0 +1,130 @@
+{
+  "committeeName": {
+    "en": "Executive Committee",
+    "bn": "কার্যনির্বাহী কমিটি"
+  },
+  "termYears": 3,
+  "maxConsecutiveTerms": null,
+  "positions": [
+    {
+      "key": "President",
+      "labels": {
+        "en": "President",
+        "bn": "সভাপতি"
+      },
+      "order": 1
+    },
+    {
+      "key": "VicePresident",
+      "labels": {
+        "en": "Vice President",
+        "bn": "সহ-সভাপতি"
+      },
+      "order": 2
+    },
+    {
+      "key": "GeneralSecretary",
+      "labels": {
+        "en": "General Secretary",
+        "bn": "সাধারণ সম্পাদক"
+      },
+      "order": 3
+    },
+    {
+      "key": "OfficeSecretary",
+      "labels": {
+        "en": "Office Secretary",
+        "bn": "কার্যালয় সম্পাদক"
+      },
+      "order": 4
+    },
+    {
+      "key": "JointSecretary1",
+      "labels": {
+        "en": "Joint Secretary (1)",
+        "bn": "যুগ্ম সম্পাদক (১)"
+      },
+      "order": 5
+    },
+    {
+      "key": "JointSecretary2",
+      "labels": {
+        "en": "Joint Secretary (2)",
+        "bn": "যুগ্ম সম্পাদক (২)"
+      },
+      "order": 6
+    },
+    {
+      "key": "Treasurer",
+      "labels": {
+        "en": "Treasurer",
+        "bn": "কোষাধ্যক্ষ"
+      },
+      "order": 7
+    },
+    {
+      "key": "MediaCulturalAndSportsSecretary",
+      "labels": {
+        "en": "Media Cultural & Sports Secretary",
+        "bn": "মিডিয়া, সাংস্কৃতিক ও ক্রীড়া সম্পাদক"
+      },
+      "order": 8
+    },
+    {
+      "key": "OrganizationalSecretary",
+      "labels": {
+        "en": "Organizational Secretary",
+        "bn": "সাংগঠনিক সম্পাদক"
+      },
+      "order": 9
+    },
+    {
+      "key": "InformationAndTechnologySecretary",
+      "labels": {
+        "en": "Information and Technology Secretary",
+        "bn": "তথ্য ও প্রযুক্তি সম্পাদক"
+      },
+      "order": 10
+    },
+    {
+      "key": "Member1",
+      "labels": {
+        "en": "Member-1",
+        "bn": "সদস্য-১"
+      },
+      "order": 11
+    },
+    {
+      "key": "Member2",
+      "labels": {
+        "en": "Member-2",
+        "bn": "সদস্য-২"
+      },
+      "order": 12
+    },
+    {
+      "key": "LawSecretary",
+      "labels": {
+        "en": "Law Secretary",
+        "bn": "আইন সম্পাদক"
+      },
+      "order": 13
+    },
+    {
+      "key": "ImmediatePastPresident",
+      "labels": {
+        "en": "Immediate Past President",
+        "bn": "সাবেক সভাপতি"
+      },
+      "order": 14
+    },
+    {
+      "key": "InstitutionalRepresentative",
+      "labels": {
+        "en": "Institutional Representative",
+        "bn": "প্রাতিষ্ঠানিক প্রতিনিধি"
+      },
+      "order": 15
+    }
+  ]
+}

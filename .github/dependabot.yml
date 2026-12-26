@@ -1,0 +1,29 @@
+# Keeps the SHA and digest pins moving. Majors are skipped so upgrades off .NET 9 stay deliberate.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: docker
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: weekly
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: nuget
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: weekly
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      ef-core:
+        patterns: ["Microsoft.EntityFrameworkCore*", "Npgsql*", "Pomelo*"]

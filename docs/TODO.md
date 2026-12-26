@@ -3121,6 +3121,10 @@ Also holds `documents/constitution.md`, a placeholder. The boot check still read
 verbatim from `OrgConfigService.BuildGhcaaDefaults()`, `Constants.Defaults`, `appsettings.json`
 GeneralSettings, and the existing Seed JSON files. Verbatim means verbatim: this pack is the
 regression baseline.
+Every pack file is extracted and the Dockerfile sets `ORG_PROFILE=ghc`. `GhcProfilePackTests` holds
+`org-config.json` equal to the C# defaults and `GhcPackContentTests` covers the rest. `demo-data/` is
+left out because it holds real member records (62.31, 62.32). `AssociationNamePrefix` and
+`EmailDomain` have no pack field yet, so they stay in `appsettings.json` until 62.11.
 
 62.4 [TODO] **Priority: P1 | Depends on: 62.3.** Tests: golden config snapshot. Capture
 `GET /api/config` output BEFORE any Phase B change, then assert `ORG_PROFILE=ghc` reproduces it

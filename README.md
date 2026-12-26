@@ -285,7 +285,7 @@ Do not commit real passwords, API keys, or production connection strings. Base s
 
 `ORG_PROFILE` picks a folder under [`profiles/`](profiles/). It defaults to `default`, a neutral sample pack. A file missing from the chosen folder is read from `profiles/default/`. `Profiles__Root` points the API at a different `profiles/` directory.
 
-The API checks `org-config.json` at startup and will not boot if the profile folder is missing or a required key is absent. Nothing else reads the pack yet, so the live site still takes its branding from the database. Leave `ORG_PROFILE` unset until `profiles/ghc/` exists.
+The API checks `org-config.json` at startup and will not boot if the profile folder is missing or a required key is absent. Nothing else reads the pack yet, so the live site still takes its branding from the database. The Docker image sets `ORG_PROFILE=ghc`, and a host env var overrides it. `profiles/ghc/` holds today's values for every pack file except `demo-data/`.
 
 ### Production / hosted
 

@@ -1,0 +1,89 @@
+{
+  "registrationFee": 500,
+  "tiers": [
+    {
+      "key": "Founding",
+      "labels": {
+        "en": "Founding Member",
+        "bn": "প্রতিষ্ঠাতা সদস্য"
+      },
+      "order": 1,
+      "enabled": true,
+      "visible": true,
+      "selfSelectable": false,
+      "membershipFee": 5500
+    },
+    {
+      "key": "Executive",
+      "labels": {
+        "en": "Executive Member",
+        "bn": "নির্বাহী সদস্য"
+      },
+      "order": 2,
+      "enabled": true,
+      "visible": true,
+      "selfSelectable": false,
+      "membershipFee": 2000
+    },
+    {
+      "key": "General",
+      "labels": {
+        "en": "General Member",
+        "bn": "সাধারণ সদস্য"
+      },
+      "order": 3,
+      "enabled": true,
+      "visible": true,
+      "selfSelectable": true,
+      "membershipFee": 1000
+    },
+    {
+      "key": "Associate",
+      "labels": {
+        "en": "Associate Member",
+        "bn": "সহযোগী সদস্য"
+      },
+      "order": 4,
+      "enabled": true,
+      "visible": true,
+      "selfSelectable": false,
+      "membershipFee": 0
+    },
+    {
+      "key": "Honorary",
+      "labels": {
+        "en": "Honorary Member",
+        "bn": "সম্মানসূচক সদস্য"
+      },
+      "order": 5,
+      "enabled": true,
+      "visible": true,
+      "selfSelectable": false,
+      "membershipFee": 0
+    },
+    {
+      "key": "Advisory",
+      "labels": {
+        "en": "Advisory Member",
+        "bn": "উপদেষ্টা সদস্য"
+      },
+      "order": 6,
+      "enabled": true,
+      "visible": true,
+      "selfSelectable": false,
+      "membershipFee": 0
+    },
+    {
+      "key": "Guest",
+      "labels": {
+        "en": "Guest Member",
+        "bn": "অতিথি সদস্য"
+      },
+      "order": 7,
+      "enabled": true,
+      "visible": true,
+      "selfSelectable": false,
+      "membershipFee": 0
+    }
+  ]
+}

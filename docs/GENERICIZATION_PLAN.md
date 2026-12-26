@@ -189,7 +189,8 @@ Exit criteria: `ORG_PROFILE=ghc` produces a byte-identical `GET /api/config` res
 
 Status (2026-12-26): the provider and `profiles/default/` are done (TODO 62.1, 62.2). The boot check
 covers only `org-config.json`, and no code loads the other files yet. `documents/constitution.md` in
-the default pack is a placeholder. `profiles/ghc/` and the `brand-lint` check are still to do.
+the default pack is a placeholder. The Dockerfile sets `ORG_PROFILE=ghc`, and `profiles/ghc/` holds
+today's values for every file except `demo-data/`. The `brand-lint` check is still to do.
 
 ### Phase B: API de-branding
 
