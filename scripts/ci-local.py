@@ -68,6 +68,9 @@ def run(step):
         # The CLI starts Program.cs as Production by default, and the Production origin checks
         # reject the localhost origins in appsettings.json. See the same step in the CI workflow.
         env = {**os.environ, "ASPNETCORE_ENVIRONMENT": "Development"}
+        # The API will not boot without a profile, and the swagger CLI targets .NET 8, which may not be installed.
+        env.setdefault("ORG_PROFILE", "ghc")
+        env.setdefault("DOTNET_ROLL_FORWARD", "Major")
     start = time.time()
     with open(log, "wb") as out:
         code = subprocess.run(cmd, cwd=cwd, shell=True, stdin=subprocess.DEVNULL, env=env,

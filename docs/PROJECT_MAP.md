@@ -76,8 +76,9 @@ graph TD
 ### Institution Profile Packs (Work Package 62)
 
 Added 2026-09. `profiles/<name>/` (e.g. `profiles/ghc/`, `profiles/default/`) holds
-`org-config.json`, `demo-data/*.json`, `site-content.json`, `seo.json`, and `assets/` for one
-institution. `IInstitutionProfileProvider`/`InstitutionProfileProvider` in Infrastructure read the
+`org-config.json`, `demo-data/*.json`, `site-content.json`, `seo.json`, `assets/`, and the four
+database seed files `email_templates.json`, `site_content.json`, `themes.json` and `constitution.json`
+for one institution (`ProfilePackFilesTests` checks that each pack has all four). `IInstitutionProfileProvider`/`InstitutionProfileProvider` in Infrastructure read the
 `ORG_PROFILE` environment variable and pick the matching folder, falling back file by file to
 `profiles/default/` for anything missing. Four things read from this:
 

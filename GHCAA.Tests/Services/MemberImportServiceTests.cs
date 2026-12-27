@@ -110,6 +110,56 @@ public class MemberImportServiceTests : TestBase
         result.Errors.Should().ContainSingle().Which.Should().Contain("empty or only contains headers");
     }
 
+    // ---- unreadable values ---------------------------------------------------------
+
+    [TestCase(nameof(Member.DateOfBirth), "31-02-1990")]
+    [TestCase(nameof(Member.Gender), "Femal")]
+    [TestCase(nameof(Member.BloodGroup), "C+")]
+    [TestCase(nameof(Member.MembershipType), "42")]
+    [TestCase(nameof(Member.Category), "Gold")]
+    [TestCase("HSCAdmissionYear", "nineteen")]
+    [Category("FR-4")]
+    public async Task Import_UnreadableValue_RefusesFileAndNamesTheColumn(string property, string value)
+    {
+        var mapping = StandardMapping();
+        mapping["Extra"] = property;
+
+        var result = await _service.ImportMembersAsync(Request(
+            BuildWorkbook(["Name", "NationalId", "Mail", "Mobile", "Extra"],
+                ["Ayesha Rahman", "1990111222", "ayesha@example.com", "01711000111", value]),
+            mapping));
+
+        result.SuccessCount.Should().Be(0);
+        result.CellErrors.Should().ContainSingle().Which.ColumnKey.Should().Be("Extra");
+        (await _context.Members.CountAsync()).Should().Be(0);
+    }
+
+    [Test]
+    [Category("FR-4")]
+    public async Task Import_ReadsSheetStyleDateAndBloodGroup_AndAppliesDefaults()
+    {
+        var mapping = StandardMapping();
+        mapping["Born"] = nameof(Member.DateOfBirth);
+        mapping["Blood"] = nameof(Member.BloodGroup);
+        var defaults = new Dictionary<string, string>
+        {
+            [nameof(Member.Gender)] = "female",
+            [nameof(Member.MembershipType)] = "Associate"
+        };
+
+        var result = await _service.ImportMembersAsync(Request(
+            BuildWorkbook(["Name", "NationalId", "Mail", "Mobile", "Born", "Blood"],
+                ["Ayesha Rahman", "1990111222", "ayesha@example.com", "01711000111", "05-03-1990", "AB-"]),
+            mapping, defaults));
+
+        result.SuccessCount.Should().Be(1);
+        var member = await _context.Members.AsNoTracking().SingleAsync();
+        member.DateOfBirth.Date.Should().Be(new DateTime(1990, 3, 5));
+        member.BloodGroup.Should().Be(Enums.BloodGroup.ABNegative);
+        member.Gender.Should().Be(Enums.Gender.Female);
+        member.MembershipType.Should().Be(Enums.MembershipType.Associate);
+    }
+
     // ---- happy path ----------------------------------------------------------------
 
     [Test]

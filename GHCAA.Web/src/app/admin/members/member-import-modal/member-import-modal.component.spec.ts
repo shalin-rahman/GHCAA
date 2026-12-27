@@ -85,6 +85,21 @@ describe('MemberImportModalComponent', () => {
         expect(text()).toContain('Nothing was saved');
     });
 
+    it('lists the refused rows and keeps the form open', () => {
+        admin.importMembers.mockReturnValue(throwError(() => ({
+            status: 400,
+            error: { errors: [{ rowIndex: 3, columnKey: 'Born', message: 'Not a date.' }] }
+        })));
+
+        component.executeImport();
+        fixture.detectChanges();
+
+        const cells = Array.from(fixture.nativeElement.querySelectorAll('tbody td') as NodeListOf<HTMLElement>)
+            .map(c => c.textContent!.trim());
+        expect(cells).toEqual(['4', 'Born', 'Not a date.']);
+        expect(component.result()).toBeNull();
+    });
+
     it('keeps the form open on a server error', () => {
         admin.importMembers.mockReturnValue(throwError(() => new Error('500')));
 

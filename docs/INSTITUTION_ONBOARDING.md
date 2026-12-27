@@ -25,11 +25,19 @@ built yet (Work Package 62.39), so for now the folder is copied by hand.
 |---|---|
 | `org-config.json` | Branding, contact details, currency, feature toggles, which payment gateways are enabled, and the bilingual locale pack (member terminology, EC role names) |
 | `demo-data/*.json` | Leave these empty, the same shape `profiles/default/demo-data/` ships. This is the institution's own members, events, and history. Nobody else can supply it, so the app starts with nothing here on purpose |
-| `site-content.json`, `seo.json` | Static page text: about/purpose copy, terms and conditions, meta description |
+| `site-content.json`, `seo.json` | Static page text built into the web app: about/purpose copy, terms and conditions, meta description |
+| `site_content.json` | About and contact text stored in the database. Note the underscore: this is a different file from `site-content.json` |
+| `email_templates.json` | Subject and body of the emails the app sends. The default copy can be used as it is |
+| `themes.json` | Special-day themes. The default copy holds Bengali special days |
+| `constitution.json` | The institution's own constitution |
 | `assets/` | Logo, favicon, launcher icons, splash art |
 
-Leave `lookups.json`, `roles.json`, and `email_templates.json` alone. They are shared,
-structural files every institution uses unchanged.
+Leave `lookups.json` and `roles.json` alone. They are shared, structural files every institution
+uses unchanged.
+
+The `site_content.json` rows are also written by the first database migration, so a new PostgreSQL
+database starts with GHC's About text whatever the pack says. Edit it in the admin screens after the
+first sign-in.
 
 ## What a fresh database looks like on day one
 

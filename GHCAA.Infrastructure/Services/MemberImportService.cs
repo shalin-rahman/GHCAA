@@ -463,6 +463,9 @@ namespace GHCAA.Infrastructure.Services
                     string? originalMobile = isUpdate ? member.MobileNo : null;
                     var paymentValues = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
+                    var badValues = new List<(string Key, string Message)>();
+                    var suppliedTargets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
                     // Apply column mapping from Excel
                     foreach (var map in mapping)
                     {
@@ -473,7 +476,12 @@ namespace GHCAA.Infrastructure.Services
                             { externalId = cellValue; continue; }
                             if (PaymentTargets.Contains(map.Value))
                             { paymentValues[map.Value] = PaymentCellText(row.Cell(colIndex)); continue; }
-                            SetPropertyValue(member, map.Value, cellValue, orgConfig.Branding.InstitutionName);
+                            if (cellValue.Length == 0) continue;
+                            suppliedTargets.Add(map.Value);
+                            // Date cells need a fixed format; their plain text depends on the server's culture.
+                            var text = map.Value == nameof(Member.DateOfBirth) ? PaymentCellText(row.Cell(colIndex)) : cellValue;
+                            if (!SetPropertyValue(member, map.Value, text, orgConfig.Branding.InstitutionName))
+                                badValues.Add((map.Key, UnreadableValue(map.Value, cellValue)));
                         }
                     }
                     foreach (var target in PaymentTargets)
@@ -493,8 +501,19 @@ namespace GHCAA.Infrastructure.Services
                     // Apply user-configured default values for any still-empty fields
                     foreach (var def in defaultValues)
                     {
-                        if (!string.IsNullOrEmpty(def.Value) && string.IsNullOrEmpty(GetPropertyValue(member, def.Key)))
-                            SetPropertyValue(member, def.Key, def.Value, orgConfig.Branding.InstitutionName);
+                        if (!string.IsNullOrEmpty(def.Value) && !suppliedTargets.Contains(def.Key)
+                            && string.IsNullOrEmpty(GetPropertyValue(member, def.Key))
+                            && !SetPropertyValue(member, def.Key, def.Value, orgConfig.Branding.InstitutionName))
+                            badValues.Add((KeyFor(def.Key), UnreadableValue(def.Key, def.Value)));
+                    }
+
+                    if (badValues.Count > 0)
+                    {
+                        if (isUpdate) await DiscardRowChangesAsync(member, cancellationToken);
+                        foreach (var bad in badValues)
+                            AddRowError(result, row.RowNumber(), bad.Key, bad.Message);
+                        result.FailureCount++;
+                        continue;
                     }
 
                     var rowTag = $"Row {row.RowNumber()}";
@@ -981,7 +1000,11 @@ namespace GHCAA.Infrastructure.Services
                 nameof(Member.NID) => member.NID,
                 nameof(Member.FatherName) => member.FatherName,
                 nameof(Member.MotherName) => member.MotherName,
-                nameof(Member.DateOfBirth) => member.DateOfBirth.ToString("yyyy-MM-dd"),
+                nameof(Member.DateOfBirth) => member.DateOfBirth == default ? null : member.DateOfBirth.ToString("yyyy-MM-dd"),
+                nameof(Member.Gender) => member.Gender == Enums.Gender.None ? null : member.Gender.ToString(),
+                nameof(Member.BloodGroup) => member.BloodGroup == Enums.BloodGroup.Unknown ? null : member.BloodGroup.ToString(),
+                // A new member starts as General, which a configured default may replace.
+                nameof(Member.MembershipType) => member.Id == 0 ? null : member.MembershipType.ToString(),
                 "GHCLastCertificatePassingYear" => member.AcademicHistory.FirstOrDefault(a => a.IsOrgProfile)?.PassingYear.ToString(),
                 nameof(Member.MembershipNumber) => member.MembershipNumber,
                 "Designation" => member.ProfessionalHistory.FirstOrDefault(p => p.IsCurrent)?.Designation,
@@ -997,14 +1020,15 @@ namespace GHCAA.Infrastructure.Services
                 "HSCAdmissionYear" => member.AcademicHistory.FirstOrDefault(a => !a.IsOrgProfile && a.Degree == "HSC")?.AdmissionYear.ToString(),
                 "GHCAdmissionYear" => member.AcademicHistory.FirstOrDefault(a => a.IsOrgProfile)?.AdmissionYear.ToString(),
                 nameof(Member.TShirtSize) => member.TShirtSize,
-                nameof(Member.Category) => member.Category.ToString(),
+                nameof(Member.Category) => member.Category == Enums.MemberCategory.None ? null : member.Category.ToString(),
                 _ => null
             };
         }
 
-        private void SetPropertyValue(Member member, string propName, string value, string institutionName)
+        // False means the value could not be read, so the row has to be refused.
+        private bool SetPropertyValue(Member member, string propName, string value, string institutionName)
         {
-            if (string.IsNullOrEmpty(value)) return;
+            if (string.IsNullOrEmpty(value)) return true;
 
             switch (propName)
             {
@@ -1015,15 +1039,19 @@ namespace GHCAA.Infrastructure.Services
                 case nameof(Member.FatherName): member.FatherName = value; break;
                 case nameof(Member.MotherName): member.MotherName = value; break;
                 case "GHCLastCertificatePassingYear":
-                    GetGhcRecord(member, institutionName).PassingYear = int.TryParse(value, out var yr) ? yr : 0; break;
+                    if (!int.TryParse(value, out var yr)) return false;
+                    GetGhcRecord(member, institutionName).PassingYear = yr; break;
                 case "HSCAdmissionYear":
-                    GetHscRecord(member).AdmissionYear = int.TryParse(value, out var yrHsc) ? yrHsc : 0; break;
+                    if (!int.TryParse(value, out var yrHsc)) return false;
+                    GetHscRecord(member).AdmissionYear = yrHsc; break;
                 case "GHCAdmissionYear":
-                    GetGhcRecord(member, institutionName).AdmissionYear = int.TryParse(value, out var yrGhc) ? yrGhc : 0; break;
+                    if (!int.TryParse(value, out var yrGhc)) return false;
+                    GetGhcRecord(member, institutionName).AdmissionYear = yrGhc; break;
                 case nameof(Member.DateOfBirth):
-                    if (DateTime.TryParse(value, out var dob))
-                        member.DateOfBirth = DateTime.SpecifyKind(dob, DateTimeKind.Utc);
-                    break;
+                    if (!DateTime.TryParseExact(value, Constants.MemberImport.PaymentDateFormats, System.Globalization.CultureInfo.InvariantCulture,
+                            System.Globalization.DateTimeStyles.None, out var dob))
+                        return false;
+                    member.DateOfBirth = DateTime.SpecifyKind(dob, DateTimeKind.Utc); break;
                 case nameof(Member.MembershipNumber): member.MembershipNumber = value; break;
                 case "Designation":
                     GetCurrentProfessionalRecord(member).Designation = value; break;
@@ -1046,15 +1074,36 @@ namespace GHCAA.Infrastructure.Services
                 case nameof(Member.EmergencyContactPhone): member.EmergencyContactPhone = value; break;
                 case nameof(Member.TShirtSize): member.TShirtSize = value; break;
                 case nameof(Member.Gender):
-                    if (Enum.TryParse<Enums.Gender>(value, true, out var gender)) member.Gender = gender; break;
+                    if (!TryReadEnum<Enums.Gender>(value, out var gender)) return false;
+                    member.Gender = gender; break;
                 case nameof(Member.BloodGroup):
-                    if (Enum.TryParse<Enums.BloodGroup>(value, true, out var bg)) member.BloodGroup = bg; break;
+                    // Spreadsheets usually hold "A+" or "O-" rather than the enum name.
+                    var group = value.Replace("+", "Positive").Replace("-", "Negative");
+                    if (!TryReadEnum<Enums.BloodGroup>(group, out var bg)) return false;
+                    member.BloodGroup = bg; break;
                 case nameof(Member.MembershipType):
-                    if (Enum.TryParse<Enums.MembershipType>(value, true, out var mt)) member.MembershipType = mt; break;
+                    if (!TryReadEnum<Enums.MembershipType>(value, out var mt)) return false;
+                    member.MembershipType = mt; break;
                 case nameof(Member.Category):
-                    if (Enum.TryParse<Enums.MemberCategory>(value, true, out var cat)) member.Category = cat; break;
+                    if (!TryReadEnum<Enums.MemberCategory>(value, out var cat)) return false;
+                    member.Category = cat; break;
             }
+            return true;
         }
+
+        // Enum.TryParse also accepts any number, so the result is checked against the named values.
+        private static bool TryReadEnum<T>(string value, out T parsed) where T : struct, Enum =>
+            Enum.TryParse(value.Replace(" ", string.Empty), ignoreCase: true, out parsed) && Enum.IsDefined(parsed);
+
+        private static string UnreadableValue(string property, string value) => property switch
+        {
+            nameof(Member.DateOfBirth) => $"Date of birth '{value}' is not a date. Use dd-MM-yyyy.",
+            nameof(Member.Gender) => $"Gender '{value}' is not known.",
+            nameof(Member.BloodGroup) => $"Blood group '{value}' is not known.",
+            nameof(Member.MembershipType) => $"Membership type '{value}' is not known.",
+            nameof(Member.Category) => $"Category '{value}' is not known.",
+            _ => $"'{value}' is not a year."
+        };
 
         private AcademicRecord GetGhcRecord(Member member, string institutionName)
         {

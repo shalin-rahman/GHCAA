@@ -1619,7 +1619,7 @@ edit it in place, and blocks commit while any row is still invalid. No reusable 
 exists in `GHCAA.Web` today, so this also adds one as a generic component (rows, columns, per-cell
 errors in; cell-edit and commit events out) for other bulk-data features to reuse later, rather than a
 one-off built only for member import. Per spec FR-6.
-**Acceptance:** backend done 2026-12-27 (plan session S17), grid in S18. `POST api/admin/members/import/preview` runs the import checks and writes nothing. Errors carry a data row number (0 for the whole file) and a column key. Import now refuses the whole file when any row or payment has an error, which replaces the partial import and payment skip of spec 008. `MemberImport` tests 49 of 49. Gap, older than this session: an unreadable date of birth, gender, blood group, membership type or category is dropped silently, so preview does not flag it.
+**Acceptance:** backend done 2026-12-27 (plan session S17), grid in S18. `POST api/admin/members/import/preview` runs the import checks and writes nothing. Errors carry a data row number (0 for the whole file) and a column key. Import now refuses the whole file when any row or payment has an error, which replaces the partial import and payment skip of spec 008. Unreadable dates, years, gender, blood group, membership type and category are now cell errors too (they were dropped silently before); the import modal lists the refused rows. `MemberImport` tests 56 of 56.
 
 ---
 

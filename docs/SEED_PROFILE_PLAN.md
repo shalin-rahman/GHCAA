@@ -61,8 +61,9 @@ Two environment variables and one setting decide which file a seed comes from.
   - Tier 3 files (the `DemoDataFiles` set in `ApplicationDbContext`) resolve under
     `profiles/<name>/demo-data/`.
   - Four Tier 2 files (`ProfilePackFiles`: email templates, site content, themes, constitution) resolve
-    under `profiles/<name>/`. No profile ships those four files under their seed names yet, so they still
-    come from `Data/Seed/`.
+    under `profiles/<name>/`. Since 2026-12-27 both `default` and `ghc` ship all four. The `ghc` copies match
+    `Data/Seed/`. The `default` site content is neutral text; its email templates and themes are copies of
+    the shared seed.
   - `lookups.json` always comes from `Data/Seed/`. It is shared taxonomy, the same for every institution.
 - `AppSettings:RealDataPath` (`ConfigKeys.RealDataPath`) names a folder outside git. A Tier 3 file found
   there wins over the profile's demo-data copy.
@@ -153,7 +154,8 @@ themes, constitution and email templates are institution content in a shared sha
   snapshot stops carrying them.
 - Copy the current files into `profiles/ghc/` under the seed names that `ProfilePackFiles` expects, and
   write neutral versions for `profiles/default/`. Moving JSON data needs the owner's approval
-  (owner gate G3).
+  (owner gate G3). The email template, site content, theme and constitution copies were made on
+  2026-12-27 (card S79). The `HasData` rows and the fee and payment files are unchanged.
 - `ConstitutionSeeder` already runs at boot; check that it and the new path do not both insert.
 Check: on GHC's database every Tier 2 table has the same rows before and after a boot. On a fresh
 database with `ORG_PROFILE=default` they hold the neutral rows.

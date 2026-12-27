@@ -41,6 +41,32 @@
             </div>
             } @else {
             <div class="import-engine animate-fade-in">
+                @if (cellErrors().length > 0) {
+                <div class="step-card" role="alert">
+                    <h4>Rows to fix</h4>
+                    <div class="table-wrap">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Sheet row</th>
+                                    <th>Column</th>
+                                    <th>Problem</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @for (error of cellErrors(); track $index) {
+                                <tr>
+                                    <td>{{ error.rowIndex > 0 ? error.rowIndex + 1 : 'Whole file' }}</td>
+                                    <td>{{ error.columnKey }}</td>
+                                    <td>{{ error.message }}</td>
+                                </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                }
+
                 <!-- Step 1: Asset Selection -->
                 <div class="step-card">
                     <h4>Step 1: Resource Acquisition</h4>

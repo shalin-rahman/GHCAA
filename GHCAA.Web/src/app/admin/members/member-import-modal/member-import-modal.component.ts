@@ -26,6 +26,13 @@ export interface MemberImportResult {
   tables: MemberImportTableCount[];
 }
 
+export interface MemberImportCellError {
+  /** Counts data rows from 1, so the sheet row is one higher. 0 means the whole file. */
+  rowIndex: number;
+  columnKey: string;
+  message: string;
+}
+
 // Keys are the table names the API reports (spec 008 FR-5).
 const TABLE_LABELS: Record<string, string> = {
   Members: 'Members',
@@ -57,6 +64,8 @@ export class MemberImportModalComponent {
   isImporting = signal(false);
   /** Set after the server answers; the modal then shows the counts instead of closing. */
   result = signal<MemberImportResult | null>(null);
+  /** Rows the server refused. Nothing is saved while any are listed. */
+  cellErrors = signal<MemberImportCellError[]>([]);
   columnMapping: Record<string, string> = {};
   defaultValues: Record<string, string> = {};
 
@@ -64,6 +73,7 @@ export class MemberImportModalComponent {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     if (file) {
+      this.cellErrors.set([]);
       this.importFile.set(file);
       this.extractHeaders(file);
     }
@@ -101,6 +111,7 @@ export class MemberImportModalComponent {
     if (!file) return;
 
     this.isImporting.set(true);
+    this.cellErrors.set([]);
     const formData = new FormData();
     formData.append('ExcelFile', file);
     this.photoFiles().forEach(f => formData.append('Photos', f));
@@ -125,8 +136,14 @@ export class MemberImportModalComponent {
         this.result.set({ ...res, errors: res.errors ?? [], tables: res.tables ?? [] });
         this.imported.emit();
       },
-      error: () => {
-        this.notify.error('Import failed. Please check file format.');
+      error: (err) => {
+        const rows: MemberImportCellError[] = err?.error?.errors;
+        if (Array.isArray(rows) && rows.length > 0) {
+          this.cellErrors.set(rows);
+          this.notify.error('Nothing was imported. Fix the rows listed below and try again.');
+        } else {
+          this.notify.error(err?.error?.detail ?? 'Import failed. Please check file format.');
+        }
         this.isImporting.set(false);
       }
     });
