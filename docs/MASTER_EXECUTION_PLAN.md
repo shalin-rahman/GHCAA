@@ -20,13 +20,13 @@ IDs out of the active text (rule 9 in section 2).
 
 ## 1. Handover
 
-- **Date:** 2026-11-27. **Open:** 133 items (`python scripts/backlog_inventory.py`), held 12
+- **Date:** 2026-12-27. **Open:** 118 items (`python scripts/backlog_inventory.py`), held 12
   (`--state ONHOLD`).
 <!-- backlog-check: off -->
 - **Closed 2026-11-27 and committed:** S132 (84.103), S10 (84.92 backend; the item stays PARTIAL
   for S11) and S133 (84.104). S11 (84.92 clients), S134 (84.105) and S135 (84.106) closed 2026-11-28. S12 (84.80 backend; the item stays IN PROGRESS
-  for S13) closed 2026-12-05 and is committed. S13 (84.80 clients; the item is DONE) closed 2026-12-08,
-  not committed yet. See the progress log.
+  for S13) closed 2026-12-05 and is committed. S13 (84.80 clients; the item is DONE) closed 2026-12-08.
+  See the progress log.
 <!-- backlog-check: on -->
 - **Added 2026-11-17:** Work Package 100 (public site, admin and member experience gaps), 20 items,
   19 of them open. Owner, 2026-11-17: place its sessions by their dependencies, not last. The rows
@@ -39,8 +39,10 @@ IDs out of the active text (rule 9 in section 2).
   against the code; track H landed 2026-11-21. A new card uses the same form.
   `python scripts/backlog_inventory.py --card <session or item id>` prints a card skeleton and
   the tracker entry.
-- **Next session:** S17 (88.5 backend, import preview and cell errors). S79 closed 2026-12-27 (ahead of order at the owner's request), not committed yet. S27 and S28 closed 2026-12-23 (ahead of order at the owner's request). S25 and S26 closed 2026-12-17 (ahead of order at the owner's request); S24 closed 2026-12-17 (ahead of order at the owner's request); S23, S22, S16 and S15 closed 2026-12-16 (S22 and S23 ahead of order at the owner's request); S14, S113, S112, S20 and S21 closed 2026-12-15 and S110 and S111 closed 2026-12-14, not committed yet; S13 closed 2026-12-08. Run the sequence in section 3 top to bottom. Do not skip ahead
-  unless a card's "After" column is met and the owner asks.
+- **Next session:** S18 (88.5 grid, the shared editable import grid). S17 closed 2026-12-27 and is not
+  committed yet. Earlier sessions are committed, up to S79 on 2026-12-27; the progress log (section 12) has the order and evidence.
+  Run the sequence in section 3 top to bottom. Do not skip ahead unless a card's "After" column is
+  met and the owner asks.
 - **Owner answers 2026-11-13:** plan as session cards in this file; ER-17 stays gated at Scrutiny
   (closed the same day, see the log); the book is one batch at the end (track H), never inside a feature session; owner-gated
   items get gate cards (section 5) and no slot until the gate clears.
@@ -147,7 +149,7 @@ summary text and link in sync with that card. Run top to bottom.
 | S14 | done 2026-12-15, see log | [Completed; see progress log](#12-progress-log) | | | | |
 | S15 | done 2026-12-16, see log | [Completed; see progress log](#12-progress-log) | | | | |
 | S16 | done 2026-12-16, see log | [Completed; see progress log](#12-progress-log) | | | | |
-| S17 | 88.5 (backend) | [Preview member imports and report cell errors](#s17) | M | API | | S16 |
+| S17 | done 2026-12-27, see log | [Completed; see progress log](#12-progress-log) | | | | |
 | S18 | 88.5 (grid) | [Build the shared editable import data grid](#s18) | M | web | | S17 |
 | S19 | 88.4 | [Verify member import counts on PostgreSQL](#s19) | S | local PostgreSQL | | S16 |
 | **C** | **Election sessions 3 to 6** | | | | | |
@@ -306,46 +308,14 @@ by name. When a name on a card is not in the code, stop and ask; do not guess a 
 
 ### Phase B. P1 items with no owner gate
 
-<a id="s17"></a>
-**S17 · 88.5 (backend) · M**
-- Goal: a preview call runs the whole import check and writes nothing, and commit refuses a file
-  that still has errors.
-- Before you start: S16 closed.
-- Read (only these): `MemberImportController.cs`, `MemberImportService.cs`, `MemberImportDtos.cs`.
-- Change (only these files): `MemberImportController.cs`,
-  `GHCAA.Application/Interfaces/IMemberImportService.cs`, `MemberImportService.cs`,
-  `MemberImportDtos.cs`, `GHCAA.Tests/Services/MemberImportServiceTests.cs`,
-  `GHCAA.Tests/Controllers/MemberImportControllerTests.cs`, `docs/API_CONTRACT_REGISTRY.md`, the
-  authz catalog output, `docs/TODO.md`.
-- Do not touch: web (S18); the import transaction from S16.
-- Steps:
-  1. `MemberImportPreviewDto`: `{ columns: [{ key, header }], rows: [{ rowIndex, cells }],
-     errors: [{ rowIndex, columnKey, message }], canCommit }`. `rowIndex` counts from 1 on the data
-     rows; `columnKey` is the column map key. -> check: build.
-  2. `PreviewAsync`: the same mapping, validation and natural-key checks as the import, sharing the
-     code and not copying it, with no `SaveChanges`. -> check: the no-write test.
-  3. Controller action per the contract. -> check: controller tests.
-  4. The commit path runs the same checks first and returns 400 with the same `errors` list when
-     any exist. -> check: test.
-- Contract: `POST api/admin/members/import/preview`, same policy and form field as the import route.
-  200 with `MemberImportPreviewDto`; 400 for an unknown extension or an empty file. The import route
-  now gives 400 with `{ errors }` for an invalid file.
-- Tests: `MemberImportServiceTests.cs` :: `Preview_WritesNothing` (row counts equal before and
-  after), `Preview_CellError_CarriesRowAndColumn`, `Preview_ValidFile_CanCommit`,
-  `Import_FileWithErrors_IsRefused`; `MemberImportControllerTests.cs` :: `Preview_UsesImportPolicy`.
-- Run: `dotnet test GHCAA.Tests/GHCAA.Tests.csproj --filter "FullyQualifiedName~MemberImport"`;
-  `python docs/api/authz_catalog.py --write </dev/null`; `python scripts/ci-local.py --only backend`;
-  `python scripts/ci-local.py --only contract`.
-- Done when: the five tests pass; registry updated; 88.5 notes "backend done, grid in S18".
-- Stop and ask if: validation today happens only while rows are saved, so it cannot run without a
-  write. Default: run the import inside a transaction that is always rolled back, and say so in the
-  tracker.
-
 <a id="s18"></a>
 **S18 · 88.5 (grid) · M**
 - Goal: a shared grid component shows the preview with cell errors, lets the admin fix cells, and
   the import page blocks commit while an error remains.
 - Before you start: S17 closed. `ls GHCAA.Web/src/app/common` shows no `data-grid` folder.
+- From S17: preview `cells` is an array in the order of `columns`, `rowIndex` 0 is a whole-file error,
+  and the import route now answers 400 `{ errors }`. The modal shows only "Import failed. Please check
+  file format." for it, so show the returned rows.
 - Read (only these): `GHCAA.Web/src/app/admin/members/member-import-modal/member-import-modal.component.ts`
   and its template; one shared component such as `GHCAA.Web/src/app/common/pagination/` for the
   file layout and style; memories `gotcha_table_styles_wrapper_scoped`, `gotcha_vitest_jit_signal_inputs`.
@@ -4800,6 +4770,7 @@ brief asks for it.
 | 2026-12-17 | 37.1p (S26), DONE | `DecideRecount` added as the last `ElectionApprovalAction`; `RunOrRequestRecountAsync` always needs a second official (not in OrgConfig `TwoPersonActions`), audits `RecountDecisionRequested`, and the decide route answers 202 then 409 on a repeat. `RecordRecountAsync` refuses a second undecided request for a seat (`recount-pending`). `DecideNominationAsync` refuses an acceptance without `ConsentAt` (`consent-missing`). `ReopenNominationsAsync` and `POST api/admin/elections/{id}/seats/{seatId}/reopen-nominations`: only for a seat with no accepted candidate, in Scrutiny, Withdrawal or CandidateList, for `NominationReopenDays`, audited as `NominationsReopened`. Gap: the roll has no freeze date field, so the limit is `PollingOpensOn`. A reopened seat takes nominations and scrutiny decisions outside the Nomination phase. Seats with no accepted candidate stay off the ballot (test added). The two `DecideRecount_*` tests sit in `ElectionApprovalServiceTests`, where the two-person logic lives. The election walkthrough already saves consent before scrutiny, so its accept step still fits; it was not run, and steps for the consent refusal, the reopen and the two-person recount come with S32. The `DeclareConflict` route got a `ViewDashboard` permission filter so the guard test passes | `Enums.cs`, `Constants.cs`, `ElectionApprovalService.cs`, `ElectionFormService.cs`, `ElectionService.cs`, `OrgConfigDto.cs`, `ElectionDtos.cs`, two election controllers, interfaces, test files, `API_CONTRACT_REGISTRY.md`, `docs/TODO.md`, Master Overview, this file |
 | 2026-12-23 | 37.14a (S27), PARTIAL | `SetBallotKeyAsync` takes the holder appointment ids: the count must equal `KeyCopyCount` (replies `holder-count-wrong`, `holder-duplicate`, `holder-not-appointed`, `holder-conflict`), holders ride in the approval payload, and one `ElectionKeyCopy` row is written per holder. `ConfirmKeyCopyAsync` and `POST api/elections/{id}/key-copy/confirm` (staff, step-up): the caller confirms the first unconfirmed copy of a live appointment, audited `KeyCopyConfirmed`; `GET api/elections/{id}/key-copies`. Readiness item `key-copies` counts only confirmed copies of live appointments and stops Polling from opening; replacing the key deletes the old copies and `RecordKeyDestroyedAsync` marks them destroyed. Review fixes: revoked holders cannot confirm, a holder tied to a nomination is refused at confirm, one user holding two copies is refused as a duplicate. `dotnet test` election and authorization filter: 649 passed, 1 skipped; `ci-local --only backend` 7 of 7 and `--only contract` 4 of 4 before the review fixes. Screens are S31 and S33; the walkthrough step is S31 | `Constants.cs`, `ElectionDtos.cs`, `IElectionService.cs`, `IElectionApprovalService.cs`, `ElectionService.cs`, `ElectionApprovalService.cs`, two election controllers, test files, `authorization-catalog.md`, `swagger.json`, `API_CONTRACT_REGISTRY.md`, `11-Election-Key-Procedure.md`, `docs/TODO.md` |
 | 2026-12-23 | 37.12y (S28), PARTIAL | `POST api/admin/elections/{id}/polling-extension` (staff with the phase permission, step-up) raises an `ExtendPolling` approval that always needs a second person; `SuperAdminActsAlone` does not bypass it. `CheckPollingExtensionAsync` refuses with `wrong-phase`, `polling-closed`, `extension-reason-required`, `extension-count-used`, `extension-hours-invalid` or `extension-too-long`, against the election's own limits or the OrgConfig defaults. On approval `ExtendPollingAsync` rechecks, moves `PollingClosesOn`, counts the extension and audits `PollingExtensionRequested` and `PollingExtensionApproved`; `NotifyPollingExtensionAsync` sends one notice per eligible voter after the commit, and a failed notice does not undo the extension. A used-up count points to the new "Void and rerun an election" section of the officials handbook. `AdminElectionDto` gains the count and limit fields. Review fixes: notices moved out of the approval transaction, the close boundary matches the ballot check, approve-time `wrong-phase` maps to 409. Not fixed, low: rejected or expired requests write no audit row, the approved row omits the approval id, the close-time write has no phase guard. `dotnet test` election and authorization filter: 668 passed, 1 skipped. Screens and the walkthrough step are S31 | `Enums.cs`, `Constants.cs`, `ElectionDtos.cs`, `IElectionService.cs`, `IElectionApprovalService.cs`, `ElectionService.cs`, `ElectionApprovalService.cs`, two election controllers, test files, `authorization-catalog.md`, `swagger.json`, `API_CONTRACT_REGISTRY.md`, `12-Election-Officials-Handbook.md`, `docs/TODO.md` |
+| 2026-12-27 | 88.5 backend (S17), PARTIAL | `POST api/admin/members/import/preview` returns columns, rows and cell errors and writes nothing. Preview and import share one check, and import now refuses the whole file (400 `{ errors }`) when any row or payment has an error; before, it saved the good rows. `MemberImport` tests 49 of 49, backend tests 2406 passed and 1 skipped, contract 4 of 4 after adding the route to the swagger snapshot. ci-local backend 6 of 7: format-verify fails on CRLF line endings in 56 working-copy files, none of them changed here. Diff reviewed inline, no reviewer agent. Web still shows a generic message for the 400 until S18 | `MemberImportController.cs`, `IMemberImportService.cs`, `MemberImportService.cs`, `MemberImportDtos.cs`, import and authorization tests, `swagger.json`, authorization catalog, `docs/API_CONTRACT_REGISTRY.md`, `docs/TODO.md`, this file |
 <!-- backlog-check: on -->
 
 ## 13. History

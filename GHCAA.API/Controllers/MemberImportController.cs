@@ -21,9 +21,26 @@ namespace GHCAA.API.Controllers
             _fileValidationService = fileValidationService;
         }
 
+        [HttpPost("preview")]
+        [Consumes("multipart/form-data")]
+        public async Task<IActionResult> Preview([FromForm] MemberImportRequestDto request, CancellationToken cancellationToken)
+        {
+            var refusal = await ValidateUploadAsync(request, cancellationToken);
+            return refusal ?? Ok(await _importService.PreviewAsync(request, cancellationToken));
+        }
+
         [HttpPost]
         [Consumes("multipart/form-data")]
         public async Task<IActionResult> Import([FromForm] MemberImportRequestDto request, CancellationToken cancellationToken)
+        {
+            var refusal = await ValidateUploadAsync(request, cancellationToken);
+            if (refusal != null) return refusal;
+
+            var result = await _importService.ImportMembersAsync(request, cancellationToken);
+            return result.CellErrors.Count > 0 ? BadRequest(new { errors = result.CellErrors }) : Ok(result);
+        }
+
+        private async Task<IActionResult?> ValidateUploadAsync(MemberImportRequestDto request, CancellationToken cancellationToken)
         {
             if (request.ExcelFile == null || request.ExcelFile.Length == 0)
                 return Problem(detail: "No file uploaded. Upload a .xlsx or .csv file.", statusCode: StatusCodes.Status400BadRequest);
@@ -50,8 +67,7 @@ namespace GHCAA.API.Controllers
                 if (!photoValidation.IsValid) return Problem(detail: photoValidation.ErrorMessage, statusCode: StatusCodes.Status400BadRequest);
             }
 
-            var result = await _importService.ImportMembersAsync(request, cancellationToken);
-            return Ok(result);
+            return null;
         }
 
         // CSV has no magic bytes to check, so a NUL byte is the sign of a binary file renamed to .csv.

@@ -70,9 +70,10 @@ leave a Member row committed with its related rows missing. This replaces the cu
 (one `SaveChangesAsync` for Members, a second loop for User/Role/Photo work that swallows per-row
 errors), which does not give this guarantee today.
 
-A row-level parsing or validation error (bad data in one spreadsheet row) shall still be reported per
-row and shall not by itself fail the transaction for the rest of the batch; only a write failure (a
-constraint violation, a database error) shall trigger the rollback.
+A row-level parsing, validation or payment error shall be reported against its row and column, and
+the import shall refuse the whole file before writing anything. The admin fixes or excludes the bad
+rows in the FR-6 preview and submits again. A write failure (a constraint violation, a database error)
+shall roll back the transaction.
 
 ### FR-5 DB-state verification
 

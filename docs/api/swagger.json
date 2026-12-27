@@ -9463,6 +9463,60 @@
         }
       }
     },
+    "/api/admin/members/import/preview": {
+      "post": {
+        "tags": [
+          "MemberImport"
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ExcelFile": {
+                    "type": "string",
+                    "format": "binary"
+                  },
+                  "Photos": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "binary"
+                    }
+                  },
+                  "ColumnMappingJson": {
+                    "type": "string"
+                  },
+                  "DefaultValuesJson": {
+                    "type": "string"
+                  }
+                }
+              },
+              "encoding": {
+                "ExcelFile": {
+                  "style": "form"
+                },
+                "Photos": {
+                  "style": "form"
+                },
+                "ColumnMappingJson": {
+                  "style": "form"
+                },
+                "DefaultValuesJson": {
+                  "style": "form"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/admin/members/import": {
       "post": {
         "tags": [

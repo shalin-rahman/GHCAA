@@ -123,368 +123,32 @@ namespace GHCAA.Infrastructure.Services
             return stream.ToArray();
         }
 
+        public async Task<MemberImportPreviewDto> PreviewAsync(MemberImportRequestDto request, CancellationToken cancellationToken = default)
+        {
+            var check = await CheckImportAsync(request, cancellationToken);
+
+            // The checks edit matched members in memory. Dropping them means nothing can be saved later.
+            _db.ChangeTracker.Clear();
+
+            return new MemberImportPreviewDto { Columns = check.Columns, Rows = check.Rows, Errors = check.Result.CellErrors };
+        }
+
         public async Task<MemberImportResultDto> ImportMembersAsync(MemberImportRequestDto request, CancellationToken cancellationToken = default)
         {
-            var result = new MemberImportResultDto();
-            Dictionary<string, string> mapping;
-            Dictionary<string, string> defaultValues;
-            var orgConfig = await _orgConfigService.GetConfigAsync();
-
-            try
-            {
-                mapping = JsonSerializer.Deserialize<Dictionary<string, string>>(request.ColumnMappingJson) ?? new();
-                defaultValues = JsonSerializer.Deserialize<Dictionary<string, string>>(request.DefaultValuesJson) ?? new();
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Failed to deserialize mapping or default values");
-                result.Errors.Add("System Error: Invalid mapping configuration.");
-                return result;
-            }
-
-            XLWorkbook workbook;
-            try
-            {
-                workbook = OpenWorkbook(request.ExcelFile);
-            }
-            catch (Exception ex)
-            {
-                // ClosedXML throws on files it cannot read, and on a CSV past 16384 columns or 32767 characters in a cell.
-                _logger.LogWarning(ex, "Failed to open the import file");
-                result.Errors.Add("The file could not be read. Check that it is a valid .xlsx file or a UTF-8 .csv file.");
-                return result;
-            }
-            using var _ = workbook;
-            var worksheet = workbook.Worksheets.FirstOrDefault();
-            if (worksheet == null)
-            {
-                result.Errors.Add("The Excel file has no worksheets.");
-                return result;
-            }
-
-            var rowsUsed = worksheet.RangeUsed()?.RowsUsed();
-            if (rowsUsed == null || rowsUsed.Count() <= 1)
-            {
-                result.Errors.Add("The Excel file is empty or only contains headers.");
-                return result;
-            }
-
-            var rows = rowsUsed.Skip(1); // Skip header
-
-            // Duplicate header names: keep the first occurrence, ignore the rest
-            var headers = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-            var headerRow = worksheet.Row(1);
-            foreach (var cell in headerRow.CellsUsed())
-            {
-                var headerName = cell.Value.ToString().Trim();
-                if (!string.IsNullOrEmpty(headerName) && !headers.ContainsKey(headerName))
-                {
-                    headers.Add(headerName, cell.Address.ColumnNumber);
-                }
-            }
-
-            // Extract all search keys from Excel first to avoid full table scan
-            var nidsInFile = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var emailsInFile = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var columnNid = mapping.FirstOrDefault(m => m.Value == nameof(Member.NID)).Key;
-            var columnEmail = mapping.FirstOrDefault(m => m.Value == nameof(Member.Email)).Key;
-            var columnNumber = mapping.FirstOrDefault(m => m.Value == nameof(Member.MembershipNumber)).Key;
-            var numberPrefix = orgConfig.Branding.MembershipNumberPrefix;
-            var candidateNumbers = new HashSet<string>(StringComparer.Ordinal);
-            if (defaultValues.TryGetValue(nameof(Member.MembershipNumber), out var defaultNumber) && !string.IsNullOrWhiteSpace(defaultNumber))
-                candidateNumbers.Add(defaultNumber.Trim());
-
-            foreach (var row in rows)
-            {
-                if (!string.IsNullOrEmpty(columnNid) && headers.TryGetValue(columnNid, out var colNid))
-                {
-                    var nid = row.Cell(colNid).Value.ToString().Trim();
-                    nidsInFile.Add(nid);
-                    if (nid.Length > 0) candidateNumbers.Add($"{numberPrefix}{nid}");
-                }
-                if (!string.IsNullOrEmpty(columnEmail) && headers.TryGetValue(columnEmail, out var colEmail))
-                    emailsInFile.Add(row.Cell(colEmail).Value.ToString().Trim());
-                if (!string.IsNullOrEmpty(columnNumber) && headers.TryGetValue(columnNumber, out var colNumber))
-                {
-                    var number = row.Cell(colNumber).Value.ToString().Trim();
-                    if (number.Length > 0) candidateNumbers.Add(number);
-                }
-            }
-
-            // Archived members still hold their numbers under the unique index, so the query filter is off.
-            var numberOwners = (await _db.Members.IgnoreQueryFilters()
-                    .Where(m => m.MembershipNumber != null && candidateNumbers.Contains(m.MembershipNumber))
-                    .Select(m => new { m.Id, m.MembershipNumber })
-                    .ToListAsync(cancellationToken))
-                .GroupBy(m => m.MembershipNumber!, StringComparer.Ordinal)
-                .ToDictionary(g => g.Key, g => g.Select(m => m.Id).ToHashSet(), StringComparer.Ordinal);
-            var batchNumbers = new HashSet<string>(StringComparer.Ordinal);
-
-            // Pre-fetch ONLY relevant members for lookup
-            var existingMembers = await _db.Members
-                .Include(m => m.AcademicHistory)
-                .Include(m => m.ProfessionalHistory)
-                .Where(m => nidsInFile.Contains(m.NID) || emailsInFile.Contains(m.Email))
-                .ToListAsync(cancellationToken);
-
-            var existingMembersByNID = existingMembers.Where(m => !string.IsNullOrEmpty(m.NID)).ToDictionary(m => m.NID, m => m, StringComparer.OrdinalIgnoreCase);
-            var existingEmails = new HashSet<string>(existingMembers.Select(m => m.Email).Where(e => !string.IsNullOrEmpty(e)), StringComparer.OrdinalIgnoreCase);
-            var existingMobiles = new HashSet<string>(existingMembers.Select(m => m.MobileNo).Where(mb => !string.IsNullOrEmpty(mb)), StringComparer.OrdinalIgnoreCase);
-
-            // Also track within-batch to catch intra-batch duplicates
-            var batchEmails = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var batchNIDs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var batchMobiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
-            var batchMembers = new List<(Member Member, string? ExternalId, int RowNum, bool IsUpdate, ImportPaymentRow? Payment)>();
-
-            foreach (var row in rows)
-            {
-                Member? rowMember = null;
-                try
-                {
-                    string rowNID = string.Empty;
-                    foreach (var map in mapping)
-                    {
-                        if (map.Value.Equals(nameof(Member.NID)) && headers.TryGetValue(map.Key, out var colIndex))
-                        {
-                            rowNID = row.Cell(colIndex).Value.ToString().Trim();
-                            break;
-                        }
-                    }
-
-                    bool isUpdate = false;
-                    Member member;
-
-                    // Checked first: two rows for one existing member would share a tracked entity.
-                    if (!string.IsNullOrWhiteSpace(rowNID) && batchNIDs.Contains(rowNID))
-                    {
-                        result.Errors.Add($"Row {row.RowNumber()}: Duplicate NID '{rowNID}' within the uploaded file — skipped.");
-                        result.FailureCount++;
-                        continue;
-                    }
-                    else if (!string.IsNullOrWhiteSpace(rowNID) && existingMembersByNID.TryGetValue(rowNID, out var existingMember))
-                    {
-                        member = existingMember;
-                        isUpdate = true;
-
-                        // Like insert, set default flags to update
-                        member.Status = Enums.MembershipStatus.Active;
-                        member.EmailVerified = true;
-                        member.ApprovedDate = DateTime.UtcNow;
-                        member.AppliedDate = DateTime.UtcNow;
-                        member.LastUpdateDate = DateTime.UtcNow;
-                        if (member.DateOfBirth == default)
-                        {
-                            member.DateOfBirth = DateTime.SpecifyKind(DateTime.MinValue, DateTimeKind.Utc);
-                        }
-                    }
-                    else
-                    {
-                        member = new Member
-                        {
-                            Status = Enums.MembershipStatus.Active,
-                            EmailVerified = true,
-                            AppliedDate = DateTime.UtcNow,
-                            ApprovedDate = DateTime.UtcNow,
-                            LastUpdateDate = DateTime.UtcNow,
-                            // PostgreSQL requires Kind=Utc; default(DateTime) is Unspecified
-                            DateOfBirth = DateTime.SpecifyKind(DateTime.MinValue, DateTimeKind.Utc),
-                            FullName = "",
-                            NID = string.IsNullOrWhiteSpace(rowNID) ? "" : rowNID,
-                            Email = ""
-                        };
-                    }
-                    rowMember = member;
-
-                    string? externalId = null;
-                    string? originalEmail = isUpdate ? member.Email : null;
-                    string? originalMobile = isUpdate ? member.MobileNo : null;
-                    var paymentValues = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-
-                    // Apply column mapping from Excel
-                    foreach (var map in mapping)
-                    {
-                        if (headers.TryGetValue(map.Key, out var colIndex))
-                        {
-                            var cellValue = row.Cell(colIndex).Value.ToString().Trim();
-                            if (map.Value.Equals("ID", StringComparison.OrdinalIgnoreCase))
-                            { externalId = cellValue; continue; }
-                            if (PaymentTargets.Contains(map.Value))
-                            { paymentValues[map.Value] = PaymentCellText(row.Cell(colIndex)); continue; }
-                            SetPropertyValue(member, map.Value, cellValue, orgConfig.Branding.InstitutionName);
-                        }
-                    }
-                    foreach (var target in PaymentTargets)
-                    {
-                        if (string.IsNullOrEmpty(paymentValues.GetValueOrDefault(target))
-                            && defaultValues.TryGetValue(target, out var paymentDefault) && !string.IsNullOrWhiteSpace(paymentDefault))
-                            paymentValues[target] = paymentDefault.Trim();
-                    }
-                    var payment = string.IsNullOrEmpty(paymentValues.GetValueOrDefault(Constants.MemberImport.PaymentAmountTarget))
-                        ? null
-                        : new ImportPaymentRow(
-                            paymentValues[Constants.MemberImport.PaymentAmountTarget],
-                            paymentValues.GetValueOrDefault(Constants.MemberImport.PaymentTransactionIdTarget),
-                            paymentValues.GetValueOrDefault(Constants.MemberImport.PaymentDateTarget),
-                            paymentValues.GetValueOrDefault(Constants.MemberImport.PaymentCategoryTarget));
-
-                    // Apply user-configured default values for any still-empty fields
-                    foreach (var def in defaultValues)
-                    {
-                        if (!string.IsNullOrEmpty(def.Value) && string.IsNullOrEmpty(GetPropertyValue(member, def.Key)))
-                            SetPropertyValue(member, def.Key, def.Value, orgConfig.Branding.InstitutionName);
-                    }
-
-                    var rowTag = $"Row {row.RowNumber()}";
-
-                    // ── REQUIRED: FullName (cannot be auto-generated meaningfully) ──────────
-                    if (string.IsNullOrWhiteSpace(member.FullName))
-                    {
-                        if (isUpdate) await DiscardRowChangesAsync(member, cancellationToken);
-                        result.Errors.Add($"{rowTag}: Missing Full Name — skipped.");
-                        result.FailureCount++;
-                        continue;
-                    }
-
-                    // ── AUTO-FILL non-nullable string fields with traceable defaults ────────
-                    if (string.IsNullOrWhiteSpace(member.FatherName)) { member.FatherName = $"{Constants.Defaults.ImportPrefix}-Father-{row.RowNumber()}"; result.Errors.Add($"{rowTag}: FatherName missing — set to '{member.FatherName}'"); }
-                    if (string.IsNullOrWhiteSpace(member.MotherName)) { member.MotherName = $"{Constants.Defaults.ImportPrefix}-Mother-{row.RowNumber()}"; result.Errors.Add($"{rowTag}: MotherName missing — set to '{member.MotherName}'"); }
-                    if (string.IsNullOrWhiteSpace(member.PresentAddress)) { member.PresentAddress = $"{Constants.Defaults.ImportPrefix}-{Constants.Defaults.UnknownValue}"; result.Errors.Add($"{rowTag}: PresentAddress missing — set to '{member.PresentAddress}'"); }
-                    if (string.IsNullOrWhiteSpace(member.PermanentAddress)) { member.PermanentAddress = member.PresentAddress; result.Errors.Add($"{rowTag}: PermanentAddress missing — copied from PresentAddress"); }
-                    if (string.IsNullOrWhiteSpace(member.EmergencyContactName)) { member.EmergencyContactName = $"{Constants.Defaults.ImportPrefix}-{Constants.Defaults.UnknownValue}"; result.Errors.Add($"{rowTag}: EmergencyContactName missing — set to '{member.EmergencyContactName}'"); }
-                    if (string.IsNullOrWhiteSpace(member.EmergencyContactRelation)) { member.EmergencyContactRelation = Constants.Defaults.UnknownValue; result.Errors.Add($"{rowTag}: EmergencyContactRelation missing — set to '{Constants.Defaults.UnknownValue}'"); }
-                    if (string.IsNullOrWhiteSpace(member.EmergencyContactPhone)) { member.EmergencyContactPhone = $"{Constants.Defaults.ImportPrefix}-{Constants.Defaults.UnknownValue}"; result.Errors.Add($"{rowTag}: EmergencyContactPhone missing — set to '{member.EmergencyContactPhone}'"); }
-                    //                     if (string.IsNullOrWhiteSpace(member.HighestCertificate))  { member.HighestCertificate = Enums.Degree.HSC.ToString();                                   result.Errors.Add($"{rowTag}: HighestCertificate missing — defaulted to '{Enums.Degree.HSC}'"); }
-                    //                     if (string.IsNullOrWhiteSpace(member.HighestCertificateGroup))   { member.HighestCertificateGroup = Constants.Defaults.UnknownValue;                    result.Errors.Add($"{rowTag}: HighestCertificateGroup missing — defaulted to '{Constants.Defaults.UnknownValue}'"); }
-                    //                     if (string.IsNullOrWhiteSpace(member.HighestCertificateSubject)) { member.HighestCertificateSubject = "None";                     result.Errors.Add($"{rowTag}: HighestCertificateSubject missing — defaulted to 'None'"); }
-                    //                     if (string.IsNullOrWhiteSpace(member.GHCLastCertificate))  { member.GHCLastCertificate = Enums.Degree.HSC.ToString();                                   result.Errors.Add($"{rowTag}: GHCLastCertificate missing — defaulted to '{Enums.Degree.HSC}'"); }
-                    //                     if (string.IsNullOrWhiteSpace(member.GHCLastCertificateGroup))   { member.GHCLastCertificateGroup = Constants.Defaults.UnknownValue;                    result.Errors.Add($"{rowTag}: GHCLastCertificateGroup missing — defaulted to '{Constants.Defaults.UnknownValue}'"); }
-                    //                     if (string.IsNullOrWhiteSpace(member.GHCLastCertificateSubject)) { member.GHCLastCertificateSubject = "None";                     result.Errors.Add($"{rowTag}: GHCLastCertificateSubject missing — defaulted to 'None'"); }
-                    //                     if (string.IsNullOrWhiteSpace(member.ProfessionalSector))  { member.ProfessionalSector = Constants.Defaults.UnknownValue;                               result.Errors.Add($"{rowTag}: ProfessionalSector missing — defaulted to '{Constants.Defaults.UnknownValue}'"); }
-                    //                     if (string.IsNullOrWhiteSpace(member.Designation))         { member.Designation = Constants.Defaults.UnknownValue;                                       result.Errors.Add($"{rowTag}: Designation missing — defaulted to '{Constants.Defaults.UnknownValue}'"); }
-
-                    // ── UNIQUE: Email (auto-generate from NID if missing) ─────────────────
-                    if (string.IsNullOrWhiteSpace(member.Email))
-                    {
-                        var id = !string.IsNullOrWhiteSpace(member.NID) ? member.NID.Trim() : $"row{row.RowNumber()}";
-                        member.Email = $"{orgConfig.Contact.ImportEmailBase}+{id}@gmail.com";
-                        result.Errors.Add($"{rowTag}: Email missing — assigned '{member.Email}'");
-                    }
-
-                    // ── UNIQUE: NID (generate traceable placeholder if missing) ───────────
-                    if (string.IsNullOrWhiteSpace(member.NID))
-                    {
-                        member.NID = $"{Constants.Defaults.ImportPrefix}-{row.RowNumber()}-{DateTime.UtcNow.Ticks % 100000}";
-                        result.Errors.Add($"{rowTag}: NID missing — assigned placeholder '{member.NID}'");
-                    }
-
-                    // ── UNIQUE: MobileNo (generate traceable placeholder if missing) ──────
-                    if (string.IsNullOrWhiteSpace(member.MobileNo))
-                    {
-                        member.MobileNo = $"{Constants.Defaults.ImportPrefix}-{row.RowNumber()}-{DateTime.UtcNow.Ticks % 100000}";
-                        result.Errors.Add($"{rowTag}: MobileNo missing — assigned placeholder '{member.MobileNo}'");
-                    }
-
-                    // Pre-generate Membership Number to avoid second DB save
-                    if (string.IsNullOrWhiteSpace(member.MembershipNumber))
-                    {
-                        member.MembershipNumber = $"{orgConfig.Branding.MembershipNumberPrefix}{member.NID}";
-                    }
-
-                    // ── DUPLICATE RESOLUTION (DB + intra-batch) ──────────────────────────────
-                    if (!isUpdate && existingMembersByNID.ContainsKey(member.NID))
-                    {
-                        // Match by NID found but wasn't caught earlier? (Shouldn't happen with current logic, but safety first)
-                        member = existingMembersByNID[member.NID];
-                        isUpdate = true;
-                        rowMember = member;
-                    }
-
-                    // Spec 008 FR-2: a number held by another member would break the unique index and the whole batch save.
-                    var membershipNumber = member.MembershipNumber!.Trim();
-                    member.MembershipNumber = membershipNumber;
-                    var heldByOther = numberOwners.TryGetValue(membershipNumber, out var ownerIds) && ownerIds.Any(id => id != member.Id);
-                    if (heldByOther || batchNumbers.Contains(membershipNumber))
-                    {
-                        if (isUpdate) await DiscardRowChangesAsync(member, cancellationToken);
-                        result.Errors.Add($"{rowTag}: Membership number '{membershipNumber}' already belongs to another member. Row skipped.");
-                        result.FailureCount++;
-                        continue;
-                    }
-
-                    if (!string.IsNullOrWhiteSpace(member.Email))
-                    {
-                        string baseEmail = member.Email;
-                        int suffix = 1;
-                        while (existingEmails.Contains(member.Email) || batchEmails.Contains(member.Email))
-                        {
-                            if (isUpdate && member.Email == originalEmail) break; // Existing member keeping their email is fine
-
-                            var parts = baseEmail.Split('@');
-                            if (parts.Length == 2)
-                            {
-                                member.Email = $"{parts[0]}+{suffix}@{parts[1]}";
-                                suffix++;
-                            }
-                            else
-                            {
-                                member.Email = $"{baseEmail}_{suffix}";
-                                suffix++;
-                            }
-                        }
-                    }
-
-                    if (!string.IsNullOrWhiteSpace(member.MobileNo))
-                    {
-                        string baseMobile = member.MobileNo;
-                        int suffix = 1;
-                        while (existingMobiles.Contains(member.MobileNo) || batchMobiles.Contains(member.MobileNo))
-                        {
-                            if (isUpdate && member.MobileNo == originalMobile) break; // Existing member keeping their mobile is fine
-                            member.MobileNo = $"{baseMobile}{suffix}";
-                            suffix++;
-                        }
-                    }
-
-                    // Register in batch-tracking sets
-                    batchNIDs.Add(member.NID);
-                    if (!string.IsNullOrWhiteSpace(member.Email)) batchEmails.Add(member.Email);
-                    if (!string.IsNullOrWhiteSpace(member.MobileNo)) batchMobiles.Add(member.MobileNo);
-                    batchNumbers.Add(membershipNumber);
-
-                    batchMembers.Add((member, externalId, row.RowNumber(), isUpdate, payment));
-                }
-                catch (Exception ex) when (ex is not OperationCanceledException)
-                {
-                    result.Errors.Add($"Row {row.RowNumber()}: Data error - {ex.Message}");
-                    result.FailureCount++;
-
-                    // Only a matched member is tracked, and its edits would otherwise ride along with the batch save.
-                    if (rowMember is { Id: > 0 } && !await TryDiscardRowChangesAsync(rowMember, cancellationToken))
-                        return StopBeforeSaving(result, batchMembers.Count, $"Row {row.RowNumber()}: its changes could not be undone, so the import stopped. Nothing was saved. Run the import again.");
-                }
-            }
-
-            // A username held by another account would fail the user insert and roll back the whole run.
-            var batchUsernames = batchMembers.Select(b => b.Member.NID).ToList();
-            var takenUsernames = await _db.Users
-                .Where(u => batchUsernames.Contains(u.Username))
-                .Select(u => new { u.Username, u.MemberId })
-                .ToListAsync(cancellationToken);
-            foreach (var item in batchMembers.ToList())
-            {
-                if (!takenUsernames.Any(u => string.Equals(u.Username, item.Member.NID, StringComparison.Ordinal) && u.MemberId != item.Member.Id))
-                    continue;
-                batchMembers.Remove(item);
-                result.Errors.Add($"Row {item.RowNum}: username '{item.Member.NID}' belongs to another account. Row skipped.");
-                result.FailureCount++;
-                if (item.IsUpdate && !await TryDiscardRowChangesAsync(item.Member, cancellationToken))
-                    return StopBeforeSaving(result, batchMembers.Count, $"Row {item.RowNum}: its changes could not be undone, so the import stopped. Nothing was saved. Run the import again.");
-            }
-
+            var check = await CheckImportAsync(request, cancellationToken);
+            var result = check.Result;
+            var batchMembers = check.Members;
             var counts = new ImportCounts();
-            counts.Members.Skipped = result.FailureCount;
+
+            // A file with any error is refused as a whole, so nothing from it is saved.
+            if (result.CellErrors.Count > 0)
+            {
+                _db.ChangeTracker.Clear();
+                counts.Members.Skipped = result.FailureCount;
+                result.Tables = counts.ToDtos();
+                return result;
+            }
+
             result.Tables = counts.ToDtos();
             if (!batchMembers.Any()) return result;
 
@@ -603,6 +267,464 @@ namespace GHCAA.Infrastructure.Services
             result.Tables = counts.ToDtos();
             await SavePhotosAsync(request.Photos, batchMembers.Select(b => (b.Member, b.ExternalId)), result, cancellationToken);
             return result;
+        }
+
+        // Everything the import decides before its first write. Preview and commit both go through here.
+        private async Task<ImportCheck> CheckImportAsync(MemberImportRequestDto request, CancellationToken cancellationToken)
+        {
+            var check = new ImportCheck();
+            var result = check.Result;
+            Dictionary<string, string> mapping;
+            Dictionary<string, string> defaultValues;
+            var orgConfig = await _orgConfigService.GetConfigAsync();
+
+            try
+            {
+                mapping = JsonSerializer.Deserialize<Dictionary<string, string>>(request.ColumnMappingJson) ?? new();
+                defaultValues = JsonSerializer.Deserialize<Dictionary<string, string>>(request.DefaultValuesJson) ?? new();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to deserialize mapping or default values");
+                return RefuseFile(check, "System Error: Invalid mapping configuration.");
+            }
+
+            XLWorkbook workbook;
+            try
+            {
+                workbook = OpenWorkbook(request.ExcelFile);
+            }
+            catch (Exception ex)
+            {
+                // ClosedXML throws on files it cannot read, and on a CSV past 16384 columns or 32767 characters in a cell.
+                _logger.LogWarning(ex, "Failed to open the import file");
+                return RefuseFile(check, "The file could not be read. Check that it is a valid .xlsx file or a UTF-8 .csv file.");
+            }
+            using var _ = workbook;
+            var worksheet = workbook.Worksheets.FirstOrDefault();
+            if (worksheet == null)
+            {
+                return RefuseFile(check, "The Excel file has no worksheets.");
+            }
+
+            var rowsUsed = worksheet.RangeUsed()?.RowsUsed();
+            if (rowsUsed == null || rowsUsed.Count() <= 1)
+            {
+                return RefuseFile(check, "The Excel file is empty or only contains headers.");
+            }
+
+            var rows = rowsUsed.Skip(1); // Skip header
+
+            // Duplicate header names: keep the first occurrence, ignore the rest
+            var headers = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            var headerRow = worksheet.Row(1);
+            foreach (var cell in headerRow.CellsUsed())
+            {
+                var headerName = cell.Value.ToString().Trim();
+                if (!string.IsNullOrEmpty(headerName) && !headers.ContainsKey(headerName))
+                {
+                    headers.Add(headerName, cell.Address.ColumnNumber);
+                }
+            }
+
+            var fileColumns = headers.OrderBy(h => h.Value).ToList();
+            check.Columns = fileColumns.Select(h => new MemberImportColumnDto
+            {
+                Key = mapping.Keys.FirstOrDefault(k => k.Equals(h.Key, StringComparison.OrdinalIgnoreCase)) ?? h.Key,
+                Header = h.Key,
+            }).ToList();
+            check.Rows = rows.Select(r => new MemberImportPreviewRowDto
+            {
+                RowIndex = r.RowNumber() - 1,
+                Cells = fileColumns.Select(h => PaymentCellText(r.Cell(h.Value))).ToList(),
+            }).ToList();
+
+            // The column a cell error points at. Empty when the property is not mapped to a column in this file.
+            string KeyFor(string property) =>
+                mapping.FirstOrDefault(m => m.Value.Equals(property, StringComparison.OrdinalIgnoreCase) && headers.ContainsKey(m.Key)).Key ?? string.Empty;
+
+            // Extract all search keys from Excel first to avoid full table scan
+            var nidsInFile = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var emailsInFile = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var columnNid = mapping.FirstOrDefault(m => m.Value == nameof(Member.NID)).Key;
+            var columnEmail = mapping.FirstOrDefault(m => m.Value == nameof(Member.Email)).Key;
+            var columnNumber = mapping.FirstOrDefault(m => m.Value == nameof(Member.MembershipNumber)).Key;
+            var numberPrefix = orgConfig.Branding.MembershipNumberPrefix;
+            var candidateNumbers = new HashSet<string>(StringComparer.Ordinal);
+            if (defaultValues.TryGetValue(nameof(Member.MembershipNumber), out var defaultNumber) && !string.IsNullOrWhiteSpace(defaultNumber))
+                candidateNumbers.Add(defaultNumber.Trim());
+
+            foreach (var row in rows)
+            {
+                if (!string.IsNullOrEmpty(columnNid) && headers.TryGetValue(columnNid, out var colNid))
+                {
+                    var nid = row.Cell(colNid).Value.ToString().Trim();
+                    nidsInFile.Add(nid);
+                    if (nid.Length > 0) candidateNumbers.Add($"{numberPrefix}{nid}");
+                }
+                if (!string.IsNullOrEmpty(columnEmail) && headers.TryGetValue(columnEmail, out var colEmail))
+                    emailsInFile.Add(row.Cell(colEmail).Value.ToString().Trim());
+                if (!string.IsNullOrEmpty(columnNumber) && headers.TryGetValue(columnNumber, out var colNumber))
+                {
+                    var number = row.Cell(colNumber).Value.ToString().Trim();
+                    if (number.Length > 0) candidateNumbers.Add(number);
+                }
+            }
+
+            // Archived members still hold their numbers under the unique index, so the query filter is off.
+            var numberOwners = (await _db.Members.IgnoreQueryFilters()
+                    .Where(m => m.MembershipNumber != null && candidateNumbers.Contains(m.MembershipNumber))
+                    .Select(m => new { m.Id, m.MembershipNumber })
+                    .ToListAsync(cancellationToken))
+                .GroupBy(m => m.MembershipNumber!, StringComparer.Ordinal)
+                .ToDictionary(g => g.Key, g => g.Select(m => m.Id).ToHashSet(), StringComparer.Ordinal);
+            var batchNumbers = new HashSet<string>(StringComparer.Ordinal);
+
+            // Pre-fetch ONLY relevant members for lookup
+            var existingMembers = await _db.Members
+                .Include(m => m.AcademicHistory)
+                .Include(m => m.ProfessionalHistory)
+                .Where(m => nidsInFile.Contains(m.NID) || emailsInFile.Contains(m.Email))
+                .ToListAsync(cancellationToken);
+
+            var existingMembersByNID = existingMembers.Where(m => !string.IsNullOrEmpty(m.NID)).ToDictionary(m => m.NID, m => m, StringComparer.OrdinalIgnoreCase);
+            var existingEmails = new HashSet<string>(existingMembers.Select(m => m.Email).Where(e => !string.IsNullOrEmpty(e)), StringComparer.OrdinalIgnoreCase);
+            var existingMobiles = new HashSet<string>(existingMembers.Select(m => m.MobileNo).Where(mb => !string.IsNullOrEmpty(mb)), StringComparer.OrdinalIgnoreCase);
+
+            // Also track within-batch to catch intra-batch duplicates
+            var batchEmails = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var batchNIDs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var batchMobiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            var batchMembers = check.Members;
+            var batchTransactionIds = new HashSet<string>(StringComparer.Ordinal);
+
+            foreach (var row in rows)
+            {
+                Member? rowMember = null;
+                try
+                {
+                    string rowNID = string.Empty;
+                    foreach (var map in mapping)
+                    {
+                        if (map.Value.Equals(nameof(Member.NID)) && headers.TryGetValue(map.Key, out var colIndex))
+                        {
+                            rowNID = row.Cell(colIndex).Value.ToString().Trim();
+                            break;
+                        }
+                    }
+
+                    bool isUpdate = false;
+                    Member member;
+
+                    // Checked first: two rows for one existing member would share a tracked entity.
+                    if (!string.IsNullOrWhiteSpace(rowNID) && batchNIDs.Contains(rowNID))
+                    {
+                        AddRowError(result, row.RowNumber(), KeyFor(nameof(Member.NID)), $"Duplicate NID '{rowNID}' within the uploaded file.");
+                        result.FailureCount++;
+                        continue;
+                    }
+                    else if (!string.IsNullOrWhiteSpace(rowNID) && existingMembersByNID.TryGetValue(rowNID, out var existingMember))
+                    {
+                        member = existingMember;
+                        isUpdate = true;
+
+                        // Like insert, set default flags to update
+                        member.Status = Enums.MembershipStatus.Active;
+                        member.EmailVerified = true;
+                        member.ApprovedDate = DateTime.UtcNow;
+                        member.AppliedDate = DateTime.UtcNow;
+                        member.LastUpdateDate = DateTime.UtcNow;
+                        if (member.DateOfBirth == default)
+                        {
+                            member.DateOfBirth = DateTime.SpecifyKind(DateTime.MinValue, DateTimeKind.Utc);
+                        }
+                    }
+                    else
+                    {
+                        member = new Member
+                        {
+                            Status = Enums.MembershipStatus.Active,
+                            EmailVerified = true,
+                            AppliedDate = DateTime.UtcNow,
+                            ApprovedDate = DateTime.UtcNow,
+                            LastUpdateDate = DateTime.UtcNow,
+                            // PostgreSQL requires Kind=Utc; default(DateTime) is Unspecified
+                            DateOfBirth = DateTime.SpecifyKind(DateTime.MinValue, DateTimeKind.Utc),
+                            FullName = "",
+                            NID = string.IsNullOrWhiteSpace(rowNID) ? "" : rowNID,
+                            Email = ""
+                        };
+                    }
+                    rowMember = member;
+
+                    string? externalId = null;
+                    string? originalEmail = isUpdate ? member.Email : null;
+                    string? originalMobile = isUpdate ? member.MobileNo : null;
+                    var paymentValues = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+                    // Apply column mapping from Excel
+                    foreach (var map in mapping)
+                    {
+                        if (headers.TryGetValue(map.Key, out var colIndex))
+                        {
+                            var cellValue = row.Cell(colIndex).Value.ToString().Trim();
+                            if (map.Value.Equals("ID", StringComparison.OrdinalIgnoreCase))
+                            { externalId = cellValue; continue; }
+                            if (PaymentTargets.Contains(map.Value))
+                            { paymentValues[map.Value] = PaymentCellText(row.Cell(colIndex)); continue; }
+                            SetPropertyValue(member, map.Value, cellValue, orgConfig.Branding.InstitutionName);
+                        }
+                    }
+                    foreach (var target in PaymentTargets)
+                    {
+                        if (string.IsNullOrEmpty(paymentValues.GetValueOrDefault(target))
+                            && defaultValues.TryGetValue(target, out var paymentDefault) && !string.IsNullOrWhiteSpace(paymentDefault))
+                            paymentValues[target] = paymentDefault.Trim();
+                    }
+                    var payment = string.IsNullOrEmpty(paymentValues.GetValueOrDefault(Constants.MemberImport.PaymentAmountTarget))
+                        ? null
+                        : new ImportPaymentRow(
+                            paymentValues[Constants.MemberImport.PaymentAmountTarget],
+                            paymentValues.GetValueOrDefault(Constants.MemberImport.PaymentTransactionIdTarget),
+                            paymentValues.GetValueOrDefault(Constants.MemberImport.PaymentDateTarget),
+                            paymentValues.GetValueOrDefault(Constants.MemberImport.PaymentCategoryTarget));
+
+                    // Apply user-configured default values for any still-empty fields
+                    foreach (var def in defaultValues)
+                    {
+                        if (!string.IsNullOrEmpty(def.Value) && string.IsNullOrEmpty(GetPropertyValue(member, def.Key)))
+                            SetPropertyValue(member, def.Key, def.Value, orgConfig.Branding.InstitutionName);
+                    }
+
+                    var rowTag = $"Row {row.RowNumber()}";
+
+                    // ── REQUIRED: FullName (cannot be auto-generated meaningfully) ──────────
+                    if (string.IsNullOrWhiteSpace(member.FullName))
+                    {
+                        if (isUpdate) await DiscardRowChangesAsync(member, cancellationToken);
+                        AddRowError(result, row.RowNumber(), KeyFor(nameof(Member.FullName)), "Missing Full Name.");
+                        result.FailureCount++;
+                        continue;
+                    }
+
+                    // ── AUTO-FILL non-nullable string fields with traceable defaults ────────
+                    if (string.IsNullOrWhiteSpace(member.FatherName)) { member.FatherName = $"{Constants.Defaults.ImportPrefix}-Father-{row.RowNumber()}"; result.Errors.Add($"{rowTag}: FatherName missing — set to '{member.FatherName}'"); }
+                    if (string.IsNullOrWhiteSpace(member.MotherName)) { member.MotherName = $"{Constants.Defaults.ImportPrefix}-Mother-{row.RowNumber()}"; result.Errors.Add($"{rowTag}: MotherName missing — set to '{member.MotherName}'"); }
+                    if (string.IsNullOrWhiteSpace(member.PresentAddress)) { member.PresentAddress = $"{Constants.Defaults.ImportPrefix}-{Constants.Defaults.UnknownValue}"; result.Errors.Add($"{rowTag}: PresentAddress missing — set to '{member.PresentAddress}'"); }
+                    if (string.IsNullOrWhiteSpace(member.PermanentAddress)) { member.PermanentAddress = member.PresentAddress; result.Errors.Add($"{rowTag}: PermanentAddress missing — copied from PresentAddress"); }
+                    if (string.IsNullOrWhiteSpace(member.EmergencyContactName)) { member.EmergencyContactName = $"{Constants.Defaults.ImportPrefix}-{Constants.Defaults.UnknownValue}"; result.Errors.Add($"{rowTag}: EmergencyContactName missing — set to '{member.EmergencyContactName}'"); }
+                    if (string.IsNullOrWhiteSpace(member.EmergencyContactRelation)) { member.EmergencyContactRelation = Constants.Defaults.UnknownValue; result.Errors.Add($"{rowTag}: EmergencyContactRelation missing — set to '{Constants.Defaults.UnknownValue}'"); }
+                    if (string.IsNullOrWhiteSpace(member.EmergencyContactPhone)) { member.EmergencyContactPhone = $"{Constants.Defaults.ImportPrefix}-{Constants.Defaults.UnknownValue}"; result.Errors.Add($"{rowTag}: EmergencyContactPhone missing — set to '{member.EmergencyContactPhone}'"); }
+                    //                     if (string.IsNullOrWhiteSpace(member.HighestCertificate))  { member.HighestCertificate = Enums.Degree.HSC.ToString();                                   result.Errors.Add($"{rowTag}: HighestCertificate missing — defaulted to '{Enums.Degree.HSC}'"); }
+                    //                     if (string.IsNullOrWhiteSpace(member.HighestCertificateGroup))   { member.HighestCertificateGroup = Constants.Defaults.UnknownValue;                    result.Errors.Add($"{rowTag}: HighestCertificateGroup missing — defaulted to '{Constants.Defaults.UnknownValue}'"); }
+                    //                     if (string.IsNullOrWhiteSpace(member.HighestCertificateSubject)) { member.HighestCertificateSubject = "None";                     result.Errors.Add($"{rowTag}: HighestCertificateSubject missing — defaulted to 'None'"); }
+                    //                     if (string.IsNullOrWhiteSpace(member.GHCLastCertificate))  { member.GHCLastCertificate = Enums.Degree.HSC.ToString();                                   result.Errors.Add($"{rowTag}: GHCLastCertificate missing — defaulted to '{Enums.Degree.HSC}'"); }
+                    //                     if (string.IsNullOrWhiteSpace(member.GHCLastCertificateGroup))   { member.GHCLastCertificateGroup = Constants.Defaults.UnknownValue;                    result.Errors.Add($"{rowTag}: GHCLastCertificateGroup missing — defaulted to '{Constants.Defaults.UnknownValue}'"); }
+                    //                     if (string.IsNullOrWhiteSpace(member.GHCLastCertificateSubject)) { member.GHCLastCertificateSubject = "None";                     result.Errors.Add($"{rowTag}: GHCLastCertificateSubject missing — defaulted to 'None'"); }
+                    //                     if (string.IsNullOrWhiteSpace(member.ProfessionalSector))  { member.ProfessionalSector = Constants.Defaults.UnknownValue;                               result.Errors.Add($"{rowTag}: ProfessionalSector missing — defaulted to '{Constants.Defaults.UnknownValue}'"); }
+                    //                     if (string.IsNullOrWhiteSpace(member.Designation))         { member.Designation = Constants.Defaults.UnknownValue;                                       result.Errors.Add($"{rowTag}: Designation missing — defaulted to '{Constants.Defaults.UnknownValue}'"); }
+
+                    // ── UNIQUE: Email (auto-generate from NID if missing) ─────────────────
+                    if (string.IsNullOrWhiteSpace(member.Email))
+                    {
+                        var id = !string.IsNullOrWhiteSpace(member.NID) ? member.NID.Trim() : $"row{row.RowNumber()}";
+                        member.Email = $"{orgConfig.Contact.ImportEmailBase}+{id}@gmail.com";
+                        result.Errors.Add($"{rowTag}: Email missing — assigned '{member.Email}'");
+                    }
+
+                    // ── UNIQUE: NID (generate traceable placeholder if missing) ───────────
+                    if (string.IsNullOrWhiteSpace(member.NID))
+                    {
+                        member.NID = $"{Constants.Defaults.ImportPrefix}-{row.RowNumber()}-{DateTime.UtcNow.Ticks % 100000}";
+                        result.Errors.Add($"{rowTag}: NID missing — assigned placeholder '{member.NID}'");
+                    }
+
+                    // ── UNIQUE: MobileNo (generate traceable placeholder if missing) ──────
+                    if (string.IsNullOrWhiteSpace(member.MobileNo))
+                    {
+                        member.MobileNo = $"{Constants.Defaults.ImportPrefix}-{row.RowNumber()}-{DateTime.UtcNow.Ticks % 100000}";
+                        result.Errors.Add($"{rowTag}: MobileNo missing — assigned placeholder '{member.MobileNo}'");
+                    }
+
+                    // Pre-generate Membership Number to avoid second DB save
+                    if (string.IsNullOrWhiteSpace(member.MembershipNumber))
+                    {
+                        member.MembershipNumber = $"{orgConfig.Branding.MembershipNumberPrefix}{member.NID}";
+                    }
+
+                    // ── DUPLICATE RESOLUTION (DB + intra-batch) ──────────────────────────────
+                    if (!isUpdate && existingMembersByNID.ContainsKey(member.NID))
+                    {
+                        // Match by NID found but wasn't caught earlier? (Shouldn't happen with current logic, but safety first)
+                        member = existingMembersByNID[member.NID];
+                        isUpdate = true;
+                        rowMember = member;
+                    }
+
+                    // Spec 008 FR-2: a number held by another member would break the unique index and the whole batch save.
+                    var membershipNumber = member.MembershipNumber!.Trim();
+                    member.MembershipNumber = membershipNumber;
+                    var heldByOther = numberOwners.TryGetValue(membershipNumber, out var ownerIds) && ownerIds.Any(id => id != member.Id);
+                    if (heldByOther || batchNumbers.Contains(membershipNumber))
+                    {
+                        if (isUpdate) await DiscardRowChangesAsync(member, cancellationToken);
+                        var numberKey = KeyFor(nameof(Member.MembershipNumber));
+                        AddRowError(result, row.RowNumber(), numberKey.Length > 0 ? numberKey : KeyFor(nameof(Member.NID)),
+                            $"Membership number '{membershipNumber}' already belongs to another member.");
+                        result.FailureCount++;
+                        continue;
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(member.Email))
+                    {
+                        string baseEmail = member.Email;
+                        int suffix = 1;
+                        while (existingEmails.Contains(member.Email) || batchEmails.Contains(member.Email))
+                        {
+                            if (isUpdate && member.Email == originalEmail) break; // Existing member keeping their email is fine
+
+                            var parts = baseEmail.Split('@');
+                            if (parts.Length == 2)
+                            {
+                                member.Email = $"{parts[0]}+{suffix}@{parts[1]}";
+                                suffix++;
+                            }
+                            else
+                            {
+                                member.Email = $"{baseEmail}_{suffix}";
+                                suffix++;
+                            }
+                        }
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(member.MobileNo))
+                    {
+                        string baseMobile = member.MobileNo;
+                        int suffix = 1;
+                        while (existingMobiles.Contains(member.MobileNo) || batchMobiles.Contains(member.MobileNo))
+                        {
+                            if (isUpdate && member.MobileNo == originalMobile) break; // Existing member keeping their mobile is fine
+                            member.MobileNo = $"{baseMobile}{suffix}";
+                            suffix++;
+                        }
+                    }
+
+                    // Register in batch-tracking sets
+                    batchNIDs.Add(member.NID);
+                    if (!string.IsNullOrWhiteSpace(member.Email)) batchEmails.Add(member.Email);
+                    if (!string.IsNullOrWhiteSpace(member.MobileNo)) batchMobiles.Add(member.MobileNo);
+                    batchNumbers.Add(membershipNumber);
+
+                    batchMembers.Add((member, externalId, row.RowNumber(), isUpdate, payment));
+
+                    if (payment != null)
+                    {
+                        var paymentCheck = await CheckPaymentAsync(member, payment, batchTransactionIds, cancellationToken);
+                        if (paymentCheck.Error != null)
+                            AddRowError(result, row.RowNumber(), KeyFor(paymentCheck.Target), paymentCheck.Error);
+                        else if (paymentCheck.TransactionId != null)
+                            batchTransactionIds.Add(paymentCheck.TransactionId);
+                    }
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    AddRowError(result, row.RowNumber(), string.Empty, $"Data error - {ex.Message}");
+                    result.FailureCount++;
+
+                    // Only a matched member is tracked, and its edits would otherwise ride along with the batch save.
+                    if (rowMember is { Id: > 0 } && !await TryDiscardRowChangesAsync(rowMember, cancellationToken))
+                        return RefuseFile(check, $"Row {row.RowNumber()}: its changes could not be undone, so the check stopped. Run the import again.");
+                }
+            }
+
+            // A username held by another account would fail the user insert and roll back the whole run.
+            var batchUsernames = batchMembers.Select(b => b.Member.NID).ToList();
+            var takenUsernames = await _db.Users
+                .Where(u => batchUsernames.Contains(u.Username))
+                .Select(u => new { u.Username, u.MemberId })
+                .ToListAsync(cancellationToken);
+            foreach (var item in batchMembers.ToList())
+            {
+                if (!takenUsernames.Any(u => string.Equals(u.Username, item.Member.NID, StringComparison.Ordinal) && u.MemberId != item.Member.Id))
+                    continue;
+                batchMembers.Remove(item);
+                AddRowError(result, item.RowNum, KeyFor(nameof(Member.NID)), $"Username '{item.Member.NID}' belongs to another account.");
+                result.FailureCount++;
+                if (item.IsUpdate && !await TryDiscardRowChangesAsync(item.Member, cancellationToken))
+                    return RefuseFile(check, $"Row {item.RowNum}: its changes could not be undone, so the check stopped. Run the import again.");
+            }
+
+            return check;
+        }
+
+        private static ImportCheck RefuseFile(ImportCheck check, string message)
+        {
+            check.Result.Errors.Add(message);
+            check.Result.CellErrors.Add(new MemberImportCellErrorDto { Message = message });
+            return check;
+        }
+
+        // sheetRow is the worksheet row, which is one more than the data row index.
+        private static void AddRowError(MemberImportResultDto result, int sheetRow, string columnKey, string message)
+        {
+            result.Errors.Add($"Row {sheetRow}: {message}");
+            result.CellErrors.Add(new MemberImportCellErrorDto { RowIndex = sheetRow - 1, ColumnKey = columnKey, Message = message });
+        }
+
+        private sealed class ImportCheck
+        {
+            public MemberImportResultDto Result { get; } = new();
+            public List<(Member Member, string? ExternalId, int RowNum, bool IsUpdate, ImportPaymentRow? Payment)> Members { get; } = new();
+            public List<MemberImportColumnDto> Columns { get; set; } = new();
+            public List<MemberImportPreviewRowDto> Rows { get; set; } = new();
+        }
+
+        private sealed record PaymentCheck(
+            string? Error, string Target, decimal Amount = 0, Enums.FinancialCategory Category = default,
+            DateTime? PaidOn = null, string? TransactionId = null, bool AlreadyPresent = false);
+
+        // Reads only. Spec 008 FR-3: a rerun matches on (MemberId, TransactionId), else on (MemberId, category, amount, date).
+        private async Task<PaymentCheck> CheckPaymentAsync(
+            Member member, ImportPaymentRow payment, HashSet<string> batchTransactionIds, CancellationToken cancellationToken)
+        {
+            var culture = System.Globalization.CultureInfo.InvariantCulture;
+            if (!decimal.TryParse(payment.Amount, System.Globalization.NumberStyles.Number, culture, out var amount) || amount <= 0)
+                return new($"Payment amount '{payment.Amount}' is not a positive number.", Constants.MemberImport.PaymentAmountTarget);
+
+            var category = Enums.FinancialCategory.MembershipFee;
+            if (!string.IsNullOrWhiteSpace(payment.Category)
+                && (!Enum.TryParse(payment.Category, ignoreCase: true, out category) || !Enum.IsDefined(category)))
+                return new($"Payment category '{payment.Category}' is not known.", Constants.MemberImport.PaymentCategoryTarget);
+
+            DateTime? paidOn = null;
+            if (!string.IsNullOrWhiteSpace(payment.Date))
+            {
+                if (!DateTime.TryParseExact(payment.Date, Constants.MemberImport.PaymentDateFormats, culture, System.Globalization.DateTimeStyles.None, out var exact))
+                    return new($"Payment date '{payment.Date}' is not a date.", Constants.MemberImport.PaymentDateTarget);
+                paidOn = DateTime.SpecifyKind(exact.Date, DateTimeKind.Utc);
+            }
+
+            var payments = _db.PaymentHistories.IgnoreQueryFilters().Where(p => !p.IsArchived);
+            var transactionId = payment.TransactionId?.Trim();
+            if (!string.IsNullOrEmpty(transactionId))
+            {
+                var owner = await payments.Where(p => p.TransactionId == transactionId)
+                    .Select(p => new { p.MemberId }).FirstOrDefaultAsync(cancellationToken);
+                // Same member and same ID means this row was imported before, so it is not an error.
+                if (owner != null && owner.MemberId == member.Id) return new(null, string.Empty, AlreadyPresent: true);
+                if (owner != null || batchTransactionIds.Contains(transactionId))
+                    return new($"Transaction ID '{transactionId}' is already used by another payment.", Constants.MemberImport.PaymentTransactionIdTarget);
+                return new(null, string.Empty, amount, category, paidOn, transactionId);
+            }
+
+            if (paidOn == null)
+                return new("Payment has neither a transaction ID nor a date.", Constants.MemberImport.PaymentDateTarget);
+
+            var dayEnd = paidOn.Value.AddDays(1);
+            var alreadyImported = await payments.AnyAsync(p => p.MemberId == member.Id && p.FinancialCategory == category
+                && p.Amount == amount && p.PaidAt >= paidOn.Value && p.PaidAt < dayEnd, cancellationToken);
+            return alreadyImported ? new(null, string.Empty, AlreadyPresent: true) : new(null, string.Empty, amount, category, paidOn);
         }
 
         // Photos are stored only after the commit, so a rolled-back run leaves no files behind.
@@ -810,66 +932,24 @@ namespace GHCAA.Infrastructure.Services
             return value.ToString().Trim();
         }
 
-        // Spec 008 FR-3: a rerun matches on (MemberId, TransactionId), else on (MemberId, category, amount, date).
         private async Task<PaymentOutcome> AddImportedPaymentAsync(
             Member member, ImportPaymentRow payment, int rowNum, HashSet<string> batchTransactionIds,
             MemberImportResultDto result, CancellationToken cancellationToken)
         {
-            var rowTag = $"Row {rowNum}";
-            var culture = System.Globalization.CultureInfo.InvariantCulture;
-            if (!decimal.TryParse(payment.Amount, System.Globalization.NumberStyles.Number, culture, out var amount) || amount <= 0)
+            // Checked again because another import or a payment may have landed since the file was checked.
+            var check = await CheckPaymentAsync(member, payment, batchTransactionIds, cancellationToken);
+            if (check.Error != null)
             {
-                result.Errors.Add($"{rowTag}: Payment amount '{payment.Amount}' is not a positive number. Payment not imported.");
+                result.Errors.Add($"Row {rowNum}: {check.Error} Payment not imported.");
                 return PaymentOutcome.Rejected;
             }
+            if (check.AlreadyPresent) return PaymentOutcome.AlreadyPresent;
 
-            var category = Enums.FinancialCategory.MembershipFee;
-            if (!string.IsNullOrWhiteSpace(payment.Category)
-                && (!Enum.TryParse(payment.Category, ignoreCase: true, out category) || !Enum.IsDefined(category)))
+            var transactionId = check.TransactionId;
+            if (transactionId == null)
             {
-                result.Errors.Add($"{rowTag}: Payment category '{payment.Category}' is not known. Payment not imported.");
-                return PaymentOutcome.Rejected;
-            }
-
-            DateTime? paidOn = null;
-            if (!string.IsNullOrWhiteSpace(payment.Date))
-            {
-                if (DateTime.TryParseExact(payment.Date, Constants.MemberImport.PaymentDateFormats, culture, System.Globalization.DateTimeStyles.None, out var exact))
-                    paidOn = DateTime.SpecifyKind(exact.Date, DateTimeKind.Utc);
-                else
-                {
-                    result.Errors.Add($"{rowTag}: Payment date '{payment.Date}' is not a date. Payment not imported.");
-                    return PaymentOutcome.Rejected;
-                }
-            }
-
-            var payments = _db.PaymentHistories.IgnoreQueryFilters().Where(p => !p.IsArchived);
-            var transactionId = payment.TransactionId?.Trim();
-            if (!string.IsNullOrEmpty(transactionId))
-            {
-                var owner = await payments.Where(p => p.TransactionId == transactionId)
-                    .Select(p => new { p.MemberId }).FirstOrDefaultAsync(cancellationToken);
-                if (owner != null || batchTransactionIds.Contains(transactionId))
-                {
-                    // Same member and same ID means this row was imported before, so skip it quietly.
-                    if (owner != null && owner.MemberId == member.Id) return PaymentOutcome.AlreadyPresent;
-                    result.Errors.Add($"{rowTag}: Transaction ID '{transactionId}' is already used by another payment. Payment not imported.");
-                    return PaymentOutcome.Rejected;
-                }
-            }
-            else
-            {
-                if (paidOn == null)
-                {
-                    result.Errors.Add($"{rowTag}: Payment has neither a transaction ID nor a date. Payment not imported.");
-                    return PaymentOutcome.Rejected;
-                }
-                var dayEnd = paidOn.Value.AddDays(1);
-                var alreadyImported = await payments.AnyAsync(p => p.MemberId == member.Id && p.FinancialCategory == category
-                    && p.Amount == amount && p.PaidAt >= paidOn.Value && p.PaidAt < dayEnd, cancellationToken);
-                if (alreadyImported) return PaymentOutcome.AlreadyPresent;
-
-                var baseId = $"{Constants.Defaults.ImportPrefix}-{member.NID}-{paidOn.Value:yyyyMMdd}";
+                var payments = _db.PaymentHistories.IgnoreQueryFilters().Where(p => !p.IsArchived);
+                var baseId = $"{Constants.Defaults.ImportPrefix}-{member.NID}-{check.PaidOn!.Value:yyyyMMdd}";
                 transactionId = baseId;
                 for (var suffix = 2; batchTransactionIds.Contains(transactionId)
                     || await payments.AnyAsync(p => p.TransactionId == transactionId, cancellationToken); suffix++)
@@ -881,10 +961,10 @@ namespace GHCAA.Infrastructure.Services
             {
                 MemberId = member.Id,
                 TransactionId = transactionId,
-                Amount = amount,
-                PaidAt = paidOn ?? DateTime.UtcNow,
+                Amount = check.Amount,
+                PaidAt = check.PaidOn ?? DateTime.UtcNow,
                 Status = Enums.PaymentStatus.Pending,
-                FinancialCategory = category,
+                FinancialCategory = check.Category,
                 PaymentMethod = Enums.PaymentMethod.ManualReceipt,
                 Notes = Constants.MemberImport.ImportedPaymentNote,
             });

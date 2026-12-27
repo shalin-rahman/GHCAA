@@ -1,6 +1,8 @@
 using GHCAA.API.Controllers;
 using GHCAA.Application.DTOs;
 using GHCAA.Application.Interfaces;
+using GHCAA.Domain;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
@@ -118,6 +120,31 @@ namespace GHCAA.Tests.Controllers
 
             Assert.That((result as ObjectResult)!.StatusCode, Is.EqualTo(StatusCodes.Status400BadRequest));
             _importServiceMock.Verify(x => x.ImportMembersAsync(It.IsAny<MemberImportRequestDto>(), It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        [Category("Security")]
+        [Test]
+        public void Preview_UsesImportPolicy()
+        {
+            var policy = typeof(MemberImportController).GetCustomAttributes(typeof(AuthorizeAttribute), true).Cast<AuthorizeAttribute>().Single().Policy;
+            var preview = typeof(MemberImportController).GetMethod(nameof(MemberImportController.Preview))!;
+
+            Assert.That(policy, Is.EqualTo(Constants.Policies.AdminOnly));
+            Assert.That(preview.GetCustomAttributes(typeof(AllowAnonymousAttribute), true), Is.Empty);
+            Assert.That(preview.GetCustomAttributes(typeof(AuthorizeAttribute), true), Is.Empty);
+        }
+
+        [Category("FR-4")]
+        [Test]
+        public async Task Import_WhenTheServiceReportsCellErrors_Returns400()
+        {
+            var request = new MemberImportRequestDto { ExcelFile = CreateFormFile("members.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet") };
+            var refused = new MemberImportResultDto { CellErrors = { new MemberImportCellErrorDto { RowIndex = 1, ColumnKey = "Name", Message = "Missing Full Name." } } };
+            _importServiceMock.Setup(x => x.ImportMembersAsync(request, It.IsAny<CancellationToken>())).ReturnsAsync(refused);
+
+            var result = await _controller.Import(request, CancellationToken.None);
+
+            Assert.That(result, Is.InstanceOf<BadRequestObjectResult>());
         }
     }
 }

@@ -1610,7 +1610,7 @@ counts here once run.
 **Acceptance:** not started.
 Plan card S19 (checked against the code on 2026-11-15): the run uses a local PostgreSQL copy seeded from `profiles/ghc/demo-data/`; no preprod database is used.
 
-88.5 [TODO] **Priority: P1 | Depends on: 88.1.** Add a preview (dry-run) endpoint and an editable
+88.5 [PARTIAL] **Priority: P1 | Depends on: 88.1.** Add a preview (dry-run) endpoint and an editable
 preview grid to the import flow, so an admin sees and fixes bad cells before anything is written
 instead of only after a failed commit. The endpoint runs the same mapping/validation/idempotency
 checks as a real import but writes nothing, returning per-row, per-cell errors (row index + column
@@ -1619,7 +1619,7 @@ edit it in place, and blocks commit while any row is still invalid. No reusable 
 exists in `GHCAA.Web` today, so this also adds one as a generic component (rows, columns, per-cell
 errors in; cell-edit and commit events out) for other bulk-data features to reuse later, rather than a
 one-off built only for member import. Per spec FR-6.
-**Acceptance:** not started.
+**Acceptance:** backend done 2026-12-27 (plan session S17), grid in S18. `POST api/admin/members/import/preview` runs the import checks and writes nothing. Errors carry a data row number (0 for the whole file) and a column key. Import now refuses the whole file when any row or payment has an error, which replaces the partial import and payment skip of spec 008. `MemberImport` tests 49 of 49. Gap, older than this session: an unreadable date of birth, gender, blood group, membership type or category is dropped silently, so preview does not flag it.
 
 ---
 
