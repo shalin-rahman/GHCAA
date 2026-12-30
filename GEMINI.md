@@ -43,7 +43,7 @@ PostgreSQL in prod and locally; SQLite in tests only. No MediatR, no generic rep
 
 ## Graphify
 
-- `graphify query "<question>"` (or `path`, `explain`) before raw grep; `graphify-out/wiki/index.md`
+- `graphify query "<question>"` (or `path`, `explain`) before raw grep; `graphify-out/wiki/index.md` (if present)
   for broad navigation.
 - After modifying code or docs, run `graphify update .` (AST-only, no API cost).
 
