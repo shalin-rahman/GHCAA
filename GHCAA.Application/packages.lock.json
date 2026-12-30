@@ -1,13 +1,7 @@
 {
   "version": 1,
   "dependencies": {
-    "net9.0": {
-      "Microsoft.Extensions.DependencyInjection.Abstractions": {
-        "type": "Direct",
-        "requested": "[9.0.20, )",
-        "resolved": "9.0.20",
-        "contentHash": "EsRc4piTdI3Ti5+cZwdpxn+mHwDCqT+b9ecmgYTTttpHFkYDyc4CenRNC9LrU0A+lTYsbQE8EvWC6sNp1Op0YA=="
-      },
+    "net11.0": {
       "ghcaa.domain": {
         "type": "Project"
       }

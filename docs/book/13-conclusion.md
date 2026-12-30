@@ -1,4 +1,4 @@
-# Chapter 13 — Conclusion and Future Work
+# Chapter 13 — Conclusion
 
 **What this chapter owns.** What was done, what was learned, what it is worth and what should
 happen next.

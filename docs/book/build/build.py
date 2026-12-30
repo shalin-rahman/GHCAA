@@ -265,6 +265,31 @@ def parse_blocks(lines):
 # rendering
 # --------------------------------------------------------------------------
 
+def split_opening(blocks):
+    """The first file opens with the cover, a rule, the title page and a second rule."""
+    rules = [i for i, (kind, _) in enumerate(blocks) if kind == "hr"][:2]
+    if len(rules) < 2:
+        raise RuntimeError("the front matter needs a cover and a title page, each ended by ---")
+    first, second = rules
+    return blocks[:first], blocks[first + 1:second], blocks[second + 1:]
+
+
+def is_part(text):
+    return bool(re.match(r"^PART\s", text))
+
+
+def opens_book(blocks):
+    """True for the file whose first heading is the book's title."""
+    first = next((payload for kind, payload in blocks if kind == "h"), None)
+    return first is not None and first[0] == 1 and not re.match(r"^(PART|Chapter)\s", first[1])
+
+
+def cell_html(text):
+    """A table cell. An identifier such as FR-12 stays on one line."""
+    whole = ' style="white-space:nowrap"' if re.match(r"^[A-Z]{1,5}-[A-Za-z0-9]{1,4}$", text) else ""
+    return "<td%s>%s</td>" % (whole, inline(text))
+
+
 class Renderer(object):
     def __init__(self):
         self.out = []
@@ -272,6 +297,8 @@ class Renderer(object):
         self.figures = 0
         self.tables = 0
         self.title_done = False
+        self.front = False           # between the title page and PART I
+        self.section_open = False
         self.missing_captions = []
 
     def w(self, s):
@@ -290,7 +317,7 @@ class Renderer(object):
                          % "".join("<th>%s</th>" % inline(c) for c in head))
         parts.append("<tbody>")
         for row in body:
-            parts.append("<tr>%s</tr>" % "".join("<td>%s</td>" % inline(c) for c in row))
+            parts.append("<tr>%s</tr>" % "".join(map(cell_html, row)))
         parts.append("</tbody></table>")
         return "".join(parts), len(body)
 
@@ -330,7 +357,30 @@ class Renderer(object):
 
     # -- main --------------------------------------------------------------
 
+    def opening(self, cover, title):
+        self.w('<section class="cover"><div class="cover-frame">')
+        for kind, payload in cover:
+            if kind == "h":
+                tag = '<h1 class="title">%s</h1>' if payload[0] == 1 else '<div class="subtitle">%s</div>'
+                self.w(tag % inline(payload[1]))
+            elif IMAGE_RE.match(payload.strip()):
+                self.w(self.image_html(payload.strip()))
+            else:
+                self.w("<p>%s</p>" % inline(payload))
+        self.w('</div></section>')
+        self.w('<section class="title-page">%s</section>'
+               % "".join("<p>%s</p>" % inline(payload) for _, payload in title))
+        self.title_done = self.front = True
+
+    def close_section(self):
+        if self.section_open:
+            self.w("</section>")
+        self.section_open = False
+
     def render(self, blocks):
+        if not self.title_done and opens_book(blocks):
+            cover, title, blocks = split_opening(blocks)
+            self.opening(cover, title)
         i, n = 0, len(blocks)
         while i < n:
             kind, payload = blocks[i]
@@ -369,17 +419,14 @@ class Renderer(object):
 
             if kind == "h":
                 level, text = payload
-                if not self.title_done and level == 1:
-                    sub = ""
-                    if i + 1 < n and blocks[i + 1][0] == "h" and blocks[i + 1][1][0] == 2:
-                        sub = '<div class="subtitle">%s</div>' % inline(blocks[i + 1][1][1])
-                        i += 1
-                    self.w('<section class="title-page"><h1 class="title">%s</h1>%s</section>'
-                           % (inline(text), sub))
-                    self.title_done = True
-                    i += 1
-                    continue
-                cls = ' class="part-title"' if re.match(r"^PART\s", text) else ""
+                if self.front and is_part(text):
+                    self.close_section()
+                    self.front = False
+                if self.front and level == 2:
+                    self.close_section()
+                    self.w('<section class="front">')
+                    self.section_open = True
+                cls = ' class="part-title"' if is_part(text) else ""
                 self.w('<h%d id="%s"%s>%s</h%d>' % (level, slug(text), cls, inline(text), level))
                 i += 1
                 continue
@@ -405,7 +452,7 @@ class Renderer(object):
                 self.w("<ul>%s</ul>" % "".join("<li>%s</li>" % inline(x) for x in payload))
             elif kind == "ol":
                 self.w("<ol>%s</ol>" % "".join("<li>%s</li>" % inline(x) for x in payload))
-            elif kind == "hr":
+            elif kind == "hr" and not self.front:
                 self.w("<hr />")
             i += 1
 
@@ -487,7 +534,7 @@ try {
   const MMPX = 96 / 25.4;
   const PORTRAIT = { w: 174 * MMPX, h: 224 * MMPX };   // 255mm page less the caption
   const LANDSCAPE = { w: 257 * MMPX, h: 148 * MMPX };  // 174mm page less the caption
-  const MAX_ENLARGE = 1.0;                             // never above the natural 10.5pt label size
+  const MAX_ENLARGE = 0.72;                             // labels print at about 7.5pt, never larger
 
   for (const fig of document.querySelectorAll("figure.fig")) {
     const svg = fig.querySelector(".diagram svg");
@@ -774,17 +821,9 @@ def _fill_folios(html_path, pdf_path, two_column):
 
     # Adding the numbers changed the front matter, so confirm nothing moved.
     pages = read(pdf_path)
-    start = folios.body_start(pages)
-    pairs = folios.anchors_from_front(io.open(front, encoding="utf-8").read())
-    again = folios.locate(pages, [a for _i, _row, a in pairs], start_page=start)
-    stated = {}
-    for _index, row, anchor in pairs:
-        match = re.search(r"\|\s*(\d+)\s*\|\s*$", row.rstrip())
-        if match:
-            stated[anchor] = int(match.group(1))
-    # An anchor that cannot be found on the reprint is a defect too: the row
-    # keeps whatever number it had, and nothing says so.
-    moved = [a for a, page in stated.items() if again.get(a) != page]
+    # A row that cannot be found on the reprint counts too: it keeps whatever
+    # number it had, and nothing else would say so.
+    moved = folios.stale(io.open(front, encoding="utf-8").read(), pages)
     print("  folios    : %d of %d page numbers written from the printed copy"
           % (filled, total))
     if filled < total:

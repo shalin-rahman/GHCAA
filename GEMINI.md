@@ -18,7 +18,7 @@ Other plan files are design references: they say how to build an item, never whe
 where they differ. Do not create a new
 `PLAN.md`.
 
-Stack: ASP.NET Core on .NET 9 with `GHCAA.Domain` → `GHCAA.Application` (DTOs, interfaces) →
+Stack: ASP.NET Core on .NET 11 with `GHCAA.Domain` → `GHCAA.Application` (DTOs, interfaces) →
 `GHCAA.Infrastructure` / `GHCAA.API` (thin host). Clients: `GHCAA.Web` (Angular 21, standalone
 components, signals, `inject()`) and `GHCAA.Mobile` (Flutter with Riverpod and go_router).
 PostgreSQL in prod and locally; SQLite in tests only. No MediatR, no generic repository.

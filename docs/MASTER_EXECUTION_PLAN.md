@@ -4402,6 +4402,7 @@ the next phase.
 | G-TOOLS | 99.8 | Decide each point on the item (dead tools, credential files, the CSV, spec 006). | Card for the deletions; book part to H00. |
 | G-PIN | 7.16 | Production certificate fingerprint. | Add the pin and flip the test. |
 | G-PERF | 98.7 | A measurement on the deployed site. | Build or close with the number. |
+| G-HIST | 101.1 | Approve `docs/specs/030-entity-change-history/spec.md`. | Write the session cards, add the migration to the ledger, then build. Item 101.2, the bulk archive fix, gets its own card and does not wait for this gate. |
 
 ## 6. On hold
 

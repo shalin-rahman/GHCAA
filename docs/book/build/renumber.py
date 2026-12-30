@@ -102,7 +102,7 @@ def rewrite(text, mapping):
     return "".join(out)
 
 
-PAGE_CELL = re.compile(r"\|\s*(\d+)\s*\|\s*$")
+PAGE_CELL = re.compile(r"\|\s*(\d+|[ivxlc]+)\s*\|\s*$")
 ROW_LABEL = re.compile(r"^\|\s*(\d+\.\d+)\s*\|")
 ROW_HEADING = re.compile(r"^\|\s*(?:\*\*)?(?:§)?(.+?)(?:\*\*)?\s*\|")
 
@@ -170,12 +170,20 @@ TOC_LEVEL2 = re.compile(r"^##\s+(\d+\.\d+\s+.+)$")
 SECTION_MARK = ""
 
 
+def front_rows(front_text, headings):
+    """A contents row for each front-matter section, which follow the title page's rule."""
+    body = front_text.partition("\n---")[2]
+    return ["| %s | %s |" % (title, headings.get(title, ""))
+            for title in re.findall(r"^## (.+?)\s*$", body, re.M) if title != TOC_HEADING]
+
+
 def build_contents(paths, headings=None):
     """The Table of Contents as Markdown, from the headings themselves."""
     headings = headings or {}
     lines = ["| Part, chapter and section | Page |", "| --- | --- |"]
     for path in paths:
         if os.path.abspath(path) == os.path.abspath(FRONT):
+            lines += front_rows(io.open(path, encoding="utf-8").read(), headings)
             continue
         in_fence = False
         for raw in io.open(path, encoding="utf-8"):
@@ -207,10 +215,7 @@ def replace_contents(front_text, table):
     end = end if end > 0 else front_text.find("\n## ", start)
     if end < 0:
         return front_text
-    note = ("\n\nSection numbers are as printed in the body. Page numbers are the folios the PDF "
-            "carries; a rebuild renumbers them, so they are filled in from the printed copy rather "
-            "than kept by hand.\n\n")
-    return front_text[:start] + note + table + front_text[end:]
+    return front_text[:start] + "\n\n" + table + front_text[end:]
 
 
 def replace_list_sections(front_text, blocks):

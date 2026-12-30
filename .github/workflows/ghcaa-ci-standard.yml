@@ -16,7 +16,7 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 9.x
+          dotnet-version: 11.x
       - name: Verify Formatting
         run: dotnet format --verify-no-changes
       # authorization-catalog.md is the spec 002 route and policy list. It drifted once unnoticed,
@@ -80,7 +80,7 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 9.x
+          dotnet-version: 11.x
 
       - name: Restore Dependencies
         run: dotnet restore
@@ -124,7 +124,7 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 9.x
+          dotnet-version: 11.x
 
       - name: Build API (Release)
         run: dotnet build GHCAA.API/GHCAA.API.csproj -c Release
@@ -146,7 +146,7 @@ jobs:
         env:
           ASPNETCORE_ENVIRONMENT: Development
           ORG_PROFILE: ghc
-        run: dotnet tool run swagger tofile --output /tmp/swagger.generated.json bin/Release/net9/GHCAA.API.dll v1
+        run: dotnet tool run swagger tofile --output /tmp/swagger.generated.json bin/Release/net11/GHCAA.API.dll v1
 
       - name: Compare against committed snapshot
         run: python3 docs/api/diff_swagger.py docs/api/swagger.json /tmp/swagger.generated.json
@@ -196,7 +196,7 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 9.x
+          dotnet-version: 11.x
 
       - name: Setup Node.js
         uses: actions/setup-node@v5
@@ -270,7 +270,7 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 9.x
+          dotnet-version: 11.x
       - name: Setup Node.js
         uses: actions/setup-node@v5
         with:

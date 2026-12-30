@@ -344,7 +344,7 @@ namespace GHCAA.Infrastructure.Data
                             break;
                         }
 
-                        await ctx.Database.ExecuteSqlInterpolatedAsync(
+                        await ctx.Database.ExecuteSqlAsync(
                             $"DELETE FROM \"__EFMigrationsHistory\" WHERE \"MigrationId\" = {migrationId}");
                         logger.LogWarning(
                             "Migration {MigrationId} was recorded as applied but {Table} is missing — history row removed so it will reapply.",

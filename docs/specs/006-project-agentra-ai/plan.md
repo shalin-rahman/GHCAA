@@ -22,7 +22,7 @@ claiming reuse.
 ## Technical context
 
 **Language/Version**: Host-neutral contracts; reference integration follows the
-repository's .NET 9 API, Angular 21 Web, Flutter, and existing test runners.
+repository's .NET 11 API, Angular 21 Web, Flutter, and existing test runners.
 
 **Primary Dependencies**: HTTPS REST/JSON first; JSON Schema or equivalent;
 secret manager; optional PostgreSQL/pgvector; gRPC later through a separate

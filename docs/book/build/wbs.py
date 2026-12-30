@@ -132,7 +132,7 @@ CODE = [
       "GHCAA.API/Controllers/ThemeController.cs",
       "GHCAA.Infrastructure/Services/OrgConfigService.cs",
       "GHCAA.Infrastructure/Services/ThemeService.cs"], ["C1"]),
-    ("C12", "Security and hardening", ["7", "43", "45", "48", "92"],
+    ("C12", "Security and hardening", ["7", "43", "45", "48", "92", "101"],
      ["GHCAA.API/Middleware", "GHCAA.Application/Security",
       "GHCAA.API/Controllers/SecureFilesController.cs",
       "GHCAA.API/Controllers/RolesController.cs"], ["C2"]),

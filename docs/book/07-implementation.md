@@ -15,10 +15,10 @@ Unless a paragraph says otherwise, the counts in this chapter were taken against
 
 ## 7.1 Development Environment, Toolchain and Reproducibility
 
-The backend targets `net9` (`dotnet --version` reports SDK 9.0.310) with nullable reference types
+The backend targets `net11.0` (`dotnet --version` reports SDK 11.0.101) with nullable reference types
 turned on in `GHCAA.Domain`, `GHCAA.Application` and `GHCAA.Infrastructure` (`<Nullable>enable</Nullable>`
 in each `.csproj`). No `global.json` pins that SDK version to the solution, so a contributor with a
-newer .NET 9 patch installed builds against whatever is on their machine rather than a version the
+newer .NET 11 patch installed builds against whatever is on their machine rather than a version the
 repository states explicitly, a reproducibility gap that costs nothing today because only one
 developer has built this solution, but would need closing before a second one does.
 
@@ -81,8 +81,8 @@ with no project-specific rule added to that default set.
 
 ## 7.4 Implementation of the Domain and Persistence Layers
 
-`ApplicationDbContext` declares 72 `public DbSet<...>` properties (`grep -c "public DbSet<" GHCAA.Infrastructure/Data/ApplicationDbContext.cs`),
-71 of them domain models and the 72nd `DataProtectionKeys`. That framework table lets ASP.NET Core's data-protection keys survive a Render redeploy. Before it was added, each redeploy regenerated the keys and silently invalidated every session and every value encrypted with the previous key. The schema's migration history is a single file. The prior 31-migration
+`ApplicationDbContext` declares 93 `public DbSet<...>` properties (`grep -c "public DbSet<" GHCAA.Infrastructure/Data/ApplicationDbContext.cs`),
+92 of them domain models and the 93rd `DataProtectionKeys`. That framework table lets ASP.NET Core's data-protection keys survive a Render redeploy. Before it was added, each redeploy regenerated the keys and silently invalidated every session and every value encrypted with the previous key. The schema's migration history is a single file. The prior 31-migration
 history was squashed into `20260907193705_InitialBaseline.cs` on 8 September 2026. §7.12 discusses this as
 the change that closed the build time-out problem the old history had started causing.
 
@@ -105,7 +105,7 @@ The oral-history archive groups transcripts, recordings and scans into collectio
 
 ## 7.6 Implementation of the API Layer
 
-`GHCAA.API/Controllers` holds 50 controllers with 432 endpoint attributes (`grep -rhoE '\[(HttpGet|HttpPost|HttpPut|HttpDelete|HttpPatch)' GHCAA.API/Controllers --include=*.cs | wc -l`, run on 21 December 2026). The project as a whole has 9,597 lines in 80 files, and the controllers account for 7,209 of them. That is about 17 lines per endpoint, counting routing attributes, `[Authorize]` and `[RequireStepUp]`, model binding and the call into the service. Controllers are thin by design, because their job is to translate requests and responses and to check authorisation, not to hold business logic. `ArchiveController`, `ScholarshipsController` and
+`GHCAA.API/Controllers` holds 50 controllers with 436 endpoint attributes (`grep -rhoE '\[(HttpGet|HttpPost|HttpPut|HttpDelete|HttpPatch)' GHCAA.API/Controllers --include=*.cs | wc -l`, run on 30 December 2026). The project as a whole has 9,597 lines in 80 files, and the controllers account for 7,209 of them. That is about 17 lines per endpoint, counting routing attributes, `[Authorize]` and `[RequireStepUp]`, model binding and the call into the service. Controllers are thin by design, because their job is to translate requests and responses and to check authorisation, not to hold business logic. `ArchiveController`, `ScholarshipsController` and
 `CredentialVerificationController` (the archive, scholarship and credential-check modules) follow the same shape as the
 rest of the layer: routing and authorisation only, with the archive lookup, blind-review scoring and
 short-code verification itself left to their respective application services. Two real-time

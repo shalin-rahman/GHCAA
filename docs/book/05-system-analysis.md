@@ -36,7 +36,7 @@ The boundary is the one drawn in Figure 1.1, and this chapter starts to decompos
 
 Figure 5.1 decomposes the platform into seven processes, each corresponding to a subsystem named in
 the use-case model of §3.5, and four persistent data stores. The stores are drawn at the coarser level a
-data-flow diagram uses, not at the seventy-one mapped entities of §5.6. D1 Member
+data-flow diagram uses, not at the 93 mapped entities of §5.6. D1 Member
 Records, for instance, stands for the member, academic-record, professional-record and
 membership-history tables together, because at this level they are read and written as a
 unit.
@@ -47,8 +47,8 @@ Payment processing, membership approval and constitution publication are decompo
 shown instead as the sequence diagram of Figure 5.7, and election administration
 as the BPMN diagram of Figure 5.4, because in both cases the property that matters is the ordering
 and timing of an interaction across roles rather than the transformation of data, which a data-flow
-diagram is not the right notation to carry. Table 5.3 gives the process specification for each
-numbered process in those three diagrams, and Table 5.4 the data stores they read and write.
+diagram is not the right notation to carry. Table 5.3 specifies the four processes
+that carry a rule, and Table 5.4 defines the data stores they read and write.
 
 ## 5.3 Object-Oriented and Behavioural Analysis
 
@@ -72,15 +72,16 @@ DC-03 enforcement discussed in §5.5.
 The relationships among these classes, at the level appropriate to analysis rather than to design,
 are drawn in Figure 3.3 already and are not repeated here; §6.3 gives the design-level version once persistence and DTO boundaries are added.
 
-The behaviour is modelled in two activity diagrams, for the flows where a decision is taken by a person rather than by code: registration and administrative approval in Figure 5.2 and payment declaration and verification in Figure 5.3. Figure 5.5 redraws the election cycle in BPMN, whose
+The behaviour is modelled in two activity diagrams, for the flows where a decision is taken by a person rather than by code: registration and administrative approval in Figure 5.2 and payment declaration and verification in Figure 5.3. Figure 5.4 redraws the election cycle in BPMN, whose
 audience is the Association's officers rather than engineers. Two sequence diagrams follow: login with one-time password and token issue in Figure 5.7, and payment declaration and verification in Figure 5.8. Each is discussed at the point it
 is first needed in §5.4 and §5.5 rather than in a separate narrative here, so that a diagram sits
 next to the rule it illustrates.
 
 ## 5.4 State Modelling of Long-Lived Entities
 
-Four state machines are drawn, and all four are read directly from an enumeration already defined in
-the code rather than invented for the diagram; `Enums.cs` is authoritative and the diagrams follow
+Four long-lived entities are modelled by state. The member and the payment are drawn; event
+registration and the constitution are simple enough to describe in words. The states of the first
+three are read from an enumeration in the code, so `Enums.cs` is authoritative and the model follows
 it, not the reverse.
 
 **Member** (Figure 5.5) moves through `MembershipStatus`: `Applied`, `Active`,
@@ -92,19 +93,18 @@ and `Reason` fields exist for exactly this purpose. There is no transition direc
 `Terminated`, and the two are kept distinct because DC-07's appeal right attaches to the second and
 not obviously to the first.
 
-**Event lifecycle and registration** (registration states below) moves through `EventRegistrationStatus`: `Pending`, `Approved`, `Rejected`,
-`Waitlisted`. The waitlist promotion this diagram implies is FIFO by registration time, read directly
+**Event registration** moves through `EventRegistrationStatus`: `Pending`, `Approved`, `Rejected`,
+`Waitlisted`, `Cancelled`. Waitlist promotion is FIFO by registration time, read directly
 from `EventService`'s `.OrderBy(r => r.RegisteredAt)` when a place is released, which is FR-15 as
 executable code rather than as a description of intended behaviour.
 
 **Constitution** has only two states in the persisted model, `IsActive = true` and
 `IsActive = false` with a `SupersededDate` set, but the invariant DC-16 depends on, that exactly one
-row is active at any time, is not a state a diagram can show by itself; it is enforced procedurally
+row is active at any time, is not a state of any one row; it is enforced procedurally
 by `ConstitutionSeeder.SyncAsync` at boot, which supersedes rather than deletes a prior version so
-that its `AmendmentVote` rows survive. The diagram is drawn with three labelled states, Draft,
-Active and Superseded, because that is the vocabulary DC-16 and FR-33 use, and the mapping from that
-vocabulary to the two-column persisted representation is stated in the diagram's note rather than
-left implicit.
+that its `AmendmentVote` rows survive. DC-16 and FR-33 speak of Draft, Active and
+Superseded versions; the two columns represent the last two, and a draft is a file that has not yet
+been seeded.
 
 **Payment** moves through `PaymentStatus`: `Pending`, `Completed`, `Failed`, `Refunded`, which is the
 gateway-facing state. The member-facing declaration of FR-22 is a separate, simpler step from unverified to verified, recorded on `PaymentHistory` and not on this enumeration. Figure 5.6 draws both because they are easy to confuse, and the ledger rule of FR-25 depends on keeping them apart. An unverified declaration is not yet a `FinancialRecord`. Once a `FinancialRecord` exists it is not edited, only corrected by a compensating entry.
@@ -113,7 +113,7 @@ gateway-facing state. The member-facing declaration of FR-22 is a separate, simp
 
 Table 5.1 is the same sixteen domain constraints §3.7 stated, restated here with the actual
 enforcement location rather than the requirement identifier, because a rule catalogue that a reviewer
-cannot use to find the code is not doing the job the honesty rule in the front matter requires.
+cannot use to find the code is not doing its job.
 
 ### Table 5.1 — Business rules catalogue
 
@@ -129,11 +129,11 @@ cannot use to find the code is not doing the job the honesty rule in the front m
 | BR-08 | Event capacity is enforced across every status that occupies a place, not only Approved | Constitution silent; officer requirement, §3.2 | `EventService`, occupying-status count corrected |
 | BR-09 | Waitlist promotion is first-in, first-out by registration time | Officer requirement, FR-15 | `EventService`, `.OrderBy(r => r.RegisteredAt)` |
 | BR-10 | A public directory entry discloses a field only if the owning member has opted in | Officer/member negotiation, §3.2 | `MemberService` masking projection; unmasked only through privileged `admin/members/{id}` |
-| BR-11 | A change of credentials, role or status invalidates every outstanding session immediately | Design position, §8.5 | `SecurityStampMiddleware` |
+| BR-11 | A change of credentials, role or status invalidates every outstanding session immediately | Design position, §8.3 | `SecurityStampMiddleware` |
 | BR-12 | Every mutating request is attributed to the acting user, not to a default identifier | Audit integrity | Acting admin id read from the JWT `MemberId` claim in every approval and rejection path |
 | BR-13 | A payment declaration is not credited until the callback or officer-verified amount matches the originating record | Financial integrity | Amount comparison against the originating `PaymentHistory` row before crediting |
 | BR-14 | Advisory members are excluded from the Executive Committee quorum computation | Art. IV, Art. III | Formal-technical-review finding, §3.8; enforcement recorded against `GovernanceService`'s committee-membership query |
-| BR-15 | Wire-format dates are ISO-8601; `dd-MM-yyyy` is display and input only | Data-integrity finding | `DateFormatConverter`; pinned by twenty tests in `DateFormatConverterTests.cs` |
+| BR-15 | Wire-format dates are ISO-8601; `dd-MM-yyyy` is display and input only | Data-integrity finding | `DateFormatConverter`; pinned by twenty-one tests in `DateFormatConverterTests.cs` |
 | BR-16 | The Association's name, crest and motto are used only as the constitution prescribes | Art. I §5 | Public site content sourced from `OrgConfig.branding`, not hardcoded per environment |
 
 One rule in this table is enforced less completely than its source requirement states, and it is
@@ -152,11 +152,11 @@ the shipped code actually checks.
 ### 5.6.1 Conceptual to logical progression
 
 The conceptual model is the domain class diagram of Figure 3.3; the logical model is the
-seventy-two `DbSet` properties on `ApplicationDbContext`, one per mapped entity, defined at analysis
-level in Table 5.4, which Chapter 6's
-data design and entity-relationship diagram take as their starting point. Nothing in that progression
-introduces a table that does not correspond to an analysis-level noun from §5.3.1. The nearest
-exceptions are the join and history tables (`AmendmentVote`, `MembershipHistory`,
+93 `DbSet` properties on `ApplicationDbContext`, one per mapped entity, with the principal ones
+grouped by data store in Table 5.4, which Chapter 6's
+data design and entity-relationship diagrams take as their starting point. The tables trace back to
+the nouns of §5.3.1 with two kinds of exception. `DataProtectionKeys` is a framework table that holds
+encryption keys and has no analysis-level noun. The others are the join and history tables (`AmendmentVote`, `MembershipHistory`,
 `EventRegistration` and similar). They are relationships promoted to entities because they carry
 their own attributes, principally a timestamp and, in three cases, a reason.
 
@@ -181,7 +181,7 @@ that a reader working from either chapter alone still encounters them.
 ## 5.7 Summary
 
 Structured and object-oriented analysis were used side by side because they answer different
-questions about the same system. Four state machines were drawn directly from the code's own
+questions about the same system. The state models were read from the code's own
 enumerations rather than from a separate design exercise, and the business rules catalogue of §5.5
 gives sixteen constitutional and operational rules a named location in the code, with one honestly
 reported as only partly enforced. Chapter 6 now takes this analysis model forward into the
@@ -356,12 +356,12 @@ sequenceDiagram
     participant A as Officer
     participant C as API
     participant S as FinancialService
-    M->>C: POST declare<br/>(reference, evidence)
-    C->>S: RecordDeclarationAsync
-    S-->>M: 201, unverified
-    A->>C: GET queue,<br/>oldest first
-    A->>C: POST verify(id)
-    C->>S: VerifyAsync
+    M->>C: POST record-payment<br/>(reference, evidence)
+    C->>S: RecordPaymentAsync
+    S-->>M: 200, unverified
+    A->>C: GET pending,<br/>oldest first
+    A->>C: POST {id}/verify
+    C->>S: VerifyPaymentAsync
     S->>S: amount vs<br/>originating due
     S->>S: post FinancialRecord,<br/>append-only
     S-->>A: 200, receipt

@@ -18,6 +18,8 @@ import io
 import os
 import re
 
+import folio_stamp
+
 # pypdf's own read error, so a caller can catch one name regardless of which
 # reader (pypdf or PyMuPDF) is installed. A locked or truncated PDF raises this
 # from pypdf.PdfReader, not OSError, so a caller only catching OSError still
@@ -117,12 +119,14 @@ def body_start(pages):
     return 1
 
 
+CONTENTS_HEADER = "Part, chapter and section"
 CHAPTER_ROW = re.compile(r"^\|\s*\*\*(.+?)\*\*\s*\|")
 # The section sign is optional: contents rows carry the bare number, but a
 # hand-written row may still use it.
 SECTION_ROW = re.compile(r"^\|\s*§?(\d+\.\d+)\s+(.+?)\s*\|")
 # The title cell only: stopping at the next pipe keeps a page number that is
 # already in the row out of the anchor.
+FRONT_ROW = re.compile(r"^\|\s*([A-Z][^|]*?)\s*\|\s*(?:\d*|[ivxlc]*)\s*\|$")
 LABEL_ROW = re.compile(r"^\|\s*(\d+\.\d+)\s*\|\s*([^|]+?)\s*\|")
 
 
@@ -159,6 +163,10 @@ def anchors_from_front(front_text):
             heading = SECTION_ROW.match(stripped)
             if heading:
                 pairs.append((index, line, "%s %s" % (heading.group(1), heading.group(2))))
+                continue
+            front = FRONT_ROW.match(stripped)
+            if front and front.group(1) != CONTENTS_HEADER:
+                pairs.append((index, line, front.group(1).upper()))
             continue
         row = LABEL_ROW.match(stripped)
         if row:
@@ -171,7 +179,7 @@ def anchors_from_front(front_text):
     return pairs
 
 
-TRAILING_CELL = re.compile(r"\|\s*\d*\s*\|\s*$")
+TRAILING_CELL = re.compile(r"\|\s*(?:\d*|[ivxlc]*)\s*\|\s*$")
 
 
 def write_pages(front_path, numbers):
@@ -193,12 +201,27 @@ def write_pages(front_path, numbers):
         stripped = line.rstrip("\n").rstrip()
         if not TRAILING_CELL.search(stripped):
             continue
-        lines[index] = TRAILING_CELL.sub("| %d |" % page, stripped) + "\n"
+        lines[index] = TRAILING_CELL.sub("| %s |" % page, stripped) + "\n"
         filled += 1
     if filled:
         with io.open(front_path, "w", encoding="utf-8", newline="") as fh:
             fh.write("".join(lines))
     return filled
+
+
+def placements(front_text, pages):
+    """(line index, row, printed page number) for every row; "" where nothing matched.
+
+    A front-matter heading prints in capitals and its contents row does not, so
+    the contents page itself never matches a front-matter anchor.
+    """
+    start = body_start(pages)
+    pairs = anchors_from_front(front_text)
+    front = [anchor for _i, row, anchor in pairs if FRONT_ROW.match(row.strip())]
+    located = locate(pages[:start - 1], front, start_page=folio_stamp.UNPRINTED + 1)
+    located.update(locate(pages, [a for _i, _row, a in pairs if a not in front], start_page=start))
+    return [(index, row, folio_stamp.label(located[anchor], start) if anchor in located else "")
+            for index, row, anchor in pairs]
 
 
 def fill(front_path, pdf_path, read=None):
@@ -209,12 +232,11 @@ def fill(front_path, pdf_path, read=None):
     pages = read(pdf_path)
     if not pages:
         return 0, 0
-    start = body_start(pages)
-    pairs = anchors_from_front(io.open(front_path, encoding="utf-8").read())
-    located = locate(pages, [anchor for _i, _row, anchor in pairs], start_page=start)
-    numbers = {}
-    for index, _row, anchor in pairs:
-        page = located.get(anchor)
-        if page:
-            numbers[index] = page
-    return write_pages(front_path, numbers), len(pairs)
+    found = placements(io.open(front_path, encoding="utf-8").read(), pages)
+    return write_pages(front_path, {index: page for index, _row, page in found}), len(found)
+
+
+def stale(front_text, pages):
+    """Titles of the rows whose stated page is not the page the PDF prints them on."""
+    return [row.split("|")[1].strip(" *") for _i, row, page in placements(front_text, pages)
+            if row.rstrip().rstrip("|").split("|")[-1].strip() != page]

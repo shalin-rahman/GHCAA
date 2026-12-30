@@ -28,7 +28,7 @@ The platform follows **Clean Architecture** principles so business logic stays i
 
 | Layer               | Technology            | Role                                         |
 | :------------------ | :-------------------- | :------------------------------------------- |
-| **Backend**   | ASP.NET Core 9.0 (C#) | RESTful API, RBAC, SignalR Hubs              |
+| **Backend**   | ASP.NET Core 11.0 (C#) | RESTful API, RBAC, SignalR Hubs              |
 | **Database**  | PostgreSQL 16+        | Relational storage with Global Query Filters |
 | **Frontend**  | Angular 21 (Signals)  | Admin Command Center & Public Portal         |
 | **Mobile**    | Flutter (Dart)        | Member Hub (iOS/Android)                     |

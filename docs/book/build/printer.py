@@ -30,6 +30,8 @@ import threading
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import devtools
+import folio_stamp
+import folios
 
 # A4 print area in CSS pixels at 96 dpi, matching the @page margins in
 # ieee-print.css: portrait 20mm/18mm/22mm/18mm, landscape 18mm/20mm.
@@ -349,6 +351,16 @@ def pdf_page_count(path):
     return len(re.findall(rb"/Type\s*/Page[^s]", blob)) or None
 
 
+def number_pages(pdf_path):
+    """Print the page numbers on the finished PDF. Returns why not, or ""."""
+    try:
+        import fitz  # noqa: F401
+    except ImportError:
+        return "no page numbers: they need PyMuPDF (python -m pip install pymupdf)"
+    folio_stamp.stamp(pdf_path, folios.body_start(folios.reader()(pdf_path)))
+    return ""
+
+
 def to_pdf(html_path, pdf_path=None, audit=True, stream=sys.stdout):
     """Build the PDF next to the HTML, checking A4 fit on the way through.
 
@@ -376,22 +388,23 @@ def to_pdf(html_path, pdf_path=None, audit=True, stream=sys.stdout):
             stream.write("  measured  : %d figures and tables laid out\n" % len(items))
             for item, reasons in problems:
                 stream.write("  OVERFLOWS A4: %s — %s\n" % (item["label"], "; ".join(reasons)))
-        _, numbered, why = print_pdf(browser, server.url(filename), pdf_path)
+        _, numbered, why = print_pdf(browser, server.url(filename), pdf_path, folio=False)
+
+    if numbered:
+        why = number_pages(pdf_path)
 
     pages = pdf_page_count(pdf_path)
     stream.write("  pdf       : %s (%.1f MB%s)\n" % (
         pdf_path, os.path.getsize(pdf_path) / 1048576.0,
         ", %d pages" % pages if pages else ""))
     if not numbered:
-        stream.write("  WARNING   : printed through the command-line switch, so this PDF carries "
-                     "no page numbers and no background graphics\n")
-        stream.write("  cause     : %s\n" % why)
+        why = ("printed through the command-line switch, so it has no page numbers and no "
+               "background graphics: %s" % why)
+    if why:
+        stream.write("  WARNING   : %s\n" % why)
         # Counted as a defect rather than only announced. The reprint that fills
         # the folios sends this stream to a discarded buffer, so a warning alone
         # let a PDF with no page numbers ship under "clean, ready to deliver".
-        problems = list(problems) + [
-            ({"label": "the PDF itself"},
-             ["printed through the command-line switch, so it has no page numbers and no "
-              "background graphics: %s" % why])]
+        problems = list(problems) + [({"label": "the PDF itself"}, [why])]
     stream.write("  engine    : %s\n" % os.path.basename(browser))
     return pdf_path, problems

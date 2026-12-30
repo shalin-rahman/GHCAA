@@ -20,7 +20,7 @@ generation; ASP.NET Core, Angular, Flutter. §11.5 measures what that library co
 the 192,015 lines in this codebase, 17.7%, are modules carried over from it rather than written for
 this project. That prior asset, not a larger team, is the reason the schedule of §11.3 held at all.
 
-**Product.** A clean-architecture ASP.NET Core 9 API behind an Angular web client and a Flutter
+**Product.** A clean-architecture ASP.NET Core 11 API behind an Angular web client and a Flutter
 mobile client, delivering one alumni association's membership register, payments, elections, events,
 gallery, careers board, forum and messaging. §6.1 describes the architecture; §11.4 sizes it.
 
@@ -41,13 +41,13 @@ would misdescribe it.
 
 ## 11.1 Process Model in Practice and its Deviations from Plan
 
-A count run on 21 December 2026 classifies every one of the 100 work packages
-the tracker has raised, and every one of the 1,304 tasks under them, by how it arrived. A task is either planned
+A count run on 30 December 2026 classifies every one of the 101 work packages
+the tracker has raised, and every one of the 1,306 tasks under them, by how it arrived. A task is either planned
 before the work started or reactive (stakeholder feedback, a review finding or a defect).
 
-Counted by work package, 30 (30%) were planned and 70 (70%) were not: 43 (43%) arrived as feedback
+Counted by work package, 31 (31%) were planned and 70 (69%) were not: 43 (43%) arrived as feedback
 from a stakeholder, 16 (16%) as a defect, and 11 (11%) as a finding from one of the review sessions of
-§3.8 or the September 2026 architecture audit. Counted by task, the reactive share is larger still. 1,058 of 1,304 tasks (81%) arrived after the work they belong to had started. Most came as feedback (550 tasks, 42%) or as review findings (377 tasks, 29%). Defects are a smaller share (131 tasks, 10%) than the package count suggests. Most defects closed in one or two tasks each, while a handful of review sessions each seeded dozens.
+§3.8 or the September 2026 architecture audit. Counted by task, the reactive share is larger still. 1,058 of 1,306 tasks (81%) arrived after the work they belong to had started. Most came as feedback (550 tasks, 42%) or as review findings (377 tasks, 29%). Defects are a smaller share (131 tasks, 10%) than the package count suggests. Most defects closed in one or two tasks each, while a handful of review sessions each seeded dozens.
 
 A work breakdown structure drawn from the requirements of Chapter 3, before the first line of code, would
 have covered less than a quarter of what the project went on to do. That is not a failure of
@@ -78,8 +78,8 @@ defined once, here, and used by name everywhere else in the book:
   packages, and a work package can deliver only part of a feature, the two lists are not the same
   shape.
 
-The tracker had 100 numbered work packages holding 1,304 tracker tasks between them, tied to 18 WBS
-activities, as of 22 December 2026; five different
+The tracker had 101 numbered work packages holding 1,306 tracker tasks between them, tied to 18 WBS
+activities, as of 30 December 2026; five different
 counts of one project, each answering a different question about it.
 
 Five streams, one of them carrying no code change at all: the back-scheduled P1–P5 research and design
@@ -87,7 +87,7 @@ work of §11.1, which the code record cannot date because it produced no code, s
 code components C1–C18 and the eight documentation deliverables D1–D8 that do. The activity list has
 one entry per component, each a cluster of source paths grouped by directory and rolls up to
 the tracker work packages that raised the changes inside it; Table 11.1 in §11.3.1 lists all
-eighteen with their tracker areas. C18, Ad-hoc reporting, is planned work with no code change yet. A component's place on the critical path is not the same as how long it took on the calendar. C1, Persistence and migrations, carries fourteen working days of effort, yet its last code change landed on 20 December 2026, more than ten months after its first. C17, Standards, docs and dissertation, carries twenty-three days of effort spread across 187 working days, from its first code change on 6 April to its last on 23 December.
+eighteen with their tracker areas. C18, Ad-hoc reporting, is planned work with no code change yet. A component's place on the critical path is not the same as how long it took on the calendar. C1, Persistence and migrations, carries fourteen working days of effort, yet its last code change landed on 20 December 2026, more than ten months after its first. C17, Standards, docs and dissertation, carries twenty-three days of effort spread across 190 working days, from its first code change on 6 April to its last on 27 December.
 The activity list and the tracker are the same data read two ways. One groups it by source path, the other by the work package a change was raised under. The build check fails if a component has no tracker area, or has no code change although its files exist or its tracker items are done. That keeps the two lists from drifting apart.
 
 ## 11.3 Scheduling, Task Network and Critical Path
@@ -99,21 +99,21 @@ estimate to compare them against, because no network existed before the code did
 
 The critical path is C1 (Persistence and migrations) → C2 (Authentication and access) → C3 (Registry
 and membership) → C5 (Events and attendance) → C8 (Gallery and albums) → C13 (Web client) → C15
-(Quality and testing) → C17 (Standards, docs and dissertation), 98 working days end to end. Against
-that, 133 working days are evidenced by a recorded code change somewhere in the project (counted in §11.1), and the first
-change to the last spans 9 February to 23 December 2026, 317 elapsed calendar days. Ninety-eight
-planned days, a hundred and thirty-three worked days, three hundred and seventeen elapsed days: the three numbers
-diverge for different reasons. The gap between 98 and 133 is components running in parallel, which a
+(Quality and testing) → C17 (Standards, docs and dissertation), 99 working days end to end. Against
+that, 135 working days are evidenced by a recorded code change somewhere in the project (counted in §11.1), and the first
+change to the last spans 9 February to 27 December 2026, 321 elapsed calendar days. Ninety-nine
+planned days, a hundred and thirty-five worked days, three hundred and twenty-one elapsed days: the three numbers
+diverge for different reasons. The gap between 99 and 135 is components running in parallel, which a
 single maintainer cannot actually do at the same moment, so total work exceeds the shortest possible
-path through it. The gap between 133 and 317 is availability rather than dependency, a volunteer
+path through it. The gap between 135 and 321 is availability rather than dependency, a volunteer
 project fits around a full-time job, and nothing in the network says a day off is a defect.
 
 Two components do not sit on the critical path but were touched on far more days than their own
 duration would suggest, which is what Pressman calls a hammock activity: work stretched across the
 whole span, not boxed at a fixed point in it. C12, Security and hardening, carries four days
-of effort and a float of thirty, the widest of any component except the mobile client. It stayed
+of effort and a float of thirty-two, the widest of any built component and equal to the mobile client. It stayed
 open for 219 working days between its first code change on 12 February and its last on 14 December. C11,
-Configuration and white-label, carries four days of effort and a float of fourteen, and stayed open for
+Configuration and white-label, carries four days of effort and a float of fifteen, and stayed open for
 203 working days between 6 March and 14 December. Both are work a single maintainer keeps returning to as
 other components change under it (a new endpoint needs an authorisation check, a new setting needs a
 white-label default), not work with a start and a finish of its own. Drawing either as a
@@ -132,24 +132,24 @@ much room the record shows they had.
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | C1 Persistence and migrations | 14 | 0 | 14 | 0 | 14 | 0 | — | 23 | 21 |
 | C2 Authentication and access | 5 | 14 | 19 | 14 | 19 | 0 | C1 | 67 | 67 |
-| C3 Registry and membership | 7 | 19 | 26 | 19 | 26 | 0 | C1, C2 | 36 | 33 |
-| C5 Events and attendance | 4 | 26 | 30 | 26 | 30 | 0 | C3 | 6 | 6 |
-| C8 Gallery and albums | 2 | 30 | 32 | 30 | 32 | 0 | C5 | 29 | 27 |
-| C13 Web client | 22 | 32 | 54 | 32 | 54 | 0 | C3–C11 | 157 | 151 |
-| C15 Quality and testing | 21 | 54 | 75 | 54 | 75 | 0 | C12, C13 | 67 | 64 |
-| C17 Standards, docs and dissertation | 23 | 75 | 98 | 75 | 98 | 0 | C15, C16, C14 | 294 | 244 |
-| C4 Payments and finance | 4 | 26 | 30 | 28 | 32 | 2 | C3 | 9 | 9 |
-| C6 Governance and elections | 3 | 26 | 29 | 29 | 32 | 3 | C3 | 181 | 160 |
-| C10 Networking, forum and messaging | 3 | 26 | 29 | 29 | 32 | 3 | C3 | 25 | 25 |
-| C9 Careers and job board | 2 | 26 | 28 | 30 | 32 | 4 | C3 | 2 | 1 |
-| C7 Content and communication | 4 | 19 | 23 | 28 | 32 | 9 | C2 | 35 | 20 |
-| C16 Deployment and operations | 8 | 54 | 62 | 67 | 75 | 13 | C13 | 10 | 10 |
-| C11 Configuration and white-label | 4 | 14 | 18 | 28 | 32 | 14 | C1 | 74 | 64 |
-| C12 Security and hardening | 4 | 19 | 23 | 50 | 54 | 31 | C2 | 64 | 55 |
-| C14 Mobile client | 13 | 30 | 43 | 62 | 75 | 32 | C3, C4, C5 | 42 | 37 |
-| C18 Ad-hoc reporting | 1 | 30 | 31 | 97 | 98 | 67 | C3, C4 | 5 | 0 |
+| C3 Registry and membership | 8 | 19 | 27 | 19 | 27 | 0 | C1, C2 | 36 | 33 |
+| C5 Events and attendance | 4 | 27 | 31 | 27 | 31 | 0 | C3 | 6 | 6 |
+| C8 Gallery and albums | 2 | 31 | 33 | 31 | 33 | 0 | C5 | 29 | 27 |
+| C13 Web client | 22 | 33 | 55 | 33 | 55 | 0 | C3–C11 | 157 | 151 |
+| C15 Quality and testing | 21 | 55 | 76 | 55 | 76 | 0 | C12, C13 | 67 | 64 |
+| C17 Standards, docs and dissertation | 23 | 76 | 99 | 76 | 99 | 0 | C15, C16, C14 | 294 | 244 |
+| C4 Payments and finance | 4 | 27 | 31 | 29 | 33 | 2 | C3 | 9 | 9 |
+| C6 Governance and elections | 3 | 27 | 30 | 30 | 33 | 3 | C3 | 181 | 160 |
+| C10 Networking, forum and messaging | 3 | 27 | 30 | 30 | 33 | 3 | C3 | 25 | 25 |
+| C9 Careers and job board | 2 | 27 | 29 | 31 | 33 | 4 | C3 | 2 | 1 |
+| C7 Content and communication | 4 | 19 | 23 | 29 | 33 | 10 | C2 | 35 | 20 |
+| C16 Deployment and operations | 8 | 55 | 63 | 68 | 76 | 13 | C13 | 10 | 10 |
+| C11 Configuration and white-label | 4 | 14 | 18 | 29 | 33 | 15 | C1 | 74 | 65 |
+| C12 Security and hardening | 4 | 19 | 23 | 51 | 55 | 32 | C2 | 66 | 55 |
+| C14 Mobile client | 13 | 31 | 44 | 63 | 76 | 32 | C3, C4, C5 | 42 | 37 |
+| C18 Ad-hoc reporting | 1 | 31 | 32 | 98 | 99 | 67 | C3, C4 | 5 | 0 |
 
-*Source: count run 23 December 2026, against the tracker and the record of code changes as it stood that day. Effort is apportioned days with recorded code changes. ES/EF/LS/LF are in working days
+*Source: count run 30 December 2026, against the tracker and the record of code changes as it stood that day. Effort is apportioned days with recorded code changes. ES/EF/LS/LF are in working days
 from the first code change. "Tracker tasks" counts the numbered items in the component's tracker areas,
 and "Done" the ones closed. C18 is planned work with no code change yet, so its effort is a stated
 one-day placeholder in the network, not a measurement.*
@@ -158,8 +158,8 @@ Two things stand out reading it this way rather than in sequence. Float correlat
 contained a component is: C12, among the widest of the built components, and C11 are both cross-cutting concerns that every other component depends on without depending on
 their timing, a security check or a white-label default can be added on any day and still be in place
 when the component that needs it ships. C18 has the widest float of all only because nothing has been
-built for it yet. And float does not correlate with the work raised: C12 has the second-widest float of any
-built component (31 days, behind only the mobile client) and 64 tracker tasks, more than all but six others, which is the hammock pattern of
+built for it yet. And float does not correlate with the work raised: C12 shares the widest float of any
+built component (32 days, the same as the mobile client) and has 66 tracker tasks, more than all but six others, which is the hammock pattern of
 §11.3 stated as a number rather than an observation.
 
 ### 11.3.2 Crashing analysis
@@ -184,7 +184,7 @@ in advance, because no function-point count was made before the code existed. Th
 measurement of what was built, not an independent estimate of what it should have cost, a distinction
 §11.4.2 returns to.
 
-`GHCAA.API/Controllers` carries 432 endpoint attributes across 50 controller files
+`GHCAA.API/Controllers` carries 436 endpoint attributes across 50 controller files
 (`grep -rhoE '\[(HttpGet|HttpPost|HttpPut|HttpDelete|HttpPatch)' GHCAA.API/Controllers --include=*.cs`,
 21 December 2026): 183 `HttpGet`, 180 `HttpPost`, 31 `HttpPut`, 32 `HttpDelete`, 6 `HttpPatch`. IFPUG
 counts external inputs (EI), outputs (EO) and inquiries (EQ) separately by whether a transaction
@@ -258,7 +258,7 @@ days with recorded code changes, and the number of tracker tasks raised against 
 two would rise together. They do not. Across the sixteen components with code changes and more than a
 handful of tasks, tasks per effort-day run from about 1 to 60. Governance and elections (C6, 181 tasks
 on three days of effort), configuration (C11, 74 on four) and authentication (C2, 67 on five) look heavy by task count. So do
-standards and the dissertation (C17, 294 on twenty-three) and security (C12, 64 on four). The tracker holds
+standards and the dissertation (C17, 294 on twenty-three) and security (C12, 66 on four). The tracker holds
 many small items there. Persistence (C1, 23 tasks on fourteen days), events (C5,
 6 on four), deployment (C16, 10 on eight), payments (C4, 9 on four) and the mobile client (C14, 42 on
 thirteen) look heavy by effort. A handful of items each took days. C9 (two tasks) is too small to
@@ -272,7 +272,7 @@ either estimate gives alone: neither column can be converted into the other with
 
 The function-point count above (2,707 unadjusted, 2,978 adjusted) is a size figure. It describes how
 large the delivered system is, counted from what exists. §11.1 and
-§11.5 report a different kind of figure: 256 days of effort the record can evidence, and 538 days the
+§11.5 report a different kind of figure: 260 days of effort the record can evidence, and 538 days the
 same work would represent built without this project's particular reuse. The two are not directly
 comparable without the missing productivity factor named in §11.4, so no over-prediction ratio is
 computed here. One built on a placeholder rate would be a fabricated number in a real one's
@@ -289,7 +289,7 @@ found.
 ## 11.5 How the Implementation Time Was Optimised
 
 A reader who reaches this point already has the scale: one unpaid maintainer, over ten months, a
-system of 432 endpoints, 93 entities, two clients and (§9's own count, cross-referenced there) several hundred
+system of 436 endpoints, 93 entities, two clients and (§9's own count, cross-referenced there) several hundred
 automated tests. The honest answer to how that got built is not that the work was small; §11.4 puts
 its unadjusted size at 2,707 function points. It is that four things compounded: what the framework
 generated rather than a person writing it, what the project's own screens reused from each other, what
@@ -353,11 +353,11 @@ any one of the three would make it alone, and the arithmetic has to say so.
 ### 11.5.3 The result and its sensitivity
 
 0.80 × 0.85 × 0.86 × 0.70 ≈ 0.41. Applied to the 1,310-day baseline, that is 538 working days; what the
-delivered codebase represents as reuse-adjusted effort. Against the 256 days the code-change and tracker
+delivered codebase represents as reuse-adjusted effort. Against the 260 days the code-change and tracker
 record can actually evidence (counted in §11.1), the ratio is 2.1×: for every day the record can prove, the
 delivered system represents a little over two days of conventionally-built equivalent. Both
 figures answer different questions and neither replaces the other, the 538-day figure is what the
-system represents as work if none of it had been reused or generated; the 256-day figure is a lower
+system represents as work if none of it had been reused or generated; the 260-day figure is a lower
 bound on what actually happened, because reading, debugging and design leave no recorded change to count.
 
 The two factors that carry most of the 0.41 differ in kind, and the difference matters to how much the
@@ -369,12 +369,12 @@ factor from 0.70 to a less generous 0.85 would move the reuse-adjusted total fro
 working days; the conclusion that reuse and generation, not raw effort, explain the delivered scope
 would still hold, but the specific multiplier should be read as the least firm number in this chain.
 
-With 18 working days still outstanding (§11.6 and the "still to do" projection below), the completed
-project's reuse-adjusted total is about 556 working days, and its evidenced total about 274.
+With 17 working days still outstanding (§11.6 and the "still to do" projection below), the completed
+project's reuse-adjusted total is about 555 working days, and its evidenced total about 277.
 
 ### 11.5.4 What this cost
 
-Reuse buys speed and spends independence, and the largest single input behind the ×0.87 factor is a
+Reuse buys speed and spends independence, and the largest single input behind the ×0.86 factor is a
 person, not a technique: the author's own 2024 codebases, which an association with no development
 budget cannot commission and cannot hire in the way a client with a budget could commission a
 contractor's reusable library. That dependency does not appear in a line count.
@@ -397,7 +397,7 @@ plan; this project had no resourced plan to sample against; §11.1 already estab
 the work did not exist as a plan before it was done.
 
 What can be reconstructed, honestly labelled as a reconstruction rather than a contemporaneous record,
-is a single end-of-project snapshot rather than a time series. Take the reuse-adjusted total for the finished project, 556 working days (§11.5.3), as a proxy for budget at completion (BAC). Take the 274 evidenced working days at completion as a proxy for budgeted cost of work performed (BCWP) against the same total scope. The completion ratio is 274/556, about 49%, as of 23 December 2026. A little under half of the reuse-adjusted work has code or document evidence behind it so far. The rest is what §11.4 and the "still to do" projection below still owe.
+is a single end-of-project snapshot rather than a time series. Take the reuse-adjusted total for the finished project, 555 working days (§11.5.3), as a proxy for budget at completion (BAC). Take the 277 evidenced working days at completion as a proxy for budgeted cost of work performed (BCWP) against the same total scope. The completion ratio is 277/555, about 50%, as of 30 December 2026. About half of the reuse-adjusted work has code or document evidence behind it so far. The rest is what §11.4 and the "still to do" projection below still owe.
 
 SPI and CPI both need a time-phased baseline (planned value against a schedule, actual cost against a
 calendar) that this project did not record, so neither is computed. Stating a single-point completion
@@ -419,7 +419,7 @@ report makes about its own numbers is subject to the same absence of independent
 ## 11.8 Configuration and Change Management in Practice
 
 There was no change-control board, no separate configuration-management tool, and no ticketing system
-distinct from the tracker. There was one tracker, split for length into two files on 15 September 2026, one for open work packages and one for closed ones. Together they run to 11,140 lines as of 23 December 2026. It served as the project plan (the P1–P5 pre-development items and the planned work packages of §11.1), the change log (every item that arrived reactively, 1,058 of 1,304 tasks in §11.1), the defect log (the 131 tasks classified as defects) and the decision record. A work package that changes direction says why in its own entry, not in a separate minute.
+distinct from the tracker. There was one tracker, split for length into two files on 15 September 2026, one for open work packages and one for closed ones. Together they run to 11,156 lines as of 30 December 2026. It served as the project plan (the P1–P5 pre-development items and the planned work packages of §11.1), the change log (every item that arrived reactively, 1,058 of 1,306 tasks in §11.1), the defect log (the 131 tasks classified as defects) and the decision record. A work package that changes direction says why in its own entry, not in a separate minute.
 
 That single file did the configuration-management job a formal board would have done in three
 respects a reader can check directly. Every change is numbered and traceable to the code changes that
@@ -493,7 +493,7 @@ times a routine change, not a fix) and §9.12 does not report it, so this sectio
 
 Three things this project would do differently, stated plainly rather than as a list of virtues.
 
-First, the tracker should have separated the plan from the change log from the start, even while both lived in the same file. §11.1 and §11.8 show that most of the tracker's 1,304 tasks arrived reactively. Nothing in the file's structure tells a planned work package from one raised by a defect, except the prose in its own heading. That is why each one had to be classified by pattern-matching its wording, not by a field recorded at the time.
+First, the tracker should have separated the plan from the change log from the start, even while both lived in the same file. §11.1 and §11.8 show that most of the tracker's 1,306 tasks arrived reactively. Nothing in the file's structure tells a planned work package from one raised by a defect, except the prose in its own heading. That is why each one had to be classified by pattern-matching its wording, not by a field recorded at the time.
 
 Second, a single maintainer needs the mechanical checks §11.7 describes (the tracker and the test
 suite) more than a resourced team does, not less, because they are the only substitute available for
@@ -508,10 +508,10 @@ measure because it does not claim to be an effort prediction it cannot support.
 
 ## 11.12 Summary
 
-This chapter counted the same project five ways and did not force the counts to agree. The critical path is 98 working days; 133 are evidenced by a code change; 317 elapsed on the
+This chapter counted the same project five ways and did not force the counts to agree. The critical path is 99 working days; 135 are evidenced by a code change; 321 elapsed on the
 calendar between the first and the last. The delivered codebase, priced at conventional rates with no
 reduction, represents 1,310 working days; four reductions, three of them judged and one measured, bring
-that to 538; the record can evidence 256. Eighty-one per cent of the tracker's 1,304 tasks arrived
+that to 538; the record can evidence 260. Eighty-one per cent of the tracker's 1,306 tasks arrived
 after the work they belong to had already started. A function-point count of the delivered system,
 simplified and stated as such, comes to 2,707 unadjusted points. It could not be converted to an
 effort or cost figure without a productivity rate this project has no defensible source for, so that

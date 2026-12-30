@@ -1,6 +1,6 @@
 # PART II — METHOD AND DESIGN
 
-# Chapter 4 — Research Methodology
+# Chapter 4 — Methodology
 
 This chapter does two things a conventional methodology chapter often does not. It states the
 method, and it commits in advance to what will count as success, so that Chapter 12 has no room to
@@ -64,13 +64,13 @@ document.
 | --- | --- | --- |
 | Problem identification and motivation | Observation of the paper-based application, cash-and-ledger collection and Facebook-circulated constitution described in §1.2 | §1.2, §1.3 |
 | Definition of objectives for a solution | The eight objectives of §1.6, each traced to a research question | §1.6 |
-| Design and development | Eighty-eight numbered work packages recorded as they were opened, most of them triggered by a stakeholder request rather than by the author's own plan; seventy-one mapped entities, forty-five API controllers and two client applications delivered across them | The project tracker; Chs. 5–7 |
+| Design and development | One hundred and one numbered work packages recorded as they were opened, most of them triggered by a stakeholder request rather than by the author's own plan; ninety-three mapped entities, fifty API controllers and two client applications delivered across them | The project tracker; Chs. 5–7 |
 | Demonstration | The artefact running against a seeded database, exercised in the formal technical review sessions of §3.8 and deployed to the pre-production environment of Chapter 10 | §3.8, Ch. 10 |
 | Evaluation | Executed against the plan declared in §4.5 | Ch. 9, Ch. 12 |
 | Communication | This dissertation, and the project documentation that a successor maintainer would read first | Whole document |
 
 The "design and development" row understates nothing by omission and nothing by exaggeration: the
-one hundred work packages follow the tracker's own numbering, several of them opened explicitly "raised by
+one hundred and one work packages follow the tracker's own numbering, several of them opened explicitly "raised by
 user" on a dated request, which is the clearest documentary evidence that the relevance
 cycle kept running throughout construction, not only at the requirements stage. This chapter
 and Chapter 11 count the same project by five units (code change, tracker task, work package,
@@ -105,7 +105,7 @@ change in response to what the working software reveals [43], [44].
 
 What was followed is incremental, evolutionary delivery. Lehman treats a live system's continuing
 growth and rising complexity as inherent, not as a process failure [45].
-There were one hundred work packages, opened as problems were found or requested, each closed
+There were one hundred and one work packages, opened as problems were found or requested, each closed
 against a gate rather than against a date. The tracker's own verification standard states the gate:
 "no task marked done until its test passes". The phased remediation plans of the July 2026 review
 end each phase with an explicit gate line. For example, `dotnet test` (API), `flutter analyze` and
@@ -386,7 +386,7 @@ the argument of §12.11 about what transfers, not an assumption that it transfer
 ## 4.10 Summary
 
 The method is design science research, run as Hevner's three cycles and Peffers' six activities,
-delivered through eighty-two incrementally opened work packages gated by an automated test rather than by
+delivered through one hundred and one incrementally opened work packages gated by an automated test rather than by
 a calendar date. The evaluation plan is fixed in this chapter across six dimensions, each with a
 named metric, tool and threshold, before Chapter 9 measures anything. Risk was managed through the
 same gated work-item mechanism as everything else, and the RMMM table of §4.7 is built from the

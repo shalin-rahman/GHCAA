@@ -319,7 +319,8 @@ namespace GHCAA.Infrastructure.Services
             {
                 using var canvas = new SKCanvas(upright);
                 canvas.SetMatrix(matrix);
-                canvas.DrawBitmap(decoded, 0, 0);
+                canvas.DrawBitmap(decoded, 0, 0,
+                    new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.None), null);
             }
             catch
             {

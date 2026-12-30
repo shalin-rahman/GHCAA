@@ -13,11 +13,11 @@ state that only the author knows how to finish.
 
 | File | Part |
 |---|---|
-| `00-front-matter.md` | Title page, abstract, contents, abbreviations |
+| `00-front-matter.md` | Cover, title page, signature page, declaration, acknowledgements, abstract, contents, lists of tables and figures, abbreviations, glossary |
 | `01-introduction.md` | Part I, Chapter 1 — Introduction |
 | `02-literature-review.md` | Part I, Chapter 2 — Literature and systems review |
 | `03-requirements.md` | Part I, Chapter 3 — Requirements engineering |
-| `04-methodology.md` | Part II, Chapter 4 — Research methodology |
+| `04-methodology.md` | Part II, Chapter 4 — Methodology |
 | `05-system-analysis.md` | Part II, Chapter 5 — System analysis and behavioural modelling |
 | `06-architecture.md` | Part II, Chapter 6 — System architecture and design |
 | `07-implementation.md` | Part III, Chapter 7 — Implementation |
@@ -25,8 +25,8 @@ state that only the author knows how to finish.
 | `09-verification.md` | Part III, Chapter 9 — Verification, Validation and Quality Assurance |
 | `10-deployment.md` | Part III, Chapter 10 — Deployment and Operations |
 | `11-project-management.md` | Part III, Chapter 11 — Project Management |
-| `12-results.md` | Part IV, Chapter 12 — Results, Evaluation and Discussion |
-| `13-conclusion.md` | Part IV, Chapter 13 — Conclusion and Future Work |
+| `12-results.md` | Part IV, Chapter 12 — Results |
+| `13-conclusion.md` | Part IV, Chapter 13 — Conclusion |
 | `99-references.md` | IEEE numbered bibliography and the Association's governing documents |
 
 Chapters 7-13 (Part III construction/validation and Part IV evaluation/closure) are drafted, not
@@ -69,8 +69,10 @@ works and the report says the columns were left empty — it never guesses a pag
 
 ### What the PDF carries
 
-- a folio on every page, "N of M", printed over the DevTools protocol because Chrome's
-  `--print-to-pdf` switch cannot add one and quietly drops background graphics
+- page numbers as the department's sample sets them: none on the cover and title page, lower-case
+  Roman through the front matter, Arabic from 1 at Chapter 1. Chrome has one footer template for all
+  pages, so the PDF is printed without one and `build/folio_stamp.py` writes the numbers in
+  afterwards. This needs `PyMuPDF`; without it the build reports a defect
 - background graphics, so table rules and shaded cells print as designed
 - one A4 landscape page for the figure that needs it, the rest portrait
 - page numbers in the Table of Contents, read back from the
@@ -85,16 +87,17 @@ works and the report says the columns were left empty — it never guesses a pag
 - every Mermaid diagram as an embedded PNG, screenshotted from the rendered page at twice the print
   step's resolution, since a docx cannot hold the CDN-drawn SVG live the way the HTML does
 
-What it does not carry: the PDF's A4 pagination, page numbers in the front-matter lists, or the
-running folio — a Word document paginates by the reader's page size, font substitution and zoom, so
-none of those would stay true after the first edit. The PDF remains the deliverable for submission;
+- the same page numbering as the PDF, as Word page-number fields in three sections
+
+What it does not carry: the PDF's page breaks, or page numbers in the front-matter lists. A Word
+document paginates by the reader's fonts and page size, so those would not stay true after the first
+edit. The PDF remains the deliverable for submission;
 the docx is for a reader or reviewer who wants to comment or track changes in Word.
 
-Two deviations from the outline's front-matter convention, both forced by the print engine and both
-recorded rather than hidden: the front matter is numbered in Arabic with the body rather than in
-lower-case Roman, and the title page carries a folio. Chrome applies one footer template to every
-page, so neither can vary. There is no running head for the same reason — a constant one would print
-the title across the title page. TODO 63.18 records what closing this would take.
+The front pages follow `sample_book/Project Report Template.docx`: its order, headings and title-page
+wording. A grey cover is added before the title page. The declaration, abbreviations, glossary,
+contributions and ethics pages are not in the sample and are kept because the chapters refer to them.
+There is no running head.
 
 ## Building
 

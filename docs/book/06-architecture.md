@@ -42,7 +42,7 @@ Dependencies point one way only, inward from the Infrastructure and API layers t
 
 ### 6.3.1 Domain layer
 
-`GHCAA.Domain` holds ninety-three entity sets, which extend the analysis model of §5.6, the forty-seven enumerations
+`GHCAA.Domain` holds 93 entity sets, which extend the analysis model of §5.6, the 48 enumerations
 of `Enums.cs`, and constants. The attributes and multiplicities the analysis model of Figure 3.3 left out are in the ER sub-models below. It references nothing else in the solution, which is the dependency rule's
 starting point: if the domain depended on anything, the rule would already be broken at its centre.
 
@@ -62,7 +62,7 @@ on the file system. The interface-to-implementation pairs across that boundary a
 
 ### 6.3.4 API layer
 
-`GHCAA.API` holds the thirty-eight controllers of Table 6.3, the two SignalR hubs, and the middleware
+`GHCAA.API` holds the 50 controllers of Table 6.3, the two SignalR hubs, and the middleware
 pipeline of §6.4. It composes the other three layers at startup through `Program.cs` and the
 `AddInfrastructure` extension method, and depends on all of them.
 
@@ -422,7 +422,7 @@ flowchart TB
     subgraph API_L["GHCAA.API"]
       direction TB
       MW[Middleware pipeline]
-      CTRL[48 Controllers]
+      CTRL[50 Controllers]
       HUB[2 SignalR hubs]
     end
     subgraph APP_L["GHCAA.Application"]

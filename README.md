@@ -3,7 +3,7 @@
 **An alumni association platform: membership approval, event registration, manual payments, a member directory and committee elections on one ASP.NET Core API, an Angular web app and a Flutter mobile app.**
 
 [![CI](https://github.com/shalin-rahman/GHCAA/actions/workflows/ghcaa-ci-standard.yml/badge.svg)](https://github.com/shalin-rahman/GHCAA/actions/workflows/ghcaa-ci-standard.yml)
-![.NET 9](https://img.shields.io/badge/.NET-9-512bd4)
+![.NET 11](https://img.shields.io/badge/.NET-11-512bd4)
 ![Angular 21](https://img.shields.io/badge/Angular-21-dd0031)
 ![Flutter](https://img.shields.io/badge/Flutter-mobile-02569b)
 ![Status](https://img.shields.io/badge/status-pre--release-orange)
@@ -195,7 +195,7 @@ graph LR
 
 The platform follows Clean Architecture (Onion) principles so business logic stays independent of frameworks and databases. Dependencies point inward only: `Domain` ← `Application` ← `Infrastructure` / `API`.
 
-### Backend (.NET 9)
+### Backend (.NET 11)
 
 - **Domain** (`GHCAA.Domain`) — pure C# entities (`Member`, `User`, `AlumniEvent`, ~45 entities), enums, and shared constants; no external dependencies.
 - **Application** (`GHCAA.Application`) — service interfaces (`IMemberService`, `IAuthService`), DTOs with DataAnnotations validation rules, and security primitives (JWT key resolution); defines the business contracts.
@@ -279,7 +279,7 @@ GHCAA/
 
 ### Prerequisites
 
-- [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0)
+- [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0)
 - [Node.js 22+](https://nodejs.org/) (required by Angular 21)
 - [PostgreSQL 16+](https://www.postgresql.org/). Both `appsettings.json` files select PostgreSQL, and the migrations target it.
 

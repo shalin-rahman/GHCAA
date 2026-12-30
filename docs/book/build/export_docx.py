@@ -34,6 +34,7 @@ import devtools
 import printer
 
 from docx import Document
+from docx.enum.section import WD_SECTION
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
@@ -42,14 +43,12 @@ from docx.shared import Inches, Mm, Pt, RGBColor
 HERE = os.path.dirname(os.path.abspath(__file__))
 BOOK = os.path.dirname(HERE)
 
-# These three front-matter sections carry PDF folios that a Word file cannot
-# reproduce (its page count is different, and depends on the reader's zoom).
-# The table of contents is replaced by a native Word TOC field instead, which
-# stays correct on any page count; the figure/table lists point the reader at
-# Word's own navigation instead of shipping numbers already known to be wrong.
-SKIP_FOLIO_HEADINGS = {
-    "vii. table of contents",
-}
+# The contents carry the PDF's page numbers, which a Word file cannot reproduce
+# (its page count depends on the reader's fonts). A native Word field replaces them.
+CONTENTS_HEADING = "table of contents"
+
+# Matches --body in ieee-print.css. Word holds whole and half points only.
+BODY_PT = 11
 
 # Same four spans as build.inline(), renumbered for one combined pattern:
 # 1 code, 2 link label, 3 link target (dropped — a docx run carries no href
@@ -105,6 +104,25 @@ def set_left_border(paragraph, color="999999", size_pt=1.5):
     pPr.append(borders)
 
 
+def add_page_number(footer):
+    """Centre the current page number in a section footer."""
+    footer.is_linked_to_previous = False
+    paragraph = footer.paragraphs[0]
+    paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    field = OxmlElement("w:fldSimple")
+    field.set(qn("w:instr"), "PAGE")
+    paragraph._p.append(field)
+
+
+def number_section(section, style, start):
+    node = OxmlElement("w:pgNumType")
+    node.set(qn("w:fmt"), style)
+    node.set(qn("w:start"), str(start))
+    # The schema puts pgNumType after the margins and before the columns.
+    section._sectPr.find(qn("w:pgMar")).addnext(node)
+    add_page_number(section.footer)
+
+
 def add_toc_field(document):
     """A native Word table of contents, updated by the reader (right-click, Update Field).
 
@@ -140,6 +158,40 @@ def parse_table_rows(rows):
     return head, body
 
 
+def compact_cell(cell):
+    paragraph = cell.paragraphs[0]
+    paragraph.paragraph_format.space_after = Pt(0)
+    paragraph.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    for run in paragraph.runs:
+        run.font.size = Pt(9)
+
+
+def fit_columns(table, rows, total=180.0):
+    """Share the text width between columns: the longest word first, then by content."""
+    plain = [[re.sub(r"[`*]", "", c) for c in r] for r in rows]
+    cols = [[r[i] for r in plain if i < len(r)] for i in range(len(table.columns))]
+    low = [min(40.0, 5.5 + 1.5 * max(len(w) for c in col for w in (c.split() or [""])))
+           for col in cols]
+    if sum(low) > total:
+        low = [w * total / sum(low) for w in low]
+    want = [max(l, 5.5 + 1.35 * max(len(c) for c in col)) for l, col in zip(low, cols)]
+    extra = [(w - l) ** 0.7 for w, l in zip(want, low)]
+    if sum(extra) == 0:
+        extra = [1.0] * len(low)
+    spare = total - sum(low)
+    widths = [l + spare * e / sum(extra) for l, e in zip(low, extra)]
+    table.autofit = False
+    for column, width in zip(table.columns, widths):
+        column.width = Mm(width)
+    for index, row in enumerate(table.rows):
+        props = row._tr.get_or_add_trPr()
+        props.append(OxmlElement("w:cantSplit"))
+        if index == 0:
+            props.append(OxmlElement("w:tblHeader"))
+        for cell, width in zip(row.cells, widths):
+            cell.width = Mm(width)
+
+
 def add_table(document, rows):
     head, body = parse_table_rows(rows)
     ncols = len(head) if head else (len(body[0]) if body else 0)
@@ -153,10 +205,16 @@ def add_table(document, rows):
             add_inline(cell.paragraphs[0], text)
             for run in cell.paragraphs[0].runs:
                 run.bold = True
+            compact_cell(cell)
     for source_row in body:
         row = table.add_row().cells
         for cell, text in zip(row, source_row):
             add_inline(cell.paragraphs[0], text)
+            compact_cell(cell)
+    fit_columns(table, ([head] if head else []) + body)
+    gap = document.add_paragraph().paragraph_format
+    gap.space_after = Pt(0)
+    gap.line_spacing = Pt(5)
 
 
 class DocxBuilder(object):
@@ -169,6 +227,9 @@ class DocxBuilder(object):
         self.figures = 0
         self.tables = 0
         self.title_done = False
+        self.front = False           # between the title page and PART I
+        self.fresh_page = False
+        self.on_signature_page = False
         self.missing_captions = []
         self.skip_until_level = None
 
@@ -176,7 +237,7 @@ class DocxBuilder(object):
         self.diagram_index += 1
         path = os.path.join(self.diagrams_dir, "diagram-%03d.png" % self.diagram_index)
         if os.path.exists(path):
-            self.doc.add_picture(path, width=Inches(9.0 if landscape else 6.3))
+            self.doc.add_picture(path, width=Inches(7.05 if landscape else 6.85))
             self.doc.paragraphs[-1].alignment = WD_ALIGN_PARAGRAPH.CENTER
         else:
             p = self.doc.add_paragraph()
@@ -193,8 +254,19 @@ class DocxBuilder(object):
             run.font.size = Pt(9)
             run.font.color.rgb = RGBColor(0x44, 0x44, 0x44)
 
-    def figure(self, num, caption, note, landscape):
-        self.diagram_picture(landscape)
+    def screenshot_picture(self, match):
+        path = os.path.join(BOOK, match.group(2))
+        shape = self.doc.add_picture(path, width=Mm(100))
+        if shape.height > Mm(110):
+            shape.width = int(shape.width * Mm(110) / shape.height)
+            shape.height = Mm(110)
+        self.doc.paragraphs[-1].alignment = WD_ALIGN_PARAGRAPH.CENTER
+
+    def figure(self, num, caption, note, landscape, image=None):
+        if image:
+            self.screenshot_picture(image)
+        else:
+            self.diagram_picture(landscape)
         self.note(note)
         cap = self.doc.add_paragraph()
         cap.alignment = WD_ALIGN_PARAGRAPH.CENTER
@@ -226,7 +298,65 @@ class DocxBuilder(object):
         add_table(self.doc, rows)
         self.tables += 1
 
+    def centred(self, text, size, before=0, after=0, bold=False):
+        p = self.doc.add_paragraph()
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p.paragraph_format.space_before = Pt(before)
+        p.paragraph_format.space_after = Pt(after)
+        add_inline(p, text)
+        for run in p.runs:
+            run.font.size = Pt(size)
+            run.bold = bold or run.bold
+        return p
+
+    def opening(self, cover, title):
+        after_title = False
+        for kind, payload in cover:
+            image = kind == "p" and build.IMAGE_RE.match(payload.strip())
+            if kind == "h" and payload[0] == 1:
+                h = self.doc.add_heading(level=0)
+                h.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                h.paragraph_format.space_before = Pt(90)
+                h.paragraph_format.space_after = Pt(18)
+                add_inline(h, payload[1])
+            elif kind == "h":
+                self.centred(payload[1], 14, after=130)
+                after_title = True
+            elif image:
+                self.doc.add_picture(os.path.join(BOOK, image.group(2)), width=Mm(62))
+                picture = self.doc.paragraphs[-1]
+                picture.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                picture.paragraph_format.space_before = Pt(60)
+                picture.paragraph_format.space_after = Pt(16)
+            else:
+                self.centred(payload, 13, after=6 if after_title else 0)
+        self.doc.add_page_break()
+        for index, (_, payload) in enumerate(title):
+            if index == 0:
+                self.centred(payload, 18, before=40, after=46, bold=True)
+            else:
+                self.centred(payload, 13, after=14)
+        number_section(self.doc.add_section(WD_SECTION.NEW_PAGE), "lowerRoman", 3)
+        self.title_done = self.front = self.fresh_page = True
+
+    def front_heading(self, text):
+        # Heading 2 keeps these in the contents field at the level of a chapter section.
+        h = self.doc.add_heading(level=2)
+        h.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        h.paragraph_format.page_break_before = not self.fresh_page
+        h.paragraph_format.space_before = Pt(0)
+        h.paragraph_format.space_after = Pt(14)
+        self.fresh_page = False
+        self.on_signature_page = text.lower() == "signature page"
+        add_inline(h, text)
+        for run in h.runs:
+            run.font.all_caps = True
+            run.font.size = Pt(13)
+
     def render(self, blocks):
+        if not self.title_done and build.opens_book(blocks):
+            cover, title, blocks = build.split_opening(blocks)
+            self.opening(cover, title)
         i, n = 0, len(blocks)
         while i < n:
             kind, payload = blocks[i]
@@ -248,6 +378,11 @@ class DocxBuilder(object):
                 if what == "Figure" and nxt[0] == "fence":
                     self.figure(num, caption, note, landscape)
                     i += step + 1
+                    continue
+                image = build.IMAGE_RE.match(nxt[1]) if nxt[0] == "p" else None
+                if what == "Figure" and image:
+                    self.figure(num, caption, None, landscape, image)
+                    i += 2
                     continue
                 if what == "Table" and nxt[0] == "table":
                     self.table_figure(num, caption, nxt[1], note)
@@ -274,25 +409,20 @@ class DocxBuilder(object):
                 level, text = payload
                 key = re.sub(r"\s+", " ", text).strip().lower()
 
-                if not self.title_done and level == 1:
-                    h = self.doc.add_heading(level=0)
-                    add_inline(h, text)
-                    if i + 1 < n and blocks[i + 1][0] == "h" and blocks[i + 1][1][0] == 2:
-                        sub = self.doc.add_paragraph()
-                        sub.alignment = WD_ALIGN_PARAGRAPH.CENTER
-                        add_inline(sub, blocks[i + 1][1][1])
-                        for run in sub.runs:
-                            run.italic = True
-                        i += 1
-                    self.title_done = True
-                    self.doc.add_page_break()
-                    add_toc_field(self.doc)
-                    self.doc.add_page_break()
+                if self.front and level == 2:
+                    self.front_heading(text)
+                    if key == CONTENTS_HEADING:
+                        add_toc_field(self.doc)
+                        self.skip_until_level = level
                     i += 1
                     continue
 
-                if re.match(r"^PART\s", text):
-                    self.doc.add_page_break()
+                if build.is_part(text):
+                    if self.front:
+                        number_section(self.doc.add_section(WD_SECTION.NEW_PAGE), "decimal", 1)
+                        self.front = False
+                    else:
+                        self.doc.add_page_break()
                     h = self.doc.add_heading(level=min(level, 9))
                     h.alignment = WD_ALIGN_PARAGRAPH.CENTER
                     add_inline(h, text)
@@ -306,7 +436,7 @@ class DocxBuilder(object):
                     # divider, which already put the chapter on a fresh page
                     # (.part-title + h1 { break-before: avoid }).
                     prev = blocks[i - 1] if i > 0 else (None, None)
-                    after_part = prev[0] == "h" and re.match(r"^PART\s", prev[1][1])
+                    after_part = prev[0] == "h" and build.is_part(prev[1][1])
                     if not after_part:
                         self.doc.add_page_break()
 
@@ -317,21 +447,17 @@ class DocxBuilder(object):
                 if level == 1:
                     for run in h.runs:
                         set_letter_spacing(run, 0.15)   # 0.01em at 15pt
-                if key in SKIP_FOLIO_HEADINGS:
-                    if key != "vii. table of contents":
-                        note = self.doc.add_paragraph()
-                        note.add_run(
-                            "Captions appear in place throughout the text. Word's Navigation "
-                            "Pane, or References ▸ Insert Table of Figures, gives an "
-                            "interactive list; the page numbers in the printed PDF do not carry "
-                            "over here, since this file paginates differently."
-                        ).italic = True
-                    self.skip_until_level = level
                 i += 1
                 continue
 
             if kind == "p":
-                add_inline(self.doc.add_paragraph(), payload)
+                p = self.doc.add_paragraph()
+                add_inline(p, payload)
+                if self.on_signature_page:
+                    p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+                    p.paragraph_format.space_after = Pt(24)
+                    for run in p.runs:
+                        run.font.size = Pt(13)
             elif kind == "table":
                 add_table(self.doc, payload)
             elif kind == "fence":
@@ -406,26 +532,26 @@ def new_document():
     section = document.sections[0]
     section.page_width = Mm(210)
     section.page_height = Mm(297)
-    section.top_margin = Mm(20)
-    section.bottom_margin = Mm(22)
-    section.left_margin = Mm(18)
-    section.right_margin = Mm(18)
+    section.top_margin = Mm(15)
+    section.bottom_margin = Mm(17)
+    section.left_margin = Mm(15)
+    section.right_margin = Mm(15)
 
     normal = document.styles["Normal"]
     normal.font.name = "Times New Roman"
-    normal.font.size = Pt(11)
+    normal.font.size = Pt(BODY_PT)
     normal.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
-    normal.paragraph_format.line_spacing = 1.42
-    normal.paragraph_format.space_after = Pt(6.8)
+    normal.paragraph_format.line_spacing = 1.0
+    normal.paragraph_format.space_after = Pt(4)
 
     # (size, bold, italic, space_before, space_after) per ieee-print.css:
     # h1..h4 share font-weight: bold, margin: 0 0 0.5em, overridden per level below.
     heading_rules = {
-        0: (20, True, False, None, None),
-        1: (15, True, False, None, Pt(21)),
-        2: (11.5, True, False, Pt(18.4), Pt(5.75)),
-        3: (11, True, True, Pt(13.2), Pt(5.5)),
-        4: (11, False, True, Pt(11), Pt(5.5)),
+        0: (25, True, False, None, None),
+        1: (14, True, False, Pt(0), Pt(10)),
+        2: (BODY_PT, True, False, Pt(9), Pt(3)),
+        3: (10.5, True, True, Pt(7), Pt(2.5)),
+        4: (10.5, False, True, Pt(6), Pt(2.5)),
     }
     for level, (size, bold, italic, space_before, space_after) in heading_rules.items():
         style_name = "Title" if level == 0 else "Heading %d" % level
@@ -442,7 +568,7 @@ def new_document():
 
     if "Intense Quote" in document.styles:
         quote = document.styles["Intense Quote"]
-        quote.font.size = Pt(10.5)
+        quote.font.size = Pt(BODY_PT)
 
     return document
 

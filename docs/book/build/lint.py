@@ -263,7 +263,7 @@ def front_matter_lists(front_path, caps):
     return problems
 
 
-ABSTRACT = re.compile(r"##\s+[iv]+\.\s+Abstract\s*\n(.*?)\n\*\*Word count:\*\*\s*([\d,]+)", re.S)
+ABSTRACT = re.compile(r"##\s+Abstract\s*\n(.*?)\n\*\*Word count:\*\*\s*([\d,]+)", re.S)
 WORD = re.compile(r"[A-Za-z0-9]")
 
 
@@ -392,6 +392,98 @@ def repository_counts(paths):
                     if quoted != actual:
                         problems.append((path, number,
                                           "quotes %d %ss; the tree gives %d" % (quoted, kind, actual)))
+    return problems
+
+
+# Totals of the code's own structures. A smaller number is a part of a set
+# ("six controllers"), so only a count above the floor is compared.
+STRUCTURE_FLOOR = 30
+_COUNT = r"\b(\d[\d,]*|[A-Za-z]+(?:[\s-]+[A-Za-z]+){0,5}?)[\s-]+"
+STRUCTURE_NOUNS = [
+    ("entity set", r"(?:mapped\s+)?entit(?:ies|y\s+sets)\b"
+                   r"|(?:public\s+)?`(?:public\s+)?DbSet(?:<[^`]*>)?`\s+propert(?:ies|y)"),
+    ("controller", r"(?:API\s+)?controllers?\b(?:\s+files)?"),
+    ("endpoint", r"(?:HTTP\s+|API\s+)?(?:endpoints?|route\s+attributes)\b"),
+    ("enum", r"(?:domain\s+)?(?:enums|enumerations)\b"),
+    ("configuration class", r"(?:entity\s+|Fluent\s+API\s+)?configuration\s+classes\b"),
+    ("migration", r"(?:PgSql\s+|schema\s+)?migrations\b"),
+]
+STRUCTURE_RE = [(kind, re.compile(_COUNT + "(?:" + noun + ")", re.I)) for kind, noun in STRUCTURE_NOUNS]
+
+# Counts the text gives with their own date, because other figures are worked out from them.
+DATED_COUNTS = {
+    "03-requirements.md": {("controller", 45)},
+    "11-project-management.md": {("endpoint", 432), ("endpoint", 249), ("endpoint", 183)},
+    "12-results.md": {("endpoint", 432)},
+}
+
+
+def _trailing_number(phrase):
+    """The number a phrase ends in: 71 for "the seventy-one", None for "most of the"."""
+    if phrase[0].isdigit():
+        return int(phrase.replace(",", ""))
+    words = re.split(r"[\s-]+", phrase)
+    for start in range(len(words)):
+        if words[start].lower() != "and":
+            value = _words_to_int(" ".join(words[start:]))
+            if value is not None:
+                return value
+    return None
+
+
+def structure_drift(text, counts, allowed=()):
+    """(line, kind, quoted, actual) for each structure total in text that the tree disagrees with."""
+    found = []
+    for kind, pattern in STRUCTURE_RE:
+        for match in pattern.finditer(text):
+            quoted = _trailing_number(match.group(1))
+            if quoted is None or quoted <= STRUCTURE_FLOOR or quoted == counts.get(kind):
+                continue
+            if counts.get(kind) is None or (kind, quoted) in allowed:
+                continue
+            found.append((text.count("\n", 0, match.start(1)) + 1, kind, quoted, counts[kind]))
+    return sorted(found)
+
+
+def structure_counts():
+    """The live totals, taken from the source files."""
+    root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..")
+
+    def sources(*parts):
+        for folder, _, names in os.walk(os.path.join(root, *parts)):
+            for name in names:
+                if name.endswith(".cs") and not {"bin", "obj"} & set(re.split(r"[\\/]", folder)):
+                    yield name, os.path.join(folder, name)
+
+    def matches(pattern, *parts):
+        total = 0
+        for _, path in sources(*parts):
+            with io.open(path, encoding="utf-8-sig") as fh:
+                total += len(re.findall(pattern, fh.read(), re.M))
+        return total
+
+    return {
+        "entity set": matches(r"public DbSet<", "GHCAA.Infrastructure", "Data"),
+        "controller": sum(name.endswith("Controller.cs")
+                          for name, _ in sources("GHCAA.API", "Controllers")),
+        "endpoint": matches(r"\[Http(?:Get|Post|Put|Delete|Patch)", "GHCAA.API", "Controllers"),
+        "enum": matches(r"^\s*public enum ", "GHCAA.Domain"),
+        "configuration class": matches(r"IEntityTypeConfiguration<", "GHCAA.Infrastructure"),
+        "migration": sum(bool(re.match(r"\d{14}_", name)) and not name.endswith(".Designer.cs")
+                         for name, _ in sources("GHCAA.Infrastructure", "Data", "Migrations")),
+    }
+
+
+def structure_totals(paths):
+    """Code structure totals quoted anywhere in the book, figures and tables included."""
+    counts = structure_counts()
+    problems = []
+    for path in paths:
+        with io.open(path, encoding="utf-8") as fh:
+            text = fh.read()
+        allowed = DATED_COUNTS.get(os.path.basename(path), ())
+        for line, kind, quoted, actual in structure_drift(text, counts, allowed):
+            problems.append((path, line, "quotes %d for %s; the tree gives %d" % (quoted, kind, actual)))
     return problems
 
 
@@ -562,7 +654,7 @@ def run(paths, front_path):
         "forward references": forward_references(paths, caps),
         "front-matter lists": front_matter_lists(front_path, caps),
         "placeholders": placeholders(paths),
-        "repository counts": repository_counts(paths),
+        "repository counts": repository_counts(paths) + structure_totals(paths),
         "captions": caps,
     }
 

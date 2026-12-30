@@ -502,8 +502,8 @@ trace shared behaviour across all clients, keep boundaries clear, treat security
 requirements, and verify with repository checks.
 
 There are twenty-one spec folders. Spec 001 is the index. Specs 002 to 011 each cover one feature or
-change. Specs 012 to 020 are as-built domain specs that place each of the 45 API controllers in
-exactly one spec (Table 3.5). Each follows the template: prioritised user stories, edge cases,
+change. Specs 012 to 020 are as-built domain specs that placed each of the 50 API controllers in the
+code on 26 September 2026 in exactly one spec (Table 3.5). Each follows the template: prioritised user stories, edge cases,
 requirements in the "shall" form numbered locally from FR-001, entities and success criteria, plus an
 Evidence table mapping each requirement to its code and test and a Gaps section listing every
 requirement with no test. The local numbers are not the FR-1 to FR-55 of §3.3.

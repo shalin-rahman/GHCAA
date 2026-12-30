@@ -170,9 +170,19 @@ namespace GHCAA.Infrastructure.Data
 
         private static async Task ResetIdentitySequenceAsync(ApplicationDbContext context, string tableName, CancellationToken ct)
         {
+            if (string.IsNullOrWhiteSpace(tableName)
+                || !(char.IsLetter(tableName[0]) || tableName[0] == '_')
+                || tableName.Skip(1).Any(c => !(char.IsLetterOrDigit(c) || c == '_')))
+            {
+                throw new ArgumentException($"Invalid PostgreSQL table name: {tableName}", nameof(tableName));
+            }
+
+            // PostgreSQL identifiers cannot be parameters. The validation above keeps this identifier safe.
+#pragma warning disable EF1003
             await context.Database.ExecuteSqlRawAsync(
                 $"SELECT setval(pg_get_serial_sequence('\"{tableName}\"', 'Id'), " +
                 $"(SELECT COALESCE(MAX(\"Id\"), 1) FROM \"{tableName}\"));", ct);
+#pragma warning restore EF1003
         }
 
         private static void WarnAboutUnregisteredDemoDataFiles(string? realDataDirectory, ILogger logger)

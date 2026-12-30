@@ -6,7 +6,7 @@ $sqlPath = Join-Path $PSScriptRoot "fix-local-test-passwords.sql"
 
 dotnet build "$repoRoot\GHCAA.API\GHCAA.API.csproj" -v q | Out-Null
 $npgsqlDll = Get-ChildItem -Path "$repoRoot\GHCAA.API\bin" -Recurse -Filter "Npgsql.dll" |
-    Where-Object { $_.FullName -match "net9" } | Select-Object -First 1
+    Where-Object { $_.FullName -match "net11" } | Select-Object -First 1
 
 if (-not $npgsqlDll) { throw "Npgsql.dll not found after build." }
 

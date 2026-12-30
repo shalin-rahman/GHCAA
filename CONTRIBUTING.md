@@ -4,7 +4,7 @@ This file covers how changes get into the repository.
 
 ## Before you start
 
-- You need the .NET 9 SDK and Node.js 22+. Flutter is needed only for the mobile app.
+- You need the .NET 11 SDK and Node.js 22+. Flutter is needed only for the mobile app.
 - Check [open issues](https://github.com/shalin-rahman/GHCAA/issues) so you do not repeat work.
 - For anything larger than a small fix, open an issue first and describe the problem.
 - Local setup is in the [README](README.md#getting-started).
