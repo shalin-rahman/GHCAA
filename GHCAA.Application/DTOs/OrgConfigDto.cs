@@ -27,11 +27,12 @@ namespace GHCAA.Application.DTOs
     public record ElectionSettingsDto
     {
         public bool AdminKeepsControlAfterHandover { get; init; } = false;
-        // EmergencyRevoke, DecideRecount and ExtendPolling are left out because they always need a second person and cannot be switched off here.
+        // EmergencyRevoke, DecideRecount, ExtendPolling and DeclareUncontested are left out because they always need a second person and cannot be switched off here.
         public List<string> TwoPersonActions { get; init; } = Enum.GetNames<Enums.ElectionApprovalAction>()
             .Where(n => n != nameof(Enums.ElectionApprovalAction.EmergencyRevoke)
                 && n != nameof(Enums.ElectionApprovalAction.DecideRecount)
-                && n != nameof(Enums.ElectionApprovalAction.ExtendPolling)).ToList();
+                && n != nameof(Enums.ElectionApprovalAction.ExtendPolling)
+                && n != nameof(Enums.ElectionApprovalAction.DeclareUncontested)).ToList();
         // Decision 1: off by default, an emergency switch only.
         public bool SuperAdminActsAlone { get; init; } = false;
         public int ApprovalExpiryHours { get; init; } = 48;

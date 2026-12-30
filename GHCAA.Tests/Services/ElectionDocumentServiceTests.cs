@@ -99,6 +99,18 @@ public sealed class ElectionDocumentServiceTests : TestBase
     }
 
     [Test]
+    public async Task ER27_UnopposedSeat_ShowsNoAbstentions()
+    {
+        _context.Ballots.Add(new Ballot { Id = Guid.NewGuid(), ElectionId = _election.Id });
+        _context.ElectionResults.Add(new ElectionResult { ElectionId = _election.Id, ElectionSeatId = _seat.Id, NominationId = _first.Id, IsElected = true });
+        await _context.SaveChangesAsync();
+
+        var tables = await _service.LoadTablesAsync(_election.Id, "ER-27");
+
+        tables[1].Rows.Select(r => string.Join(":", r)).Should().Equal("Alice Candidate:0", "Abstain:0");
+    }
+
+    [Test]
     public async Task ER27_CarriesPerCandidateCounts()
     {
         // Three ballots: one spoiled, one for Alice, one that left the seat empty.
@@ -232,6 +244,27 @@ public sealed class ElectionDocumentServiceTests : TestBase
         rows["Olly Official"][1].Should().Be("Not a member");
         rows["Olly Official"][3].Should().Be("Not yet");
         rows["Cara Commissioner"][3].Should().NotBe("Not yet");
+    }
+
+    [Test]
+    [Category("FR-39")]
+    public async Task ER24_PrintsApprovedPaperCounts()
+    {
+        var entered = await AddUserAsync("paper-entry");
+        var paper = new ElectionPaperCount { ElectionId = _election.Id, Issued = 20, Unused = 6, Spoiled = 2, EnteredByUserId = entered, EnteredAt = DateTime.UtcNow };
+        _context.ElectionPaperCounts.Add(paper);
+        await _context.SaveChangesAsync();
+        (await _service.LoadTablesAsync(_election.Id, "ER-24"))[0].Rows.Select(r => r[0]).Should().NotContain("Paper ballots issued");
+
+        paper.ApprovedByUserId = await AddUserAsync("paper-approve");
+        paper.ApprovedAt = DateTime.UtcNow;
+        await _context.SaveChangesAsync();
+        var closing = (await _service.LoadTablesAsync(_election.Id, "ER-24"))[0].Rows.ToDictionary(r => r[0], r => r[1]);
+
+        closing["Paper ballots issued"].Should().Be("20");
+        closing["Paper ballots used"].Should().Be("12");
+        closing["Paper ballots unused"].Should().Be("6");
+        closing["Paper ballots spoiled"].Should().Be("2");
     }
 
     // 37.14p. ER-23 and ER-24 carry the stored poll facts. ER-24 counts every ballot, spoiled ones too.

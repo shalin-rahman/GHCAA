@@ -150,6 +150,9 @@ public sealed class ElectionService(ApplicationDbContext db, ILogger<ElectionSer
         if (phase == ElectionPhase.Counting && DateTime.UtcNow < e.PollingClosesOn) return false;
         // Spec 023 FR-008: only DeclareAsync may declare, so the ECMember rows are always written.
         if (phase == ElectionPhase.Declared) return false;
+        // With every seat unopposed or vacant a ballot has nothing on it, and only the candidate list
+        // can be declared without a poll, so the election must not move past it.
+        if (phase == ElectionPhase.Campaign && !await HasContestedSeatAsync(id, ct)) return false;
         if (phase == ElectionPhase.CandidateList) await SetBallotOrderAsync(id, ct);
         var from = e.Phase;
         e.Phase = phase;
@@ -680,11 +683,28 @@ public sealed class ElectionService(ApplicationDbContext db, ILogger<ElectionSer
 
     public async Task<(IReadOnlyList<ElectionResultDto>? Results, string? Error)> CountAsync(int id, string? privateKeyPkcs8Base64, CancellationToken ct = default)
     {
+        // Shares the paper count gate, so the figures cannot change between the approval check and the results.
+        var gate = PaperCountLocks.GetOrAdd(id, _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync(ct);
+        try
+        {
+            return await CountLockedAsync(id, privateKeyPkcs8Base64, ct);
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    private async Task<(IReadOnlyList<ElectionResultDto>? Results, string? Error)> CountLockedAsync(int id, string? privateKeyPkcs8Base64, CancellationToken ct)
+    {
         var e = await _db.Elections.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
         if (e == null || e.Phase != ElectionPhase.Counting) return (null, "not-counting");
 
         var stored = await StoredResultsAsync(id, ct);
         if (stored.Count != 0) return (stored, null);
+        if (await _db.ElectionPaperCounts.AnyAsync(x => x.ElectionId == id && x.ApprovedAt == null, ct))
+            return (null, Elections.Replies.PaperCountUnapproved);
         if (string.IsNullOrWhiteSpace(privateKeyPkcs8Base64) || e.BallotKeyFingerprint == null) return (null, "no-key");
 
         using var rsa = RSA.Create();
@@ -776,16 +796,55 @@ public sealed class ElectionService(ApplicationDbContext db, ILogger<ElectionSer
         if (e == null || e.Phase != ElectionPhase.Counting) return false;
         var results = await StoredResultsAsync(id, ct);
         if (results.Count == 0) return false;
+        return await DeclareFromAsync(e, ElectionPhase.Counting, results, storeResults: false, ct);
+    }
+
+    public async Task<bool> DeclareUncontestedAsync(int id, CancellationToken ct = default)
+    {
+        var e = await _db.Elections.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (e == null || e.Phase != ElectionPhase.CandidateList) return false;
+        if (await HasOpenNominationsAsync(id, ct)) return false;
+        var accepted = await AcceptedBySeatAsync(id, ct);
+        // No accepted candidate at all is allowed: every seat stays vacant until a by-election.
+        if (accepted.Any(x => x.Count() > 1) || !await _db.ElectionSeats.AnyAsync(x => x.ElectionId == id, ct)) return false;
+        var results = accepted.OrderBy(x => x.Key)
+            .Select(x => new ElectionResultDto(x.Key, x.Single(), 0, IsElected: true, IsTie: false, IsUnopposed: true)).ToList();
+        return await DeclareFromAsync(e, ElectionPhase.CandidateList, results, storeResults: true, ct);
+    }
+
+    public async Task<bool> HasContestedSeatAsync(int id, CancellationToken ct = default) =>
+        (await AcceptedBySeatAsync(id, ct)).Any(x => x.Count() > 1);
+
+    // A seat still taking late filings, or a late filing not yet decided, can still become contested.
+    public async Task<bool> HasOpenNominationsAsync(int id, CancellationToken ct = default)
+    {
+        var now = DateTime.UtcNow;
+        return await _db.ElectionSeats.AnyAsync(x => x.ElectionId == id && x.NominationsReopenedUntil > now, ct)
+            || await _db.Nominations.AnyAsync(x => x.ElectionId == id && x.Status == NominationStatus.Submitted
+                && x.SubmittedAt <= x.ElectionSeat!.NominationsReopenedUntil, ct)
+            // With nobody accepted, an undecided filing means scrutiny is not done, not that the seats are vacant.
+            || !await _db.Nominations.AnyAsync(x => x.ElectionId == id && x.Status == NominationStatus.Accepted, ct)
+                && await _db.Nominations.AnyAsync(x => x.ElectionId == id && x.Status == NominationStatus.Submitted, ct);
+    }
+
+    private async Task<ILookup<int, int>> AcceptedBySeatAsync(int electionId, CancellationToken ct) =>
+        (await _db.Nominations.AsNoTracking().Where(x => x.ElectionId == electionId && x.Status == NominationStatus.Accepted)
+            .Select(x => new { x.Id, x.ElectionSeatId }).ToListAsync(ct))
+        .ToLookup(x => x.ElectionSeatId, x => x.Id);
+
+    private async Task<bool> DeclareFromAsync(Election e, ElectionPhase from, IReadOnlyList<ElectionResultDto> results, bool storeResults, CancellationToken ct)
+    {
+        var id = e.Id;
 
         // The phase is claimed with a conditional update, so two declares at once cannot both
-        // write the committee. The loser waits on the row, then finds it no longer in Counting.
+        // write the committee. The loser waits on the row, then finds the phase has moved on.
         // Leaving without a commit rolls the claim back. The approval service already holds a
         // transaction when it calls this, and EF refuses a nested one, so that one is joined
         // and its owner commits or rolls back.
         var ownsTransaction = _db.Database.CurrentTransaction == null;
         await using var transaction = ownsTransaction ? await _db.Database.BeginTransactionAsync(ct) : null;
         var declaredOn = DateTime.UtcNow;
-        var claimed = await _db.Elections.Where(x => x.Id == id && x.Phase == ElectionPhase.Counting)
+        var claimed = await _db.Elections.Where(x => x.Id == id && x.Phase == from)
             .ExecuteUpdateAsync(s => s
                 .SetProperty(x => x.Phase, ElectionPhase.Declared)
                 .SetProperty(x => x.DeclaredOn, declaredOn), ct);
@@ -826,6 +885,15 @@ public sealed class ElectionService(ApplicationDbContext db, ILogger<ElectionSer
                 throw new RequestConflictException($"Nothing was declared. {who ?? "A winner"} could not join the committee: {ex.Message} Fix that, then declare again.");
             }
         }
+        // Nobody voted in an uncontested election, so its result rows are written here and not by the count.
+        if (storeResults)
+            _db.ElectionResults.AddRange(results.Select(r => new ElectionResult
+            {
+                ElectionId = id,
+                ElectionSeatId = r.ElectionSeatId,
+                NominationId = r.NominationId,
+                IsElected = true,
+            }));
         await SetAppointmentExpiryAsync(id, declaredOn, ct);
         await _audit.AppendAsync(id, Elections.AuditActions.Declared, null, new { elected = results.Count(x => x.IsElected) }, ct);
         try
@@ -841,6 +909,69 @@ public sealed class ElectionService(ApplicationDbContext db, ILogger<ElectionSer
             return false;
         }
         return true;
+    }
+
+    // Queues callers within one process. Across processes the tokens on the row catch the clash.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<int, SemaphoreSlim> PaperCountLocks = new();
+
+    public async Task<PaperCountDto?> GetPaperCountAsync(int id, CancellationToken ct = default) =>
+        await _db.ElectionPaperCounts.AsNoTracking().Where(x => x.ElectionId == id).OrderByDescending(x => x.Id)
+            .Select(x => new PaperCountDto(x.Issued, x.Unused, x.Spoiled, x.EnteredByUserId, x.EnteredAt, x.ApprovedByUserId, x.ApprovedAt))
+            .FirstOrDefaultAsync(ct);
+
+    public async Task<(bool Success, string? Error)> RecordPaperCountAsync(int electionId, int issued, int unused, int spoiled, int actorUserId, CancellationToken ct = default)
+    {
+        // Subtracting avoids the overflow that adding two large parts would give.
+        if (issued < 0 || unused < 0 || spoiled < 0 || unused > issued || spoiled > issued - unused)
+            return (false, Elections.Replies.Invalid);
+        return await ChangePaperCountAsync(electionId, ct, async row =>
+        {
+            if (row?.ApprovedAt != null) return Elections.Replies.AlreadyRecorded;
+            if (row == null) _db.ElectionPaperCounts.Add(row = new ElectionPaperCount { ElectionId = electionId });
+            (row.Issued, row.Unused, row.Spoiled, row.EnteredByUserId, row.EnteredAt) = (issued, unused, spoiled, actorUserId, DateTime.UtcNow);
+            await _audit.AppendAsync(electionId, Elections.AuditActions.PaperCountRecorded, actorUserId, new { issued, unused, spoiled }, ct);
+            return null;
+        });
+    }
+
+    public Task<(bool Success, string? Error)> ApprovePaperCountAsync(int electionId, SavePaperCountRequest seen, int actorUserId, CancellationToken ct = default) =>
+        ChangePaperCountAsync(electionId, ct, async row =>
+        {
+            if (row == null || row.ApprovedAt != null) return Elections.Replies.NothingToApprove;
+            if (row.EnteredByUserId == actorUserId) return Elections.Replies.SamePerson;
+            // The entry may have been replaced since the approver read it.
+            if ((row.Issued, row.Unused, row.Spoiled) != (seen.Issued, seen.Unused, seen.Spoiled)) return Elections.Replies.PaperCountChanged;
+            (row.ApprovedByUserId, row.ApprovedAt) = (actorUserId, DateTime.UtcNow);
+            await _audit.AppendAsync(electionId, Elections.AuditActions.PaperCountApproved, actorUserId, new { row.Issued, row.Unused, row.Spoiled }, ct);
+            return null;
+        });
+
+    private async Task<(bool Success, string? Error)> ChangePaperCountAsync(int electionId, CancellationToken ct, Func<ElectionPaperCount?, Task<string?>> change)
+    {
+        var gate = PaperCountLocks.GetOrAdd(electionId, _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync(ct);
+        try
+        {
+            var e = await _db.Elections.AsNoTracking().FirstOrDefaultAsync(x => x.Id == electionId, ct);
+            if (e == null) return (false, Elections.Replies.NotFound);
+            if (e.Phase is not (ElectionPhase.Polling or ElectionPhase.Counting)) return (false, Elections.Replies.WrongPhase);
+            // Once the votes are counted the paper figures are fixed.
+            if (await _db.ElectionResults.AnyAsync(x => x.ElectionId == electionId, ct)) return (false, Elections.Replies.AlreadyRecorded);
+            var row = await _db.ElectionPaperCounts.Where(x => x.ElectionId == electionId).OrderByDescending(x => x.Id).FirstOrDefaultAsync(ct);
+            var error = await change(row);
+            if (error != null) return (false, error);
+            await _audit.SaveAsync(ct);
+            return (true, null);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            _db.ChangeTracker.Clear();
+            return (false, Elections.Replies.PaperCountChanged);
+        }
+        finally
+        {
+            gate.Release();
+        }
     }
 
     // One caller at a time per election, so a double click cannot write the record twice.
@@ -889,10 +1020,15 @@ public sealed class ElectionService(ApplicationDbContext db, ILogger<ElectionSer
             appointment.ExpiresAt = ends;
     }
 
-    private Task<List<ElectionResultDto>> StoredResultsAsync(int id, CancellationToken ct) =>
-        _db.ElectionResults.AsNoTracking().Where(x => x.ElectionId == id)
+    // Unopposed is not stored. It is a seat with one accepted nomination.
+    private async Task<List<ElectionResultDto>> StoredResultsAsync(int id, CancellationToken ct)
+    {
+        var rows = await _db.ElectionResults.AsNoTracking().Where(x => x.ElectionId == id)
             .OrderBy(x => x.ElectionSeatId).ThenBy(x => x.NominationId)
-            .Select(x => new ElectionResultDto(x.ElectionSeatId, x.NominationId, x.VoteCount, x.IsElected, x.IsTie)).ToListAsync(ct);
+            .Select(x => new ElectionResultDto(x.ElectionSeatId, x.NominationId, x.VoteCount, x.IsElected, x.IsTie, false)).ToListAsync(ct);
+        var accepted = await AcceptedBySeatAsync(id, ct);
+        return rows.Select(x => x with { IsUnopposed = accepted[x.ElectionSeatId].Count() == 1 }).ToList();
+    }
 
     // Every accepted candidate gets a row, with zero when nobody chose them, so a stored result
     // always shows the count has run.
@@ -948,14 +1084,15 @@ public sealed class ElectionService(ApplicationDbContext db, ILogger<ElectionSer
         if (request?.Seats == null) return false;
         var places = seats.ToDictionary(x => x.Id, x => Math.Max(1, x.SeatCount));
         var acceptedBySeat = accepted.ToLookup(x => x.SeatId, x => x.Id);
-        // Every seat with a candidate must be on the ballot, even if left blank. A seat with no
-        // accepted candidate never reaches the voter's screen, so it may be left out.
-        var contested = places.Keys.Where(x => acceptedBySeat[x].Any()).ToList();
+        // Every seat with a choice to make must be on the ballot, even if left blank. A vacant or
+        // unopposed seat never reaches the voter's screen.
+        var contested = places.Keys.Where(x => acceptedBySeat[x].Count() > 1).ToList();
         if (contested.Count == 0 || contested.Any(x => !request.Seats.Any(s => s?.ElectionSeatId == x))) return false;
         var seen = new HashSet<int>();
         foreach (var entry in request.Seats)
         {
             if (entry?.NominationIds == null || !places.TryGetValue(entry.ElectionSeatId, out var seatCount) || !seen.Add(entry.ElectionSeatId)) return false;
+            if (acceptedBySeat[entry.ElectionSeatId].Count() == 1) return false;
             if (entry.NominationIds.Count > seatCount || entry.NominationIds.Distinct().Count() != entry.NominationIds.Count) return false;
             if (entry.NominationIds.Any(n => !acceptedBySeat[entry.ElectionSeatId].Contains(n))) return false;
         }
@@ -1030,8 +1167,8 @@ public sealed class ElectionService(ApplicationDbContext db, ILogger<ElectionSer
         // the order existed. They sort after any ordered row, by name.
         var bySeat = candidates.OrderBy(x => x.BallotOrder ?? int.MaxValue)
             .ThenBy(x => x.FullName, StringComparer.OrdinalIgnoreCase).ToLookup(x => x.ElectionSeatId);
-        // A seat with no accepted candidate is not on the paper (see IsWholeBallotValid).
-        var seats = e.Seats.Where(s => bySeat[s.Id].Any()).OrderBy(s => s.EcPosition?.DisplayOrder ?? s.Position).ThenBy(s => s.Id)
+        // A vacant or unopposed seat is not on the paper (see IsWholeBallotValid).
+        var seats = e.Seats.Where(s => bySeat[s.Id].Count() > 1).OrderBy(s => s.EcPosition?.DisplayOrder ?? s.Position).ThenBy(s => s.Id)
             .Select(s => new BallotSeatViewDto(s.Id, SeatTitle(s), Math.Max(1, s.SeatCount),
                 bySeat[s.Id].Select(c => new BallotCandidateDto(c.Id, c.FullName, c.Photo, c.Statement)).ToArray()))
             .ToArray();
@@ -1119,10 +1256,11 @@ public sealed class ElectionService(ApplicationDbContext db, ILogger<ElectionSer
         var bySeat = results.ToLookup(x => x.ElectionSeatId);
         var seats = e.Seats.Where(s => bySeat[s.Id].Any()).OrderBy(s => s.EcPosition?.DisplayOrder ?? s.Position).ThenBy(s => s.Id)
             .Select(s => new PublicSeatResultDto(s.Id, SeatTitle(s), Math.Max(1, s.SeatCount),
-                valid - ballotsPerSeat.GetValueOrDefault(s.Id),
+                bySeat[s.Id].First().IsUnopposed ? 0 : valid - ballotsPerSeat.GetValueOrDefault(s.Id),
                 bySeat[s.Id].OrderByDescending(r => r.VoteCount).ThenBy(r => names.GetValueOrDefault(r.NominationId))
                     .Select(r => new PublicCandidateResultDto(r.NominationId, names.GetValueOrDefault(r.NominationId) ?? string.Empty, r.VoteCount, r.IsElected, r.IsTie))
-                    .ToArray()))
+                    .ToArray(),
+                bySeat[s.Id].First().IsUnopposed))
             .ToArray();
         return new PublicElectionResultsDto(e.Id, e.Title, e.Phase, e.DeclaredOn, eligible, cast, spoiled, seats);
     }

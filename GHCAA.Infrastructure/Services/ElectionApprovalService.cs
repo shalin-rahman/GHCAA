@@ -170,6 +170,15 @@ public sealed class ElectionApprovalService(
         // 37.12w. Nobody is asked to approve polling while a readiness item is unmet.
         if (action == ElectionApprovalAction.OpenPolling && !await IsReadyForPollingAsync(electionId, ct))
             return (false, Constants.Elections.Replies.PollingNotReady, null);
+        if (action == ElectionApprovalAction.DeclareUncontested)
+        {
+            if (election.Phase != ElectionPhase.CandidateList)
+                return (false, "not-ready", null);
+            if (await elections.HasContestedSeatAsync(electionId, ct))
+                return (false, Constants.Elections.Replies.SeatContested, null);
+            if (await elections.HasOpenNominationsAsync(electionId, ct))
+                return (false, Constants.Elections.Replies.NominationsOpen, null);
+        }
 
         var (payloadError, payload) = BuildPayload(action, newPublicKey, holderAppointmentIds);
         if (payloadError != null)
@@ -622,8 +631,8 @@ public sealed class ElectionApprovalService(
     private async Task<bool> NeedsSecondAsync(ElectionApprovalAction action, IReadOnlyCollection<string> roles)
     {
         var settings = (await orgConfig.GetConfigAsync()).Elections;
-        // A saved list from before DecideRecount existed must not let one person decide a recount.
-        var listed = action == ElectionApprovalAction.DecideRecount
+        // A saved list from before these actions existed must not let one person run them.
+        var listed = action is ElectionApprovalAction.DecideRecount or ElectionApprovalAction.DeclareUncontested
             || settings.TwoPersonActions.Contains(action.ToString(), StringComparer.OrdinalIgnoreCase);
         return listed
             && !(settings.SuperAdminActsAlone && roles.Contains(Constants.Roles.SuperAdmin));
@@ -702,6 +711,13 @@ public sealed class ElectionApprovalService(
                 // Declare also refuses when someone put members into the incoming period by hand.
                 // Say so, or the official sees "not ready" and cannot tell what to fix.
                 return await db.Elections.AnyAsync(x => x.Id == electionId && x.Phase == ElectionPhase.Counting
+                    && db.ECMembers.Any(m => m.ECPeriodId == x.ECPeriodId), ct) ? "period-has-members" : "not-ready";
+            case ElectionApprovalAction.DeclareUncontested:
+                // A candidate list can change between the request and the approval.
+                if (await elections.HasContestedSeatAsync(electionId, ct)) return Constants.Elections.Replies.SeatContested;
+                if (await elections.HasOpenNominationsAsync(electionId, ct)) return Constants.Elections.Replies.NominationsOpen;
+                if (await elections.DeclareUncontestedAsync(electionId, ct)) return null;
+                return await db.Elections.AnyAsync(x => x.Id == electionId && x.Phase == ElectionPhase.CandidateList
                     && db.ECMembers.Any(m => m.ECPeriodId == x.ECPeriodId), ct) ? "period-has-members" : "not-ready";
             case ElectionApprovalAction.EmergencyRevoke:
                 // Runs only through ApproveEmergencyRevokeAsync.

@@ -40,7 +40,7 @@ IDs out of the active text (rule 9 in section 2).
   `python scripts/backlog_inventory.py --card <session or item id>` prints a card skeleton and
   the tracker entry.
 - **Next session:** S19 (88.4, verify member import counts on PostgreSQL). It needs a local PostgreSQL.
-  S18 closed 2026-12-30 and is not committed yet. Earlier sessions are committed, up to S17 on 2026-12-27;
+  S29 closed 2026-12-30 and is not committed yet. S18 and earlier sessions are committed;
   the progress log (section 12) has the order and evidence.
   Run the sequence in section 3 top to bottom. Do not skip ahead unless a card's "After" column is
   met and the owner asks.
@@ -163,7 +163,7 @@ summary text and link in sync with that card. Run top to bottom.
 | S26 | done 2026-12-17, see log | [Completed; see progress log](#12-progress-log) | | | | |
 | S27 | done 2026-12-23, see log | [Completed; see progress log](#12-progress-log) | | | | |
 | S28 | done 2026-12-23, see log | [Completed; see progress log](#12-progress-log) | | | | |
-| S29 | 37.1p (unopposed, paper counts) | [Handle unopposed seats and approved paper counts](#s29) | M | backend, security | | S28 |
+| S29 | done 2026-12-30, see log | [Completed; see progress log](#12-progress-log) | | | | |
 | S30 | 37.14f | [Add two-person election data purge](#s30) | M | backend, security | | S29 |
 | S31 | F5 web part 1 | [Build web readiness, key and polling controls](#s31) | M | web | | S30 |
 | S32 | F5 web part 2 | [Build web recount, conflict and purge workflows](#s32) | M | web | | S31 |
@@ -446,60 +446,6 @@ Tests carry the FR or NFR category of the tracker item (for example `[Category("
   always two-person, like `EmergencyRevoke`. (b) The election walkthrough accepts a nomination before
   consent. Default: add the consent step to the walkthrough in S32 and keep the rule.
 
-<a id="s29"></a>
-**S29 · 37.1p (unopposed, paper counts) · M · security**
-- Goal: a seat with one valid candidate is declared unopposed without a vote, an election with no
-  contested seat is declared through a two-person step, and paper ballot counts are entered, approved
-  and printed.
-- Before you start: S28 closed. `grep -rn "Unopposed\|ElectionPaperCount" GHCAA.Infrastructure/Services`
-  gives nothing.
-- Read (only these): `GetBallotAsync`, `GetSeatsAsync`, `CountAsync`, `StoredResultsAsync`,
-  `DeclareAsync`, `GetPublicResultsAsync` and `SetPhaseAsync` in `ElectionService.cs`; `ElectionResult`
-  and `ElectionSeat` in `Election.cs`; `PollOpenCloseTableAsync` and `PollRecordTableAsync` in
-  `ElectionDocumentService.cs`; `ElectionApprovalService.RunOrRequestAsync`; tracker entry 37.1p.
-- Change (only these files): `Enums.cs`, `Constants.cs`, `ElectionService.cs`, `IElectionService.cs`,
-  `ElectionDocumentService.cs`, `ElectionApprovalService.cs`, `ElectionDtos.cs`,
-  `AdminElectionsController.cs`, `ElectionsController.cs`; `ElectionServiceTests.cs`,
-  `ElectionDocumentServiceTests.cs`, `ElectionApprovalServiceTests.cs`; `docs/API_CONTRACT_REGISTRY.md`,
-  `docs/TODO.md`.
-- Do not touch: the tally of online ballots; the tie rule; the `ElectionResult` table shape (unopposed
-  is worked out, not stored: a seat is unopposed when it has one accepted nomination at CandidateList).
-- Steps:
-  1. `GetBallotAsync` leaves out a seat with exactly one accepted nomination. `CountAsync` writes a
-     result row for that candidate with `VoteCount = 0` and `IsElected = true`. Result DTOs and
-     `GetPublicResultsAsync` gain `IsUnopposed`. -> check: tests.
-  2. All seats unopposed or vacant: add `DeclareUncontested` to `ElectionApprovalAction` (at the end,
-     always two-person). On approval the election goes from CandidateList to Declared, writes the
-     result rows and runs the same winner assignment as `DeclareAsync` (S21). The route refuses when
-     any seat is contested. -> check: tests.
-  3. Paper counts: `RecordPaperCountAsync(electionId, issued, unused, spoiled, actorUserId, ct)`
-     (permission `Count`, phase Polling or Counting) refuses negative numbers and unused plus spoiled
-     above issued. `ApprovePaperCountAsync` (permission `Declare`, a different person) sets the
-     approver fields. A new entry replaces an unapproved one and is refused after approval. Each
-     writes an audit entry. -> check: tests.
-  4. `CountAsync` refuses to run when a paper count is entered and not approved. With none entered it
-     runs as today. -> check: tests.
-  5. `PollOpenCloseTableAsync` prints issued, used (issued minus unused minus spoiled), unused and
-     spoiled on the closing form (ER-24) when an approved count exists. -> check: document test.
-- Contract: `POST api/elections/{id}/paper-count` (body `{ issued, unused, spoiled }`, step-up) 204;
-  `POST api/elections/{id}/paper-count/approve` 204, 409 same person or nothing to approve;
-  `GET api/elections/{id}/paper-count`; `POST api/admin/elections/{id}/declare-uncontested` 202 with
-  the approval, 409 when a seat is contested. Result DTOs gain `isUnopposed`. Registry entry.
-- Tests: `ElectionServiceTests.cs` :: `Ballot_LeavesOutUnopposedSeat`, `Count_UnopposedSeat_ElectedWithZeroVotes`,
-  `PublicResults_MarkUnopposed`, `DeclareUncontested_ContestedSeat_Refused`,
-  `DeclareUncontested_NeedsSecondApprover`, `DeclareUncontested_AssignsWinnersLikeDeclare`,
-  `PaperCount_PartsAboveIssued_Refused`, `PaperCount_ApprovedBySamePerson_Refused`,
-  `PaperCount_ChangeAfterApproval_Refused`, `Count_UnapprovedPaperCount_Refused`;
-  `ElectionDocumentServiceTests.cs` :: `ER24_PrintsApprovedPaperCounts`.
-- Run: `dotnet test GHCAA.Tests/GHCAA.Tests.csproj --filter "FullyQualifiedName~ElectionServiceTests|FullyQualifiedName~ElectionDocumentServiceTests|FullyQualifiedName~ElectionApprovalServiceTests"`;
-  then `python scripts/ci-local.py --only backend` and `--only contract`.
-- Done when: the tests pass; one `security-reviewer` pass; 37.1p backend complete, PARTIAL until S32
-  and S33.
-- Stop and ask if: (a) the regulations ask for a confirming vote on an unopposed seat
-  (`docs/Elections/01-Election-Regulations.md`). Default: no vote, declared unopposed, as the tracker
-  says. (b) Paper votes must be added to the online tally. Default: no, the paper count is a
-  reconciliation record only and the tally stays online ballots.
-
 <a id="s30"></a>
 **S30 · 37.14f · M · security**
 - Goal: no job ever deletes election rows, and ballot data of an election declared more than ten
@@ -576,7 +522,8 @@ Tests carry the FR or NFR category of the tracker item (for example `[Category("
   5. Polling extension: a request form (hours, reason) shown in Polling with the `ChangePhase`
      permission, the count used and left, and the pending approval. -> check: spec.
   6. Paper counts: entry form with the `Count` permission, approve button with `Declare`, the sum
-     rule checked before the call. -> check: spec.
+     rule checked before the call. Approve sends the three figures on screen; on 409 reload them.
+     -> check: spec.
   7. Every action is hidden without its permission (`can(permission)`) and asks the confirm dialog
      before a step that cannot be undone. -> check: one "hidden without the permission" test each.
   8. Add each new or changed spec file to `WEB_SPECS`. Walkthrough: name holders at key set, confirm
@@ -4735,6 +4682,7 @@ brief asks for it.
 | 2026-12-27 | 88.5 follow-up, PARTIAL | Closed the S17 gaps. Unreadable dates, years and list values are cell errors, the import modal lists refused rows, and `ci-local.py` sets `ORG_PROFILE` and `DOTNET_ROLL_FORWARD` for the swagger step | `MemberImportService.cs` and its tests, import modal component, template and spec, `ci-local.py`, `docs/API_CONTRACT_REGISTRY.md`, `docs/TODO.md`, this file |
 | 2026-12-27 | 88.5 backend (S17), PARTIAL | `POST api/admin/members/import/preview` returns columns, rows and cell errors and writes nothing. Preview and import share one check, and import now refuses the whole file (400 `{ errors }`) when any row or payment has an error; before, it saved the good rows. `MemberImport` tests 49 of 49, backend tests 2406 passed and 1 skipped, contract 4 of 4 after adding the route to the swagger snapshot. ci-local backend 6 of 7: format-verify fails on CRLF line endings in 56 working-copy files, none of them changed here. Diff reviewed inline, no reviewer agent. Web still shows a generic message for the 400 until S18 | `MemberImportController.cs`, `IMemberImportService.cs`, `MemberImportService.cs`, `MemberImportDtos.cs`, import and authorization tests, `swagger.json`, authorization catalog, `docs/API_CONTRACT_REGISTRY.md`, `docs/TODO.md`, this file |
 | 2026-12-30 | 88.5 grid (S18), DONE | New `DataGridComponent` in `common/data-grid` marks each invalid cell and allows editing. The member import modal previews the file, rechecks after each edit, keeps Import disabled while errors remain and sends the edited rows as a csv. Web: type-check, 1250 of 1250 unit tests and build pass (Node 26 needs `NODE_OPTIONS=--no-experimental-webstorage`); the npm audit step fails on 30 advisories in existing packages. Browser check in light and dark with two bad cells, using stubbed API responses. | `common/data-grid/`, `member-import-modal`, `admin.service.ts`, `app.constants.ts` |
+| 2026-12-30 | 37.1p backend (S29), PARTIAL | A seat with one accepted nomination is elected unopposed and left off the ballot; an election with no contested seat is declared by two people; paper ballot counts are entered, approved by someone else and printed on the closing form. A code and security review found three faults, fixed with tests: every seat unopposed left the election stuck, paper counts could change after the count, and an uncontested declare ignored reopened nominations. `ci-local.py` backend (2436 passed, 1 skipped) and contract pass, run with a temporary .NET 9 SDK. The election walkthrough was updated and not run. Screens wait for S32 and S33. | `ElectionService.cs`, `ElectionsController.cs`, `AdminElectionsController.cs`, `ElectionApprovalService.cs`, `ElectionDocumentService.cs`, `docs/API_CONTRACT_REGISTRY.md` |
 <!-- backlog-check: on -->
 
 ## 13. History

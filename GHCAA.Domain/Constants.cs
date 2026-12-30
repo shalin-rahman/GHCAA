@@ -285,6 +285,11 @@ namespace GHCAA.Domain
                 // 37.14m. The recount window has no end date yet, or has not ended.
                 public const string RecountWindowOpen = "recount-window-open";
                 public const string WrongPhase = "wrong-phase";
+                public const string SeatContested = "seat-contested";
+                public const string NominationsOpen = "nominations-open";
+                public const string NothingToApprove = "nothing-to-approve";
+                public const string PaperCountUnapproved = "paper-not-approved";
+                public const string PaperCountChanged = "paper-changed";
                 public const string Invalid = "invalid";
                 // 37.14d. A per-election limit is above the OrgConfig default.
                 public const string LimitAboveDefault = "limit-above-default";
@@ -331,6 +336,8 @@ namespace GHCAA.Domain
                 public const string Counted = "Counted";
                 public const string Declared = "Declared";
                 public const string CountApproved = "CountApproved";
+                public const string PaperCountRecorded = "PaperCountRecorded";
+                public const string PaperCountApproved = "PaperCountApproved";
                 public const string EmergencyRevoke = "EmergencyRevoke";
                 public const string RulesChangeRefused = "RulesChangeRefused";
                 public const string RulesChangeUnlocked = "RulesChangeUnlocked";

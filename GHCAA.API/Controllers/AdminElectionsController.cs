@@ -98,6 +98,34 @@ public sealed class AdminElectionsController(IElectionService service, IElection
     public async Task<IActionResult> Publish(int id, CancellationToken ct)
         => await RunAsync(id, ElectionApprovalAction.Publish, "Election is not ready to publish.", ct);
 
+    /// <summary>37.1p: declares an election with no contested seat, without a poll. Always needs a second official (202).</summary>
+    [HttpPost("{id:int}/declare-uncontested")]
+    [GHCAA.API.Filters.RequireElectionPermission(ElectionPermission.Declare)]
+    public async Task<IActionResult> DeclareUncontested(int id, CancellationToken ct)
+    {
+        if (!int.TryParse(this.CurrentUserIdRaw(), out var userId))
+            return Unauthorized();
+        ElectionApprovalRunResult run;
+        try
+        {
+            run = await approvals.RunOrRequestAsync(id, ElectionApprovalAction.DeclareUncontested, userId, CallerRoles(), ct: ct);
+        }
+        catch (RequestConflictException ex)
+        {
+            return this.ProblemWithCode(ErrorCodes.CommitteeRefused, ex.Message, StatusCodes.Status409Conflict);
+        }
+        if (this.ApprovalReply(run) is { } reply) return reply;
+        return run.Error switch
+        {
+            null => Ok(),
+            Elections.Replies.NotFound => NotFound(),
+            Elections.Replies.SeatContested => Problem(detail: "At least one seat is contested, so the election has to go to a poll.", statusCode: StatusCodes.Status409Conflict),
+            Elections.Replies.NominationsOpen => Problem(detail: "A seat is still open for late nominations, or a late nomination has not been decided.", statusCode: StatusCodes.Status409Conflict),
+            "period-has-members" => Problem(detail: "The new committee period already has members. Remove them, then declare again.", statusCode: StatusCodes.Status409Conflict),
+            _ => Problem(detail: "Only an election at the candidate list, with at least one unopposed seat, can be declared this way.", statusCode: StatusCodes.Status400BadRequest),
+        };
+    }
+
     /// <summary>37.12y: asks to keep polling open for more hours. Always waits for a second official (202).</summary>
     [HttpPost("{id:int}/polling-extension")]
     [GHCAA.API.Filters.RequireElectionPermission(ElectionPermission.ChangePhase)]

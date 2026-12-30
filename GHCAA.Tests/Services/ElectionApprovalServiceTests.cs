@@ -68,6 +68,34 @@ public sealed class ElectionApprovalServiceTests : TestBase
     }
 
     [Test]
+    public async Task DeclareUncontested_NeedsSecondApprover()
+    {
+        // A saved list from before this action existed must not switch the second person off.
+        UseSettings(new ElectionSettingsDto { TwoPersonActions = [] });
+        (await _context.Elections.SingleAsync(x => x.Id == _election.Id)).Phase = ElectionPhase.CandidateList;
+        await _context.SaveChangesAsync();
+
+        var run = await _service.RunOrRequestAsync(_election.Id, ElectionApprovalAction.DeclareUncontested, _alice, Official);
+
+        run.Ran.Should().BeFalse();
+        run.Pending.Should().NotBeNull();
+        (await ReloadAsync()).Phase.Should().Be(ElectionPhase.CandidateList);
+    }
+
+    [Test]
+    public async Task DeclareUncontested_SeatStillReopened_NotRequested()
+    {
+        (await _context.Elections.SingleAsync(x => x.Id == _election.Id)).Phase = ElectionPhase.CandidateList;
+        _context.ElectionSeats.Add(new ElectionSeat { ElectionId = _election.Id, Position = EcPositionIds.President, NominationsReopenedUntil = DateTime.UtcNow.AddHours(1) });
+        await _context.SaveChangesAsync();
+
+        var run = await _service.RunOrRequestAsync(_election.Id, ElectionApprovalAction.DeclareUncontested, _alice, Official);
+
+        run.Error.Should().Be(Constants.Elections.Replies.NominationsOpen);
+        run.Pending.Should().BeNull();
+    }
+
+    [Test]
     public async Task TwoPersonStep_IsStored_AndDoesNotRun()
     {
         var run = await _service.RunOrRequestAsync(_election.Id, ElectionApprovalAction.Publish, _alice, Admin);

@@ -32,7 +32,7 @@ A ticked line means the tracker item is DONE. PARTIAL and TODO items stay untick
 
 - [x] T009 FR-018 and FR-019: multi-place seats and the stored tie rule (37.1o).
 - [ ] T010 FR-020, FR-021, FR-023 and FR-024: recount, candidate consent, spoiled ballots and
-  unopposed seats (37.1p, TODO).
+  unopposed seats (37.1p: backend done 2026-12-30, client screens in S32 and S33).
 - [ ] T035 FR-022: officer conflict check on nomination, candidate add, appointment and
   acceptance, with declared conflicts and stepping aside (37.16e, TODO).
 - [x] T011 FR-025: ER forms filled from stored records (37.1q). The later form work in 37.14m and

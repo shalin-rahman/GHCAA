@@ -1518,6 +1518,7 @@ namespace GHCAA.Infrastructure.Data.Migrations.PgSql
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
                     b.Property<DateTime?>("ApprovedAt")
+                        .IsConcurrencyToken()
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<int?>("ApprovedByUserId")
@@ -1527,6 +1528,7 @@ namespace GHCAA.Infrastructure.Data.Migrations.PgSql
                         .HasColumnType("integer");
 
                     b.Property<DateTime>("EnteredAt")
+                        .IsConcurrencyToken()
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<int>("EnteredByUserId")

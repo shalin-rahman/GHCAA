@@ -450,10 +450,57 @@ public sealed class ElectionsController(
             "integrity" => "The number of ballots, receipts and voters marked as voted do not match. Nothing was counted.",
             "unreadable" => "A sealed ballot could not be opened. Nothing was counted.",
             "not-recorded" => "The count could not be saved. Try again.",
+            Elections.Replies.PaperCountUnapproved => "Approve the paper ballot counts before counting.",
             _ => "The election is not in counting.",
         };
         return Problem(detail: detail, statusCode: StatusCodes.Status400BadRequest);
     }
+
+    /// <summary>37.1p: the paper ballot counts entered for this election, approved or not.</summary>
+    [HttpGet("{id:int}/paper-count")]
+    [Authorize(Policy = Policies.ElectionStaff)]
+    [GHCAA.API.Filters.RequireStepUp]
+    [GHCAA.API.Filters.RequireElectionPermission(ElectionPermission.ViewDashboard)]
+    [ProducesResponseType<PaperCountDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> PaperCount(int id, CancellationToken ct)
+        => await service.GetPaperCountAsync(id, ct) is { } count ? Ok(count) : NotFound();
+
+    /// <summary>37.1p: enters issued, unused and spoiled paper ballots. A new entry replaces an unapproved one.</summary>
+    [HttpPost("{id:int}/paper-count")]
+    [Authorize(Policy = Policies.ElectionStaff)]
+    [GHCAA.API.Filters.RequireStepUp]
+    [GHCAA.API.Filters.RequireElectionPermission(ElectionPermission.Count)]
+    public async Task<IActionResult> RecordPaperCount(int id, [FromBody] SavePaperCountRequest request, CancellationToken ct)
+    {
+        if (!int.TryParse(this.CurrentUserIdRaw(), out var userId))
+            return Unauthorized();
+        var (success, error) = await service.RecordPaperCountAsync(id, request.Issued, request.Unused, request.Spoiled, userId, ct);
+        return success ? NoContent() : PaperCountError(error);
+    }
+
+    /// <summary>37.1p: approves the paper counts. The body repeats the figures the approver checked. The person who entered them cannot approve.</summary>
+    [HttpPost("{id:int}/paper-count/approve")]
+    [Authorize(Policy = Policies.ElectionStaff)]
+    [GHCAA.API.Filters.RequireStepUp]
+    [GHCAA.API.Filters.RequireElectionPermission(ElectionPermission.Declare)]
+    public async Task<IActionResult> ApprovePaperCount(int id, [FromBody] SavePaperCountRequest seen, CancellationToken ct)
+    {
+        if (!int.TryParse(this.CurrentUserIdRaw(), out var userId))
+            return Unauthorized();
+        var (success, error) = await service.ApprovePaperCountAsync(id, seen, userId, ct);
+        return success ? NoContent() : PaperCountError(error);
+    }
+
+    private IActionResult PaperCountError(string? error) => error switch
+    {
+        Elections.Replies.NotFound => NotFound(),
+        Elections.Replies.Invalid => Problem(detail: "Unused and spoiled ballots cannot be more than the number issued.", statusCode: StatusCodes.Status400BadRequest),
+        Elections.Replies.WrongPhase => Problem(detail: "Paper counts are taken during polling and counting.", statusCode: StatusCodes.Status400BadRequest),
+        Elections.Replies.AlreadyRecorded => Problem(detail: "The paper counts have been approved and cannot change.", statusCode: StatusCodes.Status409Conflict),
+        Elections.Replies.SamePerson => Problem(detail: "The person who entered the counts cannot approve them.", statusCode: StatusCodes.Status409Conflict),
+        Elections.Replies.PaperCountChanged => Problem(detail: "The counts changed while you were working on them. Check the new figures and try again.", statusCode: StatusCodes.Status409Conflict),
+        _ => Problem(detail: "There are no paper counts waiting for approval.", statusCode: StatusCodes.Status409Conflict),
+    };
 
     /// <summary>FR-37.1d: declares counted results. Spec 023 (37.12f): may wait for a second person (202).</summary>
     [HttpPost("{id:int}/declare")]
@@ -725,6 +772,8 @@ public sealed class ElectionsController(
         Elections.Replies.HolderDuplicate => Problem(detail: "A key holder can be named only once.", statusCode: StatusCodes.Status400BadRequest),
         Elections.Replies.HolderNotAppointed => Problem(detail: "Each key holder needs a live appointment in this election.", statusCode: StatusCodes.Status400BadRequest),
         Elections.Replies.HolderConflict => Problem(detail: "A candidate, proposer or seconder cannot hold a key copy.", statusCode: StatusCodes.Status400BadRequest),
+        Elections.Replies.SeatContested => Problem(detail: "At least one seat is contested, so the election has to go to a poll.", statusCode: StatusCodes.Status409Conflict),
+        Elections.Replies.NominationsOpen => Problem(detail: "A seat is still open for late nominations, or a late nomination has not been decided.", statusCode: StatusCodes.Status409Conflict),
         "period-has-members" => Problem(detail: "The EC period this election fills already has committee members. Remove them before declaring.", statusCode: StatusCodes.Status409Conflict),
         Elections.Replies.PollingClosed => Problem(detail: "Polling closed before this extension was approved, so it cannot be applied.", statusCode: StatusCodes.Status409Conflict),
         Elections.Replies.ExtensionCountUsed => Problem(detail: "This election has used all its polling extensions. Follow \"Void and rerun an election\" in the officials handbook.", statusCode: StatusCodes.Status409Conflict),

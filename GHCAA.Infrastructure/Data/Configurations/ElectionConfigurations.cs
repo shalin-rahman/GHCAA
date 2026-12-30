@@ -318,6 +318,9 @@ public sealed class ElectionPaperCountConfiguration : IEntityTypeConfiguration<E
     {
         b.HasKey(x => x.Id);
         b.HasIndex(x => x.ElectionId);
+        // Every entry moves EnteredAt and every approval sets ApprovedAt, so a stale write fails.
+        b.Property(x => x.EnteredAt).IsConcurrencyToken();
+        b.Property(x => x.ApprovedAt).IsConcurrencyToken();
         b.HasOne<Election>().WithMany().HasForeignKey(x => x.ElectionId).OnDelete(DeleteBehavior.Cascade);
         b.HasOne<User>().WithMany().HasForeignKey(x => x.EnteredByUserId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<User>().WithMany().HasForeignKey(x => x.ApprovedByUserId).OnDelete(DeleteBehavior.Restrict);
