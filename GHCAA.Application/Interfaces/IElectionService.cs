@@ -40,6 +40,15 @@ public interface IElectionService
     Task<IReadOnlyList<ElectionKeyCopyDto>> GetKeyCopiesAsync(int id, CancellationToken ct = default);
     Task<(IReadOnlyList<ElectionResultDto>? Results, string? Error)> CountAsync(int id, string? privateKeyPkcs8Base64, CancellationToken ct = default);
     Task<bool> DeclareAsync(int id, CancellationToken ct = default);
+    /// <summary>37.1p. Declares from the candidate list when every seat is unopposed or vacant.</summary>
+    Task<bool> DeclareUncontestedAsync(int id, CancellationToken ct = default);
+    Task<bool> HasContestedSeatAsync(int id, CancellationToken ct = default);
+    Task<bool> HasOpenNominationsAsync(int id, CancellationToken ct = default);
+    Task<PaperCountDto?> GetPaperCountAsync(int id, CancellationToken ct = default);
+    /// <summary>ER-24 paper ballots. Errors are from Elections.Replies.</summary>
+    Task<(bool Success, string? Error)> RecordPaperCountAsync(int electionId, int issued, int unused, int spoiled, int actorUserId, CancellationToken ct = default);
+    /// <summary>The approver must not be the person who entered the count.</summary>
+    Task<(bool Success, string? Error)> ApprovePaperCountAsync(int electionId, SavePaperCountRequest seen, int actorUserId, CancellationToken ct = default);
     /// <summary>FR-050. Null when recorded, else one of Elections.Replies: NotFound, NotDeclared or AlreadyRecorded.</summary>
     Task<string?> RecordKeyDestroyedAsync(int id, int actorUserId, CancellationToken ct = default);
     /// <summary>37.12w. Null when the election is not found.</summary>

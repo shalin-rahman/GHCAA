@@ -674,7 +674,7 @@ public sealed class ElectionServiceTests : TestBase
     public async Task CountAsync_FlagsATieAtTheLastPlace()
     {
         // One place on the first seat and two candidates level on votes.
-        var poll = await CreatePollingElectionAsync(voters: Constants.Elections.MinimumBallotsToCount, secondPresidentCandidate: true);
+        var poll = await CreatePollingElectionAsync(voters: Constants.Elections.MinimumBallotsToCount);
         var service = new ElectionService(_context);
         for (var i = 0; i < poll.Voters.Length; i++)
             await service.CastBallotAsync(poll.Election.Id, poll.Voters[i].Id, new CastBallotDto([
@@ -1506,7 +1506,7 @@ public sealed class ElectionServiceTests : TestBase
         var result = await new ElectionService(_context).RemoveCandidateAsync(poll.Election.Id, poll.Nominations[1].Id);
 
         result.Error.Should().Be("phase-closed");
-        _context.Nominations.Should().HaveCount(3);
+        _context.Nominations.Should().HaveCount(4);
     }
 
     [Test]
@@ -1886,7 +1886,7 @@ public sealed class ElectionServiceTests : TestBase
     [Category("FR-39")]
     public async Task GetPublicResultsAsync_ShowsTurnoutAbstentionsAndCandidatesWithNoVotes()
     {
-        var poll = await CreatePollingElectionAsync(voters: Constants.Elections.MinimumBallotsToCount, secondPresidentCandidate: true);
+        var poll = await CreatePollingElectionAsync(voters: Constants.Elections.MinimumBallotsToCount);
         var service = new ElectionService(_context);
         var blankSeat = new CastBallotDto([
             new BallotSeatChoiceDto(poll.Seats[0].Id, [poll.Nominations[0].Id]),
@@ -1959,7 +1959,7 @@ public sealed class ElectionServiceTests : TestBase
 
         (await new ElectionService(_context).SetPhaseAsync(poll.Election.Id, ElectionPhase.CandidateList)).Should().BeTrue();
 
-        poll.Nominations[0].BallotOrder.Should().Be(1);
+        new[] { poll.Nominations[0].BallotOrder, poll.Nominations[3].BallotOrder }.Should().BeEquivalentTo(new int?[] { 1, 2 });
         new[] { poll.Nominations[1].BallotOrder, poll.Nominations[2].BallotOrder }.Should().BeEquivalentTo(new int?[] { 1, 2 });
         _context.ElectionAuditEntries.Should().ContainSingle(x => x.Action == Constants.Elections.AuditActions.CandidateOrderSet);
     }
@@ -2853,6 +2853,286 @@ public sealed class ElectionServiceTests : TestBase
         return (election, nominations);
     }
 
+    // 37.1p. A seat with one valid candidate is declared without a vote.
+    private async Task<PollingElection> CreateUncontestedElectionAsync()
+    {
+        var poll = await CreatePollingElectionAsync(voters: 0, contestedPresident: false);
+        _context.Nominations.Remove(poll.Nominations[2]);
+        poll.Election.Phase = ElectionPhase.CandidateList;
+        await _context.SaveChangesAsync();
+        return poll;
+    }
+
+    private async Task CastSeatOneAsync(ElectionService service, PollingElection poll)
+    {
+        foreach (var voter in poll.Voters)
+            (await service.CastBallotAsync(poll.Election.Id, voter.Id, new([new BallotSeatChoiceDto(poll.Seats[1].Id, [poll.Nominations[1].Id])]))).Success.Should().BeTrue();
+    }
+
+    [Test]
+    [Category("FR-39")]
+    public async Task Ballot_LeavesOutUnopposedSeat()
+    {
+        var poll = await CreatePollingElectionAsync(voters: 1, contestedPresident: false);
+        var service = new ElectionService(_context);
+
+        var ballot = await service.GetBallotAsync(poll.Election.Id, poll.Voters[0].Id);
+
+        ballot!.Seats.Select(x => x.SeatId).Should().Equal(poll.Seats[1].Id);
+        var withPresident = new CastBallotDto([
+            new BallotSeatChoiceDto(poll.Seats[0].Id, [poll.Nominations[0].Id]),
+            new BallotSeatChoiceDto(poll.Seats[1].Id, []),
+        ]);
+        (await service.CastBallotAsync(poll.Election.Id, poll.Voters[0].Id, withPresident)).Error.Should().Be("invalid-ballot");
+        await CastSeatOneAsync(service, poll);
+    }
+
+    [Test]
+    [Category("FR-39")]
+    public async Task Count_UnopposedSeat_ElectedWithZeroVotes()
+    {
+        var poll = await CreatePollingElectionAsync(voters: Constants.Elections.MinimumBallotsToCount, contestedPresident: false);
+        var service = new ElectionService(_context);
+        await CastSeatOneAsync(service, poll);
+        await CloseAndStartCountingAsync(service, poll.Election);
+
+        var (results, error) = await service.CountAsync(poll.Election.Id, OfficerPrivateKey);
+
+        error.Should().BeNull();
+        var president = results!.Single(x => x.ElectionSeatId == poll.Seats[0].Id);
+        president.VoteCount.Should().Be(0);
+        president.IsElected.Should().BeTrue();
+        president.IsUnopposed.Should().BeTrue();
+        results!.Where(x => x.ElectionSeatId == poll.Seats[1].Id).Should().OnlyContain(x => !x.IsUnopposed);
+    }
+
+    [Test]
+    [Category("FR-39")]
+    public async Task DeclareUncontested_AssignsWinnersLikeDeclare()
+    {
+        var poll = await CreateUncontestedElectionAsync();
+        var service = new ElectionService(_context);
+
+        (await service.DeclareUncontestedAsync(poll.Election.Id)).Should().BeTrue();
+
+        _context.Elections.AsNoTracking().Single(x => x.Id == poll.Election.Id).Phase.Should().Be(ElectionPhase.Declared);
+        _context.ElectionResults.AsNoTracking().Where(x => x.ElectionId == poll.Election.Id).Should()
+            .HaveCount(2).And.OnlyContain(x => x.IsElected && x.VoteCount == 0);
+        _context.ECMembers.AsNoTracking().Where(x => x.ECPeriodId == poll.Election.ECPeriodId).Should().HaveCount(2);
+    }
+
+    [TestCase(NominationStatus.Rejected, true)]
+    [TestCase(NominationStatus.Submitted, false)]
+    [Category("FR-39")]
+    public async Task DeclareUncontested_EverySeatVacant(NominationStatus status, bool declared)
+    {
+        var poll = await CreateUncontestedElectionAsync();
+        foreach (var nomination in poll.Nominations.Take(2))
+            nomination.Status = status;
+        await _context.SaveChangesAsync();
+        var service = new ElectionService(_context);
+
+        (await service.SetPhaseAsync(poll.Election.Id, ElectionPhase.Campaign)).Should().BeFalse();
+        (await service.DeclareUncontestedAsync(poll.Election.Id)).Should().Be(declared);
+
+        _context.Elections.AsNoTracking().Single(x => x.Id == poll.Election.Id).Phase
+            .Should().Be(declared ? ElectionPhase.Declared : ElectionPhase.CandidateList);
+        _context.ElectionResults.Should().BeEmpty();
+    }
+
+    [Test]
+    [Category("FR-39")]
+    public async Task DeclareUncontested_ContestedSeat_Refused()
+    {
+        var poll = await CreatePollingElectionAsync(voters: 0, contestedPresident: false);
+        poll.Election.Phase = ElectionPhase.CandidateList;
+        await _context.SaveChangesAsync();
+        var service = new ElectionService(_context);
+
+        (await service.HasContestedSeatAsync(poll.Election.Id)).Should().BeTrue();
+        (await service.DeclareUncontestedAsync(poll.Election.Id)).Should().BeFalse();
+
+        _context.Elections.AsNoTracking().Single(x => x.Id == poll.Election.Id).Phase.Should().Be(ElectionPhase.CandidateList);
+        _context.ElectionResults.Should().BeEmpty();
+    }
+
+    [Test]
+    [Category("FR-39")]
+    public async Task SetPhaseAsync_EverySeatUnopposed_CannotLeaveCandidateList()
+    {
+        var poll = await CreateUncontestedElectionAsync();
+
+        (await new ElectionService(_context).SetPhaseAsync(poll.Election.Id, ElectionPhase.Campaign)).Should().BeFalse();
+
+        _context.Elections.AsNoTracking().Single(x => x.Id == poll.Election.Id).Phase.Should().Be(ElectionPhase.CandidateList);
+    }
+
+    [TestCase(1)]
+    [TestCase(-1)]
+    [Category("FR-39")]
+    public async Task DeclareUncontested_ReopenedSeatStillOpenOrUndecided_Refused(int hoursLeft)
+    {
+        var poll = await CreateUncontestedElectionAsync();
+        poll.Seats[0].NominationsReopenedUntil = DateTime.UtcNow.AddHours(hoursLeft);
+        if (hoursLeft < 0)
+        {
+            poll.Nominations[0].Status = NominationStatus.Submitted;
+            poll.Nominations[0].SubmittedAt = DateTime.UtcNow.AddHours(-2);
+        }
+        await _context.SaveChangesAsync();
+        var service = new ElectionService(_context);
+
+        (await service.HasOpenNominationsAsync(poll.Election.Id)).Should().BeTrue();
+        (await service.DeclareUncontestedAsync(poll.Election.Id)).Should().BeFalse();
+
+        _context.ElectionResults.Should().BeEmpty();
+    }
+
+    [Test]
+    [Category("FR-39")]
+    public async Task PaperCount_AfterTheCount_Refused()
+    {
+        var poll = await CreatePollingElectionAsync(voters: Constants.Elections.MinimumBallotsToCount, contestedPresident: false);
+        var service = new ElectionService(_context);
+        await CastSeatOneAsync(service, poll);
+        await CloseAndStartCountingAsync(service, poll.Election);
+        (await service.CountAsync(poll.Election.Id, OfficerPrivateKey)).Error.Should().BeNull();
+
+        var (ok, error) = await service.RecordPaperCountAsync(poll.Election.Id, 10, 4, 1, await ChiefAsync());
+
+        ok.Should().BeFalse();
+        error.Should().Be(Constants.Elections.Replies.AlreadyRecorded);
+        _context.ElectionPaperCounts.Should().BeEmpty();
+    }
+
+    [Test]
+    [Category("FR-39")]
+    public async Task PublicResults_MarkUnopposed()
+    {
+        var poll = await CreateUncontestedElectionAsync();
+        var service = new ElectionService(_context);
+        await service.DeclareUncontestedAsync(poll.Election.Id);
+
+        var results = await service.GetPublicResultsAsync(poll.Election.Id);
+
+        results!.Seats.Should().HaveCount(2).And.OnlyContain(x => x.IsUnopposed && x.Abstentions == 0);
+    }
+
+    [TestCase(10, 8, 3)]
+    [TestCase(-1, 0, 0)]
+    [TestCase(10, -1, 0)]
+    [TestCase(10, 0, -1)]
+    [TestCase(10, int.MaxValue, int.MaxValue)]
+    [Category("FR-39")]
+    public async Task PaperCount_PartsAboveIssued_Refused(int issued, int unused, int spoiled)
+    {
+        var poll = await CreatePollingElectionAsync(voters: 0);
+
+        var (ok, error) = await new ElectionService(_context).RecordPaperCountAsync(poll.Election.Id, issued, unused, spoiled, await ChiefAsync());
+
+        ok.Should().BeFalse();
+        error.Should().Be(Constants.Elections.Replies.Invalid);
+        _context.ElectionPaperCounts.Should().BeEmpty();
+    }
+
+    [Test]
+    [Category("FR-39")]
+    public async Task PaperCount_ApprovedBySamePerson_Refused()
+    {
+        var poll = await CreatePollingElectionAsync(voters: 0);
+        var service = new ElectionService(_context);
+        var chief = await ChiefAsync();
+        (await service.RecordPaperCountAsync(poll.Election.Id, 10, 4, 1, chief)).Success.Should().BeTrue();
+
+        var (ok, error) = await service.ApprovePaperCountAsync(poll.Election.Id, new(10, 4, 1), chief);
+
+        ok.Should().BeFalse();
+        error.Should().Be(Constants.Elections.Replies.SamePerson);
+        (await service.GetPaperCountAsync(poll.Election.Id))!.ApprovedAt.Should().BeNull();
+    }
+
+    [Test]
+    [Category("FR-39")]
+    public async Task PaperCount_ChangeAfterApproval_Refused()
+    {
+        var poll = await CreatePollingElectionAsync(voters: 0);
+        var service = new ElectionService(_context);
+        var chief = await ChiefAsync();
+        var officer = await UserForMemberAsync("officer", (await CreateAndSaveTestMemberAsync("Officer", "officer@example.com", "01600000078", "6000000078")).Id);
+        (await service.ApprovePaperCountAsync(poll.Election.Id, new(10, 4, 1), officer)).Error.Should().Be(Constants.Elections.Replies.NothingToApprove);
+        (await service.RecordPaperCountAsync(poll.Election.Id, 10, 4, 1, chief)).Success.Should().BeTrue();
+        // A new entry replaces one that nobody has approved yet.
+        (await service.RecordPaperCountAsync(poll.Election.Id, 12, 4, 1, chief)).Success.Should().BeTrue();
+        _context.ElectionPaperCounts.AsNoTracking().Should().ContainSingle().Which.Issued.Should().Be(12);
+        (await service.ApprovePaperCountAsync(poll.Election.Id, new(12, 4, 1), officer)).Success.Should().BeTrue();
+
+        var (ok, error) = await service.RecordPaperCountAsync(poll.Election.Id, 20, 4, 1, chief);
+
+        ok.Should().BeFalse();
+        error.Should().Be(Constants.Elections.Replies.AlreadyRecorded);
+        (await service.ApprovePaperCountAsync(poll.Election.Id, new(12, 4, 1), officer)).Error.Should().Be(Constants.Elections.Replies.NothingToApprove);
+        _context.ElectionAuditEntries.AsNoTracking().Select(x => x.Action).Should()
+            .Contain([Constants.Elections.AuditActions.PaperCountRecorded, Constants.Elections.AuditActions.PaperCountApproved]);
+    }
+
+    [Test]
+    [Category("FR-39")]
+    public async Task PaperCount_ApproveReplacedFigures_Refused()
+    {
+        var poll = await CreatePollingElectionAsync(voters: 0);
+        var service = new ElectionService(_context);
+        var chief = await ChiefAsync();
+        var officer = await UserForMemberAsync("officer", (await CreateAndSaveTestMemberAsync("Officer", "officer@example.com", "01600000078", "6000000078")).Id);
+        await service.RecordPaperCountAsync(poll.Election.Id, 10, 4, 1, chief);
+        await service.RecordPaperCountAsync(poll.Election.Id, 12, 4, 1, chief);
+
+        var (ok, error) = await service.ApprovePaperCountAsync(poll.Election.Id, new(10, 4, 1), officer);
+
+        ok.Should().BeFalse();
+        error.Should().Be(Constants.Elections.Replies.PaperCountChanged);
+        (await service.GetPaperCountAsync(poll.Election.Id))!.ApprovedAt.Should().BeNull();
+    }
+
+    [Test]
+    [Category("FR-39")]
+    public async Task PaperCount_ChangedByAnotherServer_ApprovalRefused()
+    {
+        var poll = await CreatePollingElectionAsync(voters: 0);
+        var service = new ElectionService(_context);
+        var chief = await ChiefAsync();
+        var officer = await UserForMemberAsync("officer", (await CreateAndSaveTestMemberAsync("Officer", "officer@example.com", "01600000078", "6000000078")).Id);
+        await service.RecordPaperCountAsync(poll.Election.Id, 10, 4, 1, chief);
+        // This context still holds the row as first entered, as a slower server would.
+        await _context.ElectionPaperCounts.SingleAsync();
+        await _context.Database.ExecuteSqlRawAsync("UPDATE ElectionPaperCounts SET Issued = 12, EnteredAt = '2000-01-01 00:00:00'");
+
+        var (ok, error) = await service.ApprovePaperCountAsync(poll.Election.Id, new(10, 4, 1), officer);
+
+        ok.Should().BeFalse();
+        error.Should().Be(Constants.Elections.Replies.PaperCountChanged);
+        (await service.GetPaperCountAsync(poll.Election.Id))!.ApprovedAt.Should().BeNull();
+        _context.ElectionAuditEntries.AsNoTracking().Should().NotContain(x => x.Action == Constants.Elections.AuditActions.PaperCountApproved);
+    }
+
+    [Test]
+    [Category("FR-39")]
+    public async Task Count_UnapprovedPaperCount_Refused()
+    {
+        var poll = await CreatePollingElectionAsync(voters: Constants.Elections.MinimumBallotsToCount);
+        var service = new ElectionService(_context);
+        await CastAllAsync(service, poll);
+        var chief = await ChiefAsync();
+        var officer = await UserForMemberAsync("officer", (await CreateAndSaveTestMemberAsync("Officer", "officer@example.com", "01600000078", "6000000078")).Id);
+        await service.RecordPaperCountAsync(poll.Election.Id, 10, 4, 1, chief);
+        await CloseAndStartCountingAsync(service, poll.Election);
+
+        (await service.CountAsync(poll.Election.Id, OfficerPrivateKey)).Error.Should().Be(Constants.Elections.Replies.PaperCountUnapproved);
+        _context.ElectionResults.Should().BeEmpty();
+
+        await service.ApprovePaperCountAsync(poll.Election.Id, new(10, 4, 1), officer);
+        (await service.CountAsync(poll.Election.Id, OfficerPrivateKey)).Error.Should().BeNull();
+    }
+
     private sealed record PollingElection(Election Election, ElectionSeat[] Seats, Nomination[] Nominations, Member[] Voters)
     {
         // Every voter picks the President candidate. On the two-place seat, even voters pick
@@ -2864,8 +3144,9 @@ public sealed class ElectionServiceTests : TestBase
     }
 
     // Seat 0 is President with one place and seat 1 has two places. Nominations 0 to 2 are the
-    // President candidate and the two seat-1 candidates. A fourth, for President, is optional.
-    private async Task<PollingElection> CreatePollingElectionAsync(int voters, bool secondPresidentCandidate = false)
+    // President candidate and the two seat-1 candidates. A fourth, for President, keeps that seat
+    // contested; without it the seat is unopposed and left off the paper.
+    private async Task<PollingElection> CreatePollingElectionAsync(int voters, bool contestedPresident = true)
     {
         var members = new List<Member>();
         for (var i = 0; i < voters + 4; i++)
@@ -2898,7 +3179,7 @@ public sealed class ElectionServiceTests : TestBase
             _context.VoterRolls.Add(new VoterRoll { Election = election, MemberId = m.Id, IsEligible = true, FrozenAt = DateTime.UtcNow });
 
         var entries = new List<(ElectionSeat Seat, Member Candidate)> { (seats[0], candidates[0]), (seats[1], candidates[1]), (seats[1], candidates[2]) };
-        if (secondPresidentCandidate)
+        if (contestedPresident)
             entries.Add((seats[0], candidates[3]));
         var nominations = entries.Select(x => new Nomination
         {

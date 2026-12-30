@@ -8,6 +8,12 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test-setup.ts'],
     exclude: ['tests/e2e/**', 'tests/visual/**', 'node_modules/**'],
+
+    // Node 25 and later ship their own localStorage, which is undefined without a storage file and
+    // hides jsdom's. Older Node, as in CI, does not know the flag, so it is only passed where allowed.
+    execArgv: process.allowedNodeEnvironmentFlags.has('--no-experimental-webstorage')
+      ? ['--no-experimental-webstorage']
+      : [],
     coverage: {
       provider: 'v8',
       // 82.53b: 'html' gives the same browsable, per-file drill-down report the

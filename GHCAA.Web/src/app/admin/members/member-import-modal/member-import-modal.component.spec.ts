@@ -19,8 +19,30 @@ describe('MemberImportModalComponent', () => {
         ]
     };
 
+    const columns = [{ key: 'Name', header: 'Name' }, { key: 'Born', header: 'Born' }];
+    const preview = (errors: object[] = []) => ({
+        columns,
+        rows: [{ rowIndex: 1, cells: ['Asha', 'soon'] }, { rowIndex: 3, cells: ['Say "hi", B', ''] }],
+        errors,
+        canCommit: errors.length === 0
+    });
+    const badDate = { rowIndex: 1, columnKey: 'Born', message: 'Not a date.' };
+
+    const importButton = () => Array.from(fixture.nativeElement.querySelectorAll('.modal-footer button') as NodeListOf<HTMLButtonElement>)
+        .find(b => b.textContent!.trim() === 'Import')!;
+
+    function editCell(value: string) {
+        const input = fixture.nativeElement.querySelector('td.cell-error input') as HTMLInputElement;
+        input.value = value;
+        input.dispatchEvent(new Event('change'));
+        fixture.detectChanges();
+    }
+
     beforeEach(async () => {
-        admin = { importMembers: vi.fn().mockReturnValue(of(response)) };
+        admin = {
+            importMembers: vi.fn().mockReturnValue(of(response)),
+            previewImport: vi.fn().mockReturnValue(of(preview()))
+        };
         notify = createNotificationServiceMock();
 
         await TestBed.configureTestingModule({
@@ -85,19 +107,100 @@ describe('MemberImportModalComponent', () => {
         expect(text()).toContain('Nothing was saved');
     });
 
-    it('lists the refused rows and keeps the form open', () => {
-        admin.importMembers.mockReturnValue(throwError(() => ({
-            status: 400,
-            error: { errors: [{ rowIndex: 3, columnKey: 'Born', message: 'Not a date.' }] }
-        })));
+    it('commit disabled while errors remain', () => {
+        admin.previewImport.mockReturnValue(of(preview([badDate])));
+        component.runPreview();
+        fixture.detectChanges();
+
+        expect(importButton().disabled).toBe(true);
+        expect(fixture.nativeElement.querySelector('td.cell-error')).not.toBeNull();
+    });
+
+    it('commit enabled after the last error is fixed', () => {
+        admin.previewImport.mockReturnValue(of(preview([badDate])));
+        component.runPreview();
+        fixture.detectChanges();
+
+        admin.previewImport.mockReturnValue(of(preview()));
+        editCell('1990-01-01');
+
+        expect(admin.previewImport).toHaveBeenCalledTimes(2);
+        expect(importButton().disabled).toBe(false);
+    });
+
+    it('commits the edited rows as a csv file that keeps the sheet row numbers', async () => {
+        admin.previewImport.mockReturnValue(of(preview([badDate])));
+        component.runPreview();
+        fixture.detectChanges();
+        const fixed = preview();
+        fixed.rows[0].cells[1] = '1990-01-01';
+        admin.previewImport.mockReturnValue(of(fixed));
+        editCell('1990-01-01');
+
+        component.executeImport();
+
+        const file = (admin.importMembers.mock.calls[0][0] as FormData).get('ExcelFile') as File;
+        expect(file.name).toBe('members.csv');
+        const content = await new Promise<string>(resolve => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result as string);
+            reader.readAsText(file);
+        });
+        expect(content).toBe('"Name","Born"\r\n"Asha","1990-01-01"\r\n\r\n"Say ""hi"", B",""\r\n');
+    });
+
+    it('lists errors that have no cell and keeps commit disabled', () => {
+        admin.previewImport.mockReturnValue(of(preview([{ rowIndex: 0, columnKey: '', message: 'The file is empty.' }])));
+        component.runPreview();
+        fixture.detectChanges();
+
+        expect(text()).toContain('Whole file: The file is empty.');
+        expect(importButton().disabled).toBe(true);
+    });
+
+    it('marks the rows the import route refuses', () => {
+        component.runPreview();
+        admin.importMembers.mockReturnValue(throwError(() => ({ status: 400, error: { errors: [badDate] } })));
 
         component.executeImport();
         fixture.detectChanges();
 
-        const cells = Array.from(fixture.nativeElement.querySelectorAll('tbody td') as NodeListOf<HTMLElement>)
-            .map(c => c.textContent!.trim());
-        expect(cells).toEqual(['4', 'Born', 'Not a date.']);
+        expect(fixture.nativeElement.querySelector('td.cell-error')).not.toBeNull();
         expect(component.result()).toBeNull();
+    });
+
+    it('lists every mappable field and sends the column the admin picks', async () => {
+        component.excelHeaders.set(['Roll']);
+        fixture.detectChanges();
+        await fixture.whenStable();
+
+        const labels = Array.from(fixture.nativeElement.querySelectorAll('.sys-prop') as NodeListOf<HTMLElement>)
+            .map(e => e.textContent!.trim());
+        expect(labels).toContain('Full Name');
+        expect(labels).toContain('Payment Amount');
+
+        const select = fixture.nativeElement.querySelector('.mapping-row select') as HTMLSelectElement;
+        select.selectedIndex = Array.from(select.options).findIndex(o => o.textContent!.trim() === 'Roll');
+        select.dispatchEvent(new Event('change'));
+
+        const sent = admin.previewImport.mock.calls.at(-1)[0] as FormData;
+        expect(JSON.parse(sent.get('ColumnMappingJson') as string)).toEqual({ Roll: 'FullName' });
+    });
+
+    it('auto-maps certificate headers to their own fields', () => {
+        const own = ['HighestCertificate', 'HighestCertificateGroup', 'HighestCertificateSubject', 'HighestCertificatePassingYear',
+            'GHCLastCertificate', 'GHCLastCertificateGroup', 'GHCLastCertificateSubject', 'GHCLastCertificatePassingYear'];
+        const spaced = ['Highest Degree', 'Highest Degree Group', 'Highest Degree Subject', 'Highest Degree Passing Year'];
+        const map = (headers: string[]) => {
+            component.columnMapping = {};
+            component['_autoMap'](headers);
+            return component.columnMapping;
+        };
+
+        expect(map(own)).toEqual(Object.fromEntries(own.map(f => [f, f])));
+        expect(map(spaced)).toEqual(Object.fromEntries(own.slice(0, 4).map((f, i) => [f, spaced[i]])));
+        expect(map(['Highest Certificate Passing Year', 'Batch'])).toEqual(
+            { HighestCertificatePassingYear: 'Highest Certificate Passing Year', GHCLastCertificatePassingYear: 'Batch' });
     });
 
     it('keeps the form open on a server error', () => {

@@ -942,6 +942,15 @@ public sealed class ElectionDocumentService(
             ["Ballots cast, spoiled included", cast.ToString()],
             ["Spoiled ballots", spoiled.ToString()],
         ];
+        var paper = await db.ElectionPaperCounts.AsNoTracking().Where(x => x.ElectionId == election.Id && x.ApprovedAt != null)
+            .OrderByDescending(x => x.Id).FirstOrDefaultAsync(ct);
+        if (paper != null)
+        {
+            rows.Add(["Paper ballots issued", paper.Issued.ToString()]);
+            rows.Add(["Paper ballots used", (paper.Issued - paper.Unused - paper.Spoiled).ToString()]);
+            rows.Add(["Paper ballots unused", paper.Unused.ToString()]);
+            rows.Add(["Paper ballots spoiled", paper.Spoiled.ToString()]);
+        }
         if (open)
             rows.Add(["Counts", "So far; polling is still open"]);
         return new FormTable("Poll closing record", ["Item", "Recorded"], rows);
@@ -998,7 +1007,9 @@ public sealed class ElectionDocumentService(
                 .ThenBy(r => names.GetValueOrDefault(r.NominationId))
                 .Select(r => (IReadOnlyList<string>)[names.GetValueOrDefault(r.NominationId) ?? string.Empty, r.VoteCount.ToString()]).ToList();
             if (rows.Count == 0) continue;
-            rows.Add(["Abstain", (cast - spoiled - perSeat.GetValueOrDefault(seat.Id)).ToString()]);
+            // An unopposed seat is left off the ballot, so nobody abstained on it.
+            var abstained = rows.Count == 1 ? 0 : cast - spoiled - perSeat.GetValueOrDefault(seat.Id);
+            rows.Add(["Abstain", abstained.ToString()]);
             tables.Add(new FormTable(ElectionService.SeatTitle(seat), ["Candidate", "Votes"], rows));
         }
         return tables;

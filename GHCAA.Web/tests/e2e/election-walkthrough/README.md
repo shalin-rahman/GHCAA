@@ -182,6 +182,8 @@ with the reason.
 | Withdrawal, list, campaign | One candidate withdraws; the list is final; campaign opens. |
 | Ballot key and readiness | Polling refused without a key; key made in the browser; readiness items attested. |
 | Polling and voting | Two-person open; a ballot before the opening time refused; web and API ballots with tracking codes; each API reply carries the receipt PDF; a second ballot refused. |
+| Paper ballot counts | Issued, unused and spoiled entered and approved by two different people; parts above the number issued refused (400); the count refused while unapproved (400); self approval refused (409); approval of figures other than the ones entered refused (409); approval without the declare permission refused (403); a change after approval refused (409). |
+| Unopposed seat | The seat with one standing candidate is left off the ballot and declared elected unopposed. |
 | Close, count, declare | Two-person close; count with the key file; two-person declare; public results and tracking codes. |
 | Recounts | Requests recorded, allowed or refused, figures entered; a request dated after the window refused. |
 | Key destroyed, forms, audit | Destroy refused inside the recount window; a handover item ticked and an unknown item refused; every form filled and blank; public form check; an unknown form code not found; audit chain verified. |
@@ -189,9 +191,9 @@ with the reason.
 | Archive | Two-person archive; public results after archiving. |
 
 Not covered yet, each waiting on its build: officer
-conflict declarations (37.16e), key copy holders (37.14a), polling extension (37.12y), unopposed
-seats and paper counts (37.1p), the ten-year purge (37.14f), by-elections and vacant seats (95.4,
-95.5). Not covered by choice: test elections, the authenticator app, the print check's own rate limit
+conflict declarations (37.16e), key copy holders (37.14a), polling extension (37.12y), the
+ten-year purge (37.14f), by-elections and vacant seats (95.4, 95.5). Not covered by choice:
+declaring an election with no contested seat (it needs a second election), test elections, the authenticator app, the print check's own rate limit
 and row reuse (37.16k), and the mobile screens, which have their own tests.
 
 ## Changing the input data

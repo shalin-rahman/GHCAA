@@ -40,7 +40,7 @@ Layers: `GHCAA.Domain` → `GHCAA.Application` (DTOs, interfaces) → `GHCAA.Inf
 
 ## Graphify
 
-- `graphify query "<question>"` (or `path`, `explain`) before raw grep; `graphify-out/wiki/index.md`
+- `graphify query "<question>"` (or `path`, `explain`) before raw grep; `graphify-out/wiki/index.md` (if present)
   for broad navigation.
 - After modifying code or docs, run `graphify update .` (AST-only, no API cost).
 

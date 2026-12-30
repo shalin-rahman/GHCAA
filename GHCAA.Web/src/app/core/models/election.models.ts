@@ -38,7 +38,7 @@ export const NOMINATION_STATUS_LABELS: Record<NominationStatus, string> = {
 };
 
 // Spec 023 (37.12a). Names match the backend ElectionApprovalAction and ElectionCandidateOrder enums.
-export type ElectionApprovalAction = 'Publish' | 'OpenPolling' | 'ReplaceBallotKey' | 'ClosePolling' | 'Declare' | 'Archive' | 'Count' | 'EmergencyRevoke';
+export type ElectionApprovalAction = 'Publish' | 'OpenPolling' | 'ReplaceBallotKey' | 'ClosePolling' | 'Declare' | 'Archive' | 'Count' | 'EmergencyRevoke' | 'DecideRecount' | 'ExtendPolling' | 'DeclareUncontested';
 export const ELECTION_APPROVAL_ACTION_LABELS: Record<ElectionApprovalAction, string> = {
     Publish: 'Publish the election',
     OpenPolling: 'Open polling',
@@ -47,11 +47,15 @@ export const ELECTION_APPROVAL_ACTION_LABELS: Record<ElectionApprovalAction, str
     Declare: 'Declare results',
     Archive: 'Archive',
     Count: 'Count the ballots',
-    EmergencyRevoke: 'Remove an official in an emergency'
+    EmergencyRevoke: 'Remove an official in an emergency',
+    DecideRecount: 'Decide a recount',
+    ExtendPolling: 'Extend polling',
+    DeclareUncontested: 'Declare the unopposed candidates elected'
 };
-// The actions an admin can switch between one and two people. EmergencyRevoke always needs two, as on the server.
+// These always need two people on the server, so an admin cannot switch them.
+const ALWAYS_TWO_PERSON: ElectionApprovalAction[] = ['EmergencyRevoke', 'DecideRecount', 'ExtendPolling', 'DeclareUncontested'];
 export const ELECTION_APPROVAL_ACTIONS = (Object.keys(ELECTION_APPROVAL_ACTION_LABELS) as ElectionApprovalAction[])
-    .filter(a => a !== 'EmergencyRevoke');
+    .filter(a => !ALWAYS_TWO_PERSON.includes(a));
 
 export type ElectionCandidateOrder = 'Random' | 'Alphabetical';
 export const ELECTION_CANDIDATE_ORDERS: ElectionCandidateOrder[] = ['Random', 'Alphabetical'];

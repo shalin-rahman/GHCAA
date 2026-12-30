@@ -122,7 +122,7 @@ public record AdminElectionDto(int Id, string Title, string? Description, Electi
 // CandidateName and PositionTitle also go out on the admin list only, so officials scrutinise by name, not by row ids.
 public record NominationViewDto(int Id, int ElectionSeatId, int CandidateMemberId, NominationStatus Status, string Statement, DateTime? ConsentAt = null,
     string? CandidateName = null, string? PositionTitle = null, string? PhotoPath = null, NominationPhotoStatus PhotoStatus = NominationPhotoStatus.None);
-public record ElectionResultDto(int ElectionSeatId, int NominationId, int VoteCount, bool IsElected, bool IsTie);
+public record ElectionResultDto(int ElectionSeatId, int NominationId, int VoteCount, bool IsElected, bool IsTie, bool IsUnopposed = false);
 
 // Spec 023 FR-011 to FR-014: the member's ballot paper. HasVoted comes from SeatVote, so a
 // reload or a second device shows the vote as cast. Places is how many names a seat takes.
@@ -169,7 +169,9 @@ public record ElectionAuditEntryDto(int Seq, DateTime At, int? ActorUserId, stri
 public record OpenedSeatBallotsDto(int ElectionSeatId, IReadOnlyList<IReadOnlyList<int>> Ballots);
 public record OpenedBallotsDto(int ElectionId, IReadOnlyList<OpenedSeatBallotsDto> Seats);
 public record PublicElectionResultsDto(int ElectionId, string Title, ElectionPhase Phase, DateTime? DeclaredOn, int EligibleVoters, int BallotsCast, int SpoiledBallots, IReadOnlyList<PublicSeatResultDto> Seats);
-public record PublicSeatResultDto(int SeatId, string PositionTitle, int Places, int Abstentions, IReadOnlyList<PublicCandidateResultDto> Candidates);
+public record PublicSeatResultDto(int SeatId, string PositionTitle, int Places, int Abstentions, IReadOnlyList<PublicCandidateResultDto> Candidates, bool IsUnopposed = false);
+public record PaperCountDto(int Issued, int Unused, int Spoiled, int EnteredByUserId, DateTime EnteredAt, int? ApprovedByUserId, DateTime? ApprovedAt);
+public record SavePaperCountRequest([Range(0, int.MaxValue)] int Issued, [Range(0, int.MaxValue)] int Unused, [Range(0, int.MaxValue)] int Spoiled);
 public record PublicCandidateResultDto(int NominationId, string Name, int VoteCount, bool IsElected, bool IsTie);
 
 // Spec 023 (37.12b).

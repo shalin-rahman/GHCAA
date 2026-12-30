@@ -64,6 +64,10 @@ const SCRUTINY_ITEMS = ['MembershipVerified', 'VotingMember', 'MinimumMembership
   'DocumentsComplete', 'NominationFeePaid', 'DeclarationSigned'];
 
 const O = S.officials;
+// A seat left with one standing candidate is declared without a vote and is not on the ballot (37.1p).
+const standing = (s: (typeof S.seats)[number]) => s.candidates.filter(c => !c.withdraws && !c.rejectedBecause);
+const BALLOT_SEATS = S.seats.filter(s => standing(s).length !== 1);
+const UNOPPOSED_SEATS = S.seats.filter(s => standing(s).length === 1);
 const allUsers = [...new Set([
   S.admin, ...Object.values(O),
   ...S.seats.flatMap(s => s.candidates.flatMap(c => [c.member, c.proposer, c.seconder])),
@@ -702,7 +706,12 @@ test('election walkthrough', async ({ browser, baseURL }) => {
       const page = voter.page;
       await expect(page.getByRole('button', { name: 'Review ballot' })).toBeVisible({ timeout: 20_000 });
       await voter.shot('The ballot', 'Every accepted candidate with their statement. The withdrawn and rejected ones are not listed.');
-      for (const seat of S.seats) {
+      for (const seat of UNOPPOSED_SEATS) {
+        const listed = await page.getByRole('heading', { name: c.seatTitles[seat.positionId], exact: true }).count();
+        note('check', 'Voters', `The unopposed ${seat.title} seat is not on the ballot`, undefined, { ok: listed === 0 });
+        if (listed !== 0) report.bug(`${seat.title} has one candidate but is still on the ballot.`);
+      }
+      for (const seat of BALLOT_SEATS) {
         const group = page.locator('.glass-card[role=group]').filter({ has: page.getByRole('heading', { name: c.seatTitles[seat.positionId], exact: true }) });
         const pickId = v.choices[String(seat.positionId)];
         const label = pickId ? P(pickId).name : 'Abstain on this seat';
@@ -728,7 +737,7 @@ test('election walkthrough', async ({ browser, baseURL }) => {
       const bearer = await token(P(v.voter));
       const ballot = (await call('GET', `/elections/${eid}/ballot`, bearer)).body;
       expect(field(ballot, 'IsEligible'), `${P(v.voter).name} on the roll`).not.toBe(false);
-      const seats = S.seats.map(s => ({
+      const seats = BALLOT_SEATS.map(s => ({
         ElectionSeatId: c.seatIds[s.positionId],
         NominationIds: v.choices[String(s.positionId)] ? [nominationOf(v.choices[String(s.positionId)])] : [],
       }));
@@ -747,7 +756,7 @@ test('election walkthrough', async ({ browser, baseURL }) => {
       { ok: receipts.length > 0 && receipts.every(x => x.startsWith('JVBERi')), links: receiptLinks });
     note('api', 'Voters', 'Ballots cast', undefined, { table: { head: ['Voter', 'Channel', 'Tracking code'], rows: tracking } });
     await probe(P(early.voter), 'A second ballot from the same member is refused', 'POST', `/elections/${eid}/vote`,
-      { Seats: S.seats.map(s => ({ ElectionSeatId: c.seatIds[s.positionId], NominationIds: [] })) }, [409]);
+      { Seats: BALLOT_SEATS.map(s => ({ ElectionSeatId: c.seatIds[s.positionId], NominationIds: [] })) }, [409]);
     await ccWeb.goto('/officials');
     await ccWeb.shot('Turnout on the officials dashboard');
 
@@ -764,6 +773,21 @@ test('election walkthrough', async ({ browser, baseURL }) => {
     if (await phaseOf(eid) !== 'Counting') await approveOnDashboard(commWeb, eid, 'Close polling');
     expect(await phaseOf(eid)).toBe('Counting');
     report.reachedPhase('Counting');
+
+    // Paper ballots (37.1p). The officer enters the counts and someone else approves them before the count.
+    report.section('Paper ballot counts', 'The officials enter how many paper ballots were issued, unused and spoiled. A second person approves them, and nothing is counted until they do.');
+    const papers = `/elections/${eid}/paper-count`;
+    const figures = { issued: 20, unused: 18, spoiled: 1 };
+    await probe(ro, 'Unused and spoiled ballots above the number issued are refused', 'POST', papers, { issued: 5, unused: 4, spoiled: 2 }, [400]);
+    await call('POST', papers, await token(cc), figures);
+    note('api', cc.name, 'Paper ballot counts entered', `${figures.issued} issued, ${figures.unused} unused, ${figures.spoiled} spoiled.`);
+    await probe(ro, 'The count is refused while the paper counts wait for approval', 'POST', `/elections/${eid}/count`, {}, [400]);
+    await probe(cc, 'The person who entered the paper counts cannot approve them', 'POST', `${papers}/approve`, figures, [409]);
+    await probe(ro, 'An officer without the declare permission cannot approve them', 'POST', `${papers}/approve`, figures, [403]);
+    await probe(comm, 'Approving figures other than the ones entered is refused', 'POST', `${papers}/approve`, { ...figures, spoiled: 0 }, [409]);
+    await call('POST', `${papers}/approve`, await token(comm), figures);
+    note('api', comm.name, 'Paper ballot counts approved');
+    await probe(ro, 'Approved paper counts cannot be changed', 'POST', papers, figures, [409]);
 
     // 12. Count
     report.section('Count', 'The Returning Officer counts with the private key file. When the settings ask for a second person, the count waits for their approval and the officer counts again with the same file.');
@@ -824,6 +848,13 @@ test('election walkthrough', async ({ browser, baseURL }) => {
       ok: match, table: { head: ['Seat', 'Candidate', 'Counted', 'Expected', 'Outcome'], rows: resultRows },
     });
     if (!match) report.bug('The declared counts differ from the ballots the scenario cast.');
+    for (const s of UNOPPOSED_SEATS) {
+      const seat = field<any[]>(results, 'Seats').find(x => field(x, 'PositionTitle') === c.seatTitles[s.positionId]);
+      const only = field<any[]>(seat, 'Candidates')[0];
+      const ok = field(seat, 'IsUnopposed') === true && field(only, 'IsElected') === true;
+      note('check', 'Run', `${s.title} is declared elected unopposed`, `${field(only, 'Name')}, no vote taken.`, { ok });
+      if (!ok) report.bug(`${s.title} was not reported as filled unopposed.`);
+    }
     const visitor = await anonymous();
     await visitor.show('/elections/results', 'Public results page');
 

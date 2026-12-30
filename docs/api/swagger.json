@@ -861,6 +861,29 @@
         }
       }
     },
+    "/api/admin/elections/{id}/declare-uncontested": {
+      "post": {
+        "tags": [
+          "AdminElections"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/admin/elections/{id}/polling-extension": {
       "post": {
         "tags": [
@@ -5604,6 +5627,128 @@
             "application/*+json": {
               "schema": {
                 "$ref": "#/components/schemas/CountElectionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/elections/{id}/paper-count": {
+      "get": {
+        "tags": [
+          "Elections"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaperCountDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaperCountDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaperCountDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Elections"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavePaperCountRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavePaperCountRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavePaperCountRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/elections/{id}/paper-count/approve": {
+      "post": {
+        "tags": [
+          "Elections"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavePaperCountRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavePaperCountRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavePaperCountRequest"
               }
             }
           }
@@ -15543,7 +15688,8 @@
           "Count",
           "EmergencyRevoke",
           "DecideRecount",
-          "ExtendPolling"
+          "ExtendPolling",
+          "DeclareUncontested"
         ],
         "type": "string"
       },
@@ -17490,6 +17636,42 @@
         },
         "additionalProperties": false
       },
+      "PaperCountDto": {
+        "type": "object",
+        "properties": {
+          "issued": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "unused": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "spoiled": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "enteredByUserId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "enteredAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "approvedByUserId": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "approvedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
       "PaymentConfiguration": {
         "required": [
           "displayName",
@@ -18011,6 +18193,9 @@
               "$ref": "#/components/schemas/PublicCandidateResultDto"
             },
             "nullable": true
+          },
+          "isUnopposed": {
+            "type": "boolean"
           }
         },
         "additionalProperties": false
@@ -18443,6 +18628,24 @@
             "type": "string"
           },
           "sortOrder": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false
+      },
+      "SavePaperCountRequest": {
+        "type": "object",
+        "properties": {
+          "issued": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "unused": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "spoiled": {
             "type": "integer",
             "format": "int32"
           }
