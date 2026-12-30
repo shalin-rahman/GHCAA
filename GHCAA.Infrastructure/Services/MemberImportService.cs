@@ -1016,6 +1016,8 @@ namespace GHCAA.Infrastructure.Services
                 nameof(Member.EmergencyContactPhone) => member.EmergencyContactPhone,
                 "HighestCertificate" => member.AcademicHistory.FirstOrDefault(a => !a.IsOrgProfile)?.Degree,
                 "HighestCertificateGroup" => member.AcademicHistory.FirstOrDefault(a => !a.IsOrgProfile)?.Subject,
+                // Year 0 means none was given, so a default may still fill it.
+                "HighestCertificatePassingYear" => member.AcademicHistory.FirstOrDefault(a => !a.IsOrgProfile && a.Degree != "HSC" && a.PassingYear > 0)?.PassingYear.ToString(),
                 "GHCLastCertificate" => member.AcademicHistory.FirstOrDefault(a => a.IsOrgProfile)?.Degree,
                 "HSCAdmissionYear" => member.AcademicHistory.FirstOrDefault(a => !a.IsOrgProfile && a.Degree == "HSC")?.AdmissionYear.ToString(),
                 "GHCAdmissionYear" => member.AcademicHistory.FirstOrDefault(a => a.IsOrgProfile)?.AdmissionYear.ToString(),
@@ -1041,6 +1043,9 @@ namespace GHCAA.Infrastructure.Services
                 case "GHCLastCertificatePassingYear":
                     if (!int.TryParse(value, out var yr)) return false;
                     GetGhcRecord(member, institutionName).PassingYear = yr; break;
+                case "HighestCertificatePassingYear":
+                    if (!int.TryParse(value, out var yrHighest)) return false;
+                    GetHighestRecord(member).PassingYear = yrHighest; break;
                 case "HSCAdmissionYear":
                     if (!int.TryParse(value, out var yrHsc)) return false;
                     GetHscRecord(member).AdmissionYear = yrHsc; break;

@@ -1,0 +1,40 @@
+<div class="table-wrap grid-scroll">
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th>Row</th>
+                @for (column of columns; track column.key) {
+                <th>{{ column.header }}</th>
+                }
+            </tr>
+        </thead>
+        <tbody>
+            @for (row of visibleRows; track row.rowIndex) {
+            <tr>
+                <th scope="row">{{ row.rowIndex + 1 }}</th>
+                @for (column of columns; track column.key; let i = $index) {
+                @let message = errorFor(row.rowIndex, column.key);
+                <td [class.cell-error]="message" [attr.title]="message">
+                    @if (editable) {
+                    <input type="text" [value]="row.cells[i] ?? ''" [attr.aria-invalid]="message ? 'true' : null"
+                        [attr.aria-label]="column.header + ', row ' + (row.rowIndex + 1)"
+                        (change)="onChange(row.rowIndex, column.key, $event)">
+                    } @else {
+                    <span [attr.aria-invalid]="message ? 'true' : null">{{ row.cells[i] }}</span>
+                    }
+                    @if (message) {
+                    <small>{{ message }}</small>
+                    }
+                </td>
+                }
+            </tr>
+            }
+        </tbody>
+    </table>
+</div>
+@if (hiddenCount > 0) {
+<p class="grid-note">{{ hiddenCount }} rows are not shown. Rows with errors are listed first.</p>
+}
+@if (commitLabel) {
+<button type="button" class="btn btn-accent" [disabled]="commitDisabled" (click)="submit()">{{ commitLabel }}</button>
+}

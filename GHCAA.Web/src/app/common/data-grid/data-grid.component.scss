@@ -1,0 +1,37 @@
+:host {
+    display: block;
+}
+
+.grid-scroll {
+    max-height: 50vh;
+    overflow: auto;
+}
+
+input {
+    width: 100%;
+    min-width: 9rem;
+    padding: 0.35rem 0.5rem;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    background: var(--bg-color);
+    color: var(--text-main);
+}
+
+td.cell-error {
+    background: rgba(var(--danger-color-rgb), 0.1);
+
+    input {
+        border-color: var(--danger-color);
+    }
+
+    small {
+        display: block;
+        margin-top: 0.25rem;
+        color: var(--danger-color);
+    }
+}
+
+.grid-note {
+    margin-top: 0.5rem;
+    color: var(--text-muted);
+}

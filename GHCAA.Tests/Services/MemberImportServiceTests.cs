@@ -118,6 +118,7 @@ public class MemberImportServiceTests : TestBase
     [TestCase(nameof(Member.MembershipType), "42")]
     [TestCase(nameof(Member.Category), "Gold")]
     [TestCase("HSCAdmissionYear", "nineteen")]
+    [TestCase("HighestCertificatePassingYear", "nineteen")]
     [Category("FR-4")]
     public async Task Import_UnreadableValue_RefusesFileAndNamesTheColumn(string property, string value)
     {
@@ -132,6 +133,24 @@ public class MemberImportServiceTests : TestBase
         result.SuccessCount.Should().Be(0);
         result.CellErrors.Should().ContainSingle().Which.ColumnKey.Should().Be("Extra");
         (await _context.Members.CountAsync()).Should().Be(0);
+    }
+
+    [Test]
+    [Category("FR-4")]
+    public async Task Import_HighestCertificatePassingYear_IsSavedOnTheHighestRecord()
+    {
+        var mapping = StandardMapping();
+        mapping["Degree"] = "HighestCertificate";
+        mapping["Year"] = "HighestCertificatePassingYear";
+
+        await _service.ImportMembersAsync(Request(
+            BuildWorkbook(["Name", "NationalId", "Mail", "Mobile", "Degree", "Year"],
+                ["Ayesha Rahman", "1990111222", "ayesha@example.com", "01711000111", "Masters", "2012"]),
+            mapping));
+
+        var record = await _context.Set<AcademicRecord>().SingleAsync();
+        record.Degree.Should().Be("Masters");
+        record.PassingYear.Should().Be(2012);
     }
 
     [Test]

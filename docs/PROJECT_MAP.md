@@ -1438,6 +1438,7 @@ All in `GHCAA.Web/src/app/core/services/`. `@Injectable({ providedIn: 'root' })`
 | `GovernanceComponent` | `governance/` | `NetworkingService` |
 | `DirectoryComponent` | `directory/` | `NetworkingService` |
 | `PaginationComponent` | `pagination/` | — (UI helper) |
+| `DataGridComponent` | `data-grid/` | — (UI helper: cell errors and inline edit) |
 | `FooterComponent` | `footer/` | — (static) |
 | `ToastComponent` | `toast/` | `AlertService` |
 | `ExportButtonsComponent` | `export-buttons/` | — (UI helper) |

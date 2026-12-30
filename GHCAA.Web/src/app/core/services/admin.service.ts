@@ -166,6 +166,10 @@ export class AdminService {
         return this.http.post<any>(`${this.apiUrl}/${id}/signature`, formData);
     }
 
+    previewImport(formData: FormData): Observable<any> {
+        return this.http.post(API_ENDPOINTS.ADMIN.MEMBERS_IMPORT_PREVIEW, formData);
+    }
+
     importMembers(formData: FormData): Observable<any> {
         return this.http.post(API_ENDPOINTS.ADMIN.MEMBERS_IMPORT, formData);
     }
