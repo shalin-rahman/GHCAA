@@ -92,7 +92,8 @@ const IMPORT_FIELDS = [
   selector: 'app-member-import-modal',
   standalone: true,
   imports: [CommonModule, FormsModule, LogoSpinnerComponent, ModalHeaderComponent, DataGridComponent],
-  templateUrl: './member-import-modal.component.html'
+  templateUrl: './member-import-modal.component.html',
+  styleUrl: './member-import-modal.component.scss'
 })
 export class MemberImportModalComponent {
   private adminService = inject(AdminService);

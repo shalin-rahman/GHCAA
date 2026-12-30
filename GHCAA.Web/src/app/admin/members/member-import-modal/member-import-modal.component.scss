@@ -1,0 +1,79 @@
+.step-card {
+    background: var(--bg-color);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--radius-md);
+    padding: 2rem;
+    margin-bottom: 2rem;
+
+    h4 {
+        margin-bottom: 1.5rem;
+        color: var(--accent-text);
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        font-size: 0.9rem;
+    }
+}
+
+.mapping-grid {
+    display: grid;
+    gap: 0.75rem;
+
+    .mapping-row {
+        display: grid;
+        grid-template-columns: 1.1fr 1.6fr 1.1fr;
+        gap: 1.5rem;
+        align-items: center;
+        padding: 1rem;
+        background: var(--surface-color);
+        border-radius: var(--radius-md);
+        border: 1px solid transparent;
+        transition: 0.2s;
+
+        &:hover {
+            border-color: var(--glass-border);
+            transform: translateX(4px);
+        }
+
+        .sys-prop { font-weight: 700; font-size: 0.85rem; }
+
+        /* These controls live in a grid row (not a .form-group), so they'd render
+           browser-native without this. Mirror the global .form-group control tokens. */
+        select,
+        input {
+            width: 100%;
+            background: var(--bg-color);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-sm);
+            padding: 0.6rem 0.9rem;
+            font-size: 0.85rem;
+            color: var(--text-main);
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            &:focus {
+                border-color: var(--accent-color);
+            }
+
+            &::placeholder { color: var(--text-muted); opacity: 0.5; }
+        }
+    }
+}
+
+/* A long file name must wrap, or it pushes the step card wider than a phone screen. */
+.upload-zone {
+    min-width: 0;
+
+    .btn {
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+}
+
+@media (max-width: 640px) {
+    .step-card {
+        padding: 1rem;
+    }
+
+    .mapping-grid .mapping-row {
+        grid-template-columns: 1fr;
+        gap: 0.5rem;
+    }
+}

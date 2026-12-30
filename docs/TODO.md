@@ -1623,6 +1623,7 @@ one-off built only for member import. Per spec FR-6.
   - **Grid done 2026-12-30 (S18).** `DataGridComponent` in `common/data-grid` shows the preview in the import modal, marks bad cells, rechecks after each edit and keeps Import disabled while errors remain. It replaces the list of refused rows. Web unit tests 1250 of 1250. Browser check in light and dark used stubbed API responses.
   - **Column mapping fixed 2026-12-30.** The mapping list in the import modal had been empty since the modal was split from the members page. The modal now holds the field list, including the payment fields.
   - **Re-import of an export fixed 2026-12-30.** The import now reads `HighestCertificatePassingYear`, and certificate headers map to their own fields.
+  - **Mapping layout fixed 2026-12-30.** The Step 2 styles had stayed in the member list stylesheet, so the import modal showed them unstyled. They now live with the modal.
 
 ---
 
