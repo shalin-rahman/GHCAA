@@ -20,7 +20,7 @@ IDs out of the active text (rule 9 in section 2).
 
 ## 1. Handover
 
-- **Date:** 2027-01-01. **Open:** 119 items (`python scripts/backlog_inventory.py`), held 12
+- **Date:** 2027-01-01. **Open:** 110 items (`python scripts/backlog_inventory.py`), held 11
   (`--state ONHOLD`).
 <!-- backlog-check: off -->
 - **Closed 2026-11-27 and committed:** S132 (84.103), S10 (84.92 backend; the item stays PARTIAL
@@ -40,7 +40,7 @@ IDs out of the active text (rule 9 in section 2).
   `python scripts/backlog_inventory.py --card <session or item id>` prints a card skeleton and
   the tracker entry.
 - **Next session:** S19 (88.4, verify member import counts on PostgreSQL). It needs a local PostgreSQL.
-  S137 (84.110) closed 2027-01-01 out of order at the owner's request and is not committed yet.
+  S137 closed 2027-01-01 out of order at the owner's request.
   S31 closed 2026-12-31 without a walkthrough run or browser check (no local PostgreSQL). S30 and S31
   are not committed yet. S32 follows S31. S29 and earlier sessions are committed;
   the progress log (section 12) has the order and evidence.
@@ -1807,7 +1807,7 @@ the code does not have, or already has:
   `ScholarshipDtos.cs`; the activity controller, service and a DTO; the two activity clients if they
   read a dropped field; `ScholarshipServiceTests.cs`; `ScholarshipsControllerTests.cs`; the activity
   tests; spec 015; `docs/API_CONTRACT_REGISTRY.md`; `docs/api/swagger.json`; `docs/TODO.md`.
-- Do not touch: who may review (84.110); awards and disbursement; the admin activity screens.
+- Do not touch: who may review; awards and disbursement; the admin activity screens.
 - Steps:
   1. Refuse a review when the applicant's email or phone is the reviewer's own. -> check: test.
   2. Open and score only `Submitted`, `UnderReview` and `Shortlisted` applications, and change the

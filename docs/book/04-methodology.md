@@ -28,7 +28,7 @@ to 27 December 2026 are its evidence.
 Peffers et al. give six activities [5]. *Problem identification* was observation of the paper application, the
 cash-and-ledger collection and the constitution circulated on Facebook (§§1.2, 1.3). *Objectives* are the eight of
 Section 1.6. *Design and development* took one hundred and one numbered work packages, forty-three of them
-opened on a stakeholder's request, and produced ninety-three mapped entities, fifty API controllers and two client applications
+opened on a stakeholder's request, and produced ninety-four mapped entities, fifty API controllers and two client applications
 (Chapters 5 to 7). *Demonstration* was the artefact run on a seeded database, shown in the formal technical review
 and deployed to pre-production. *Evaluation* follows the plan of Section 4.5 and is reported in Chapters 9 and 12.
 *Communication* is this dissertation and the documentation for a successor maintainer.
@@ -131,6 +131,14 @@ Test results and coverage are aggregated over the whole run. Static-analysis out
 distribution, because a mean would hide the worst methods. Review findings keep the module, layer and severity given
 when they were logged.
 
+Each result is reported at one of four levels, and a claim goes no further than its level. *Measured* means a tool
+produced a number, as with coverage and complexity. *Tested* means an automated test tried the behaviour and passed,
+which shows it for the cases tried. *Assessed* means I compared the system with a checklist and nobody independent
+checked the verdict. *Not measured* means the work was planned and not done. Tables 12.1 and 12.2 follow these levels.
+
+The literature search has a similar limit. Section 2.2 gives the sources, the search terms and the total at each stage,
+but not the count from each source. The search can be repeated, but its screening cannot be checked record by record.
+
 ## 4.7 Risk Management: the RMMM Plan
 
 The plan follows Pressman and Maxim's RMMM structure [44]. Each risk was a dated work item in the project tracker,
@@ -153,12 +161,13 @@ was also verbal. No usability or acceptance session was held, so no session reco
 
 Three limitations follow. A participant who wished to withdraw has no documented statement to withdraw. The scope of
 consent can be asserted but not shown. A later study could not establish that these people agreed to reuse. Section
-13.2 therefore recommends a written line on research use in the registration form.
+13.2 therefore recommends a written line on research use in the registration form. Whether verbal consent is enough
+under the Personal Data Protection Act 2026 (§2.8) has not been assessed.
 
 The members' personal data, which the test environment holds and which the maintainer saw during development, is not
 sold, shared or used for profiling. Fields that no requirement justified were dropped. Section 8.9, on personal data,
-gives the purpose limitation, default non-disclosure and retention position, adopted because Bangladesh's
-data-protection statute was in draft. No real member data appears in this dissertation. Every figure, screenshot and
+gives the purpose limitation, default non-disclosure and retention position, adopted as design
+obligations. No real member data appears in this dissertation. Every figure, screenshot and
 fixture is synthesised.
 
 ## 4.9 Limitations of the Chosen Method

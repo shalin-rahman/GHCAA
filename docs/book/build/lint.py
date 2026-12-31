@@ -451,7 +451,8 @@ STRUCTURE_RE = [(kind, re.compile(_COUNT + "(?:" + noun + ")", re.I)) for kind, 
 # Counts the text gives with their own date, because other figures are worked out from them.
 DATED_COUNTS = {
     "03-requirements.md": {("controller", 45)},
-    "11-project-management.md": {("endpoint", 432), ("endpoint", 249), ("endpoint", 183)},
+    "11-project-management.md": {("endpoint", 432), ("endpoint", 249), ("endpoint", 183),
+                                 ("entity set", 93)},
     "12-results.md": {("endpoint", 432)},
 }
 

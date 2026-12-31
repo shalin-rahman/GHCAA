@@ -8,7 +8,7 @@ This chapter reports what the evidence showed, read against the evaluation plan 
 
 The delivered system has three parts: an API that holds the rules and the data, a web client for members and office holders, and a mobile client for members. It covers membership, dues, events, committees, elections and the Association's published constitution. It is deployed to the shared test environment described in Section 10.1.
 
-On 31 December 2026 the API had 50 controllers with 446 endpoints. The backend suite had 2,096 test methods with 510 parameterised case rows, the web client 1,326 unit test cases and 32 end-to-end and visual spec files, and the mobile client 473 test cases. These count tests written, not tests passing.
+On 1 January 2027 the API had 50 controllers with 449 endpoints. The backend suite had 2,112 test methods with 519 parameterised case rows, the web client 1,326 unit test cases and 32 end-to-end and visual spec files, and the mobile client 473 test cases. These count tests written, not tests passing.
 
 Figures 12.1 to 12.3 show three screens of the web client. They come from the local membership walkthrough run on 27 November 2026 with demo data. No real member appears in them.
 
@@ -51,7 +51,7 @@ Table 12.1 sets each metric of Table 4.1 beside its result. A metric that was no
 | Usability | System Usability Scale | 68 or more | Not measured |
 | Security | ASVS families at level 2 | All applicable | 6 met, 3 partial, 3 not assessed |
 
-On 31 December 2026 the backend suite passed 2,527 tests with one skipped, the web suite passed all 1,326 and the mobile suite passed all 473, with its image comparisons left out. Compatibility, reliability and portability have no metric in the plan, so nothing is claimed for them.
+On 1 January 2027 the backend suite passed 2,548 tests with one skipped, the web suite passed all 1,326 and the mobile suite passed all 473, with its image comparisons left out. The backend figure counts cases and not methods. The 2,112 test methods give 2,551 cases, because some run once for each row of data. Two are started only by hand, which leaves the 2,549 above. Compatibility, reliability and portability have no metric in the plan, so nothing is claimed for them.
 
 ## 12.4 Performance, Security and Usability Results
 
@@ -60,6 +60,21 @@ On 31 December 2026 the backend suite passed 2,527 tests with one skipped, the w
 **Security.** The ASVS verdicts are my own assessment. Nobody independent has checked a family marked as met. Table 8.2 gives the evidence for each.
 
 **Usability.** No user has been tested. The automated accessibility check of Section 9.10 found faults on four of 15 public pages. They were fixed, and the rerun on 22 December 2026 found none. That is a pass on automated rules for public pages in the light theme, not a usability score.
+
+Table 12.2 puts each technical claim beside the way it was checked and what that check leaves out.
+
+### Table 12.2 — Technical assurance: claims, checks and gaps
+
+| Claim | How it was checked | Level | Not covered |
+| --- | --- | --- | --- |
+| Must requirements work | A tagged test for each of the 38 (§12.2) | Tested | Acceptance by an office holder |
+| Data rules hold in the database | Tests on SQLite and an in-memory store (§9.4.2) | Tested | PostgreSQL, the database actually used |
+| Access rules are enforced | Refusal tests, and a catalogue of endpoint rules compared in the pipeline (§9.8) | Tested | An independent audit; a penetration test |
+| Security controls are in place | ASVS 4.0.3 level 2 checklist (§8.11) | Assessed | Three families; edition 5.0.0 |
+| Code and packages are scanned for known faults | CodeQL and package checks (§9.8) | Tested | Dart code, container image, running system |
+| A backup can be restored | One drill, 95 tables and 7,811 rows (§10.5) | Tested | A daily schedule; the hosted database |
+| Public pages are accessible | axe-core on 15 pages (§9.10) | Tested | Signed-in pages, dark theme, keyboard, screen readers |
+| Response time meets its target | None (§9.9) | Not measured | All of it |
 
 ## 12.5 Stakeholder and Expert Evaluation
 
@@ -72,6 +87,18 @@ The only source is the two formal reviews of Section 9.2. The specification revi
 **RQ2** asks which architecture meets those requirements for a single maintainer on a small budget. The answer offered is the layered single-deployment design of Chapter 6. The evidence is the complexity and coverage of Table 12.1 and the cost of Section 10.6. The cost is an estimate and coupling was not measured, so the answer is supported but not proved.
 
 **RQ3** asks how far the Association's governance can be put into software without losing its legitimacy. Section 3.7 sorts the sixteen constraints into five classes. Nine, the six Deterministic and three State ones, can be decided or computed by code. The two Evidence constraints can be supported by a record that a person still judges. The three Procedural and two Authority constraints stay with people. The software can track the steps, record the outcome and run the ballot mechanics the Election Commission directs. This is what the rules allow, not proof that each is enforced: eight of the sixteen have a tagged test. The criterion of Section 4.5 asked for every mandatory constraint to be enforced and for governance endpoints to conform to ASVS. It is not fully met: half the constraints have no tagged test, and the access-control result is my own assessment (§8.11).
+
+Table 12.3 follows one constraint of each class from its clause to its evidence. It shows how the classes work on this case. It does not validate them for other institutions.
+
+### Table 12.3 — One constraint of each class, from clause to evidence
+
+| Class and constraint | What the code does | Tagged test | What stays with people |
+| --- | --- | --- | --- |
+| Deterministic: DC-03, who may vote (Art. III §B) | `VoteOnConstitutionAsync` refuses a non-voting tier or a member in arrears and stores the basis with the vote | Yes, DC-03 | Nothing once the tier is assigned |
+| State: DC-11, the quorum (Art. IV) | `GetQuorumAsync` computes half of the elected members and leaves advisors out | Yes, DC-11 | Calling the meeting |
+| Evidence: DC-02, no partisan office (Art. III) | No check exists. An officer sets the status, and a change to or from termination or arrears needs a written reason | None | Finding out and deciding, although the clause calls suspension automatic |
+| Procedural: DC-13, amendment (Art. VIII) | `OpenAmendmentAsync` refuses voting before 14 days of circulation; the tally reports whether two thirds is met | Yes, DC-13 | The meeting's decision and ratification |
+| Authority: DC-15, the ballot (Art. V) | `RunOrRequestAsync` holds the election actions that need a second person until one approves | By requirement only, FR-39 | Conduct, count and declaration, which belong to the Election Commission |
 
 **RQ4** asks what measured quality the system reaches. The answer is Table 12.1. Complexity and coverage are measured, security is self-assessed, and performance and usability are unknown.
 

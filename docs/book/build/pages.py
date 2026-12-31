@@ -3,7 +3,7 @@
     python docs/book/build/pages.py            pages per chapter, budget, total
     python docs/book/build/pages.py --words    also words per section, to find the long ones
 
-The whole file, from the cover to the last appendix, has to stay within 75
+The whole file, from the cover to the last appendix, has to stay within 78
 pages (item 67.5 in docs/TODO.md). The per-chapter budgets are
 read from the "Pages per chapter" table in docs/DOCUMENTATION_BOOK_OUTLINE.md, so the
 numbers live in one place. A chapter over its budget is reported; only the total
@@ -27,7 +27,7 @@ sys.path.insert(0, HERE)
 import build
 import folios
 
-PAGE_LIMIT = 75
+PAGE_LIMIT = 78
 FRONT = "Front"
 REFERENCES = "References"
 APPENDICES = "Appendices"

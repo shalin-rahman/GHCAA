@@ -5599,7 +5599,7 @@ namespace GHCAA.Infrastructure.Data.Migrations.PgSql
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("integer");
-                    
+
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
                     b.Property<DateTime>("AppointedAt")

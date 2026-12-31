@@ -4,7 +4,7 @@ Institute of Information Technology, University of Dhaka
 
 # GHCAA Alumni Association Platform
 
-## Design, Development and Evaluation of a Specification-Driven, Reusable Alumni Management Platform for Resource-Constrained Institutions
+## Design, Development and Evaluation of a Requirements-Traceable, Reusable Alumni Management Platform for Resource-Constrained Institutions
 
 **Md Habibur Rahman**
 
@@ -14,7 +14,7 @@ Roll 2507220, 7th Batch
 
 ---
 
-Design, Development and Evaluation of a Specification-Driven, Reusable Alumni Management Platform for Resource-Constrained Institutions: The GHCAA Case
+Design, Development and Evaluation of a Requirements-Traceable, Reusable Alumni Management Platform for Resource-Constrained Institutions: The GHCAA Case
 
 A Project
 
@@ -40,7 +40,7 @@ Roll 2507220, 7th Batch
 
 ## Signature Page
 
-**PROJECT:** Design, Development and Evaluation of a Specification-Driven, Reusable Alumni Management Platform for Resource-Constrained Institutions: The GHCAA Case
+**PROJECT:** Design, Development and Evaluation of a Requirements-Traceable, Reusable Alumni Management Platform for Resource-Constrained Institutions: The GHCAA Case
 
 **AUTHOR:** Md Habibur Rahman<br>Roll 2507220, 7th Batch<br>Master in Information Technology (MIT)
 
@@ -90,7 +90,7 @@ and technical staff. The software must also respect the constitution, not reinte
 
 This dissertation reports the design, construction and evaluation of a platform for that association,
 conducted as a design science research study. The artefact is a clean-architecture ASP.NET Core 11 API
-exposing 446 endpoints across 50 controller files over 93 persisted entity sets, with an Angular 21 web
+exposing 449 endpoints across 50 controller files over 94 persisted entity sets, with an Angular 21 web
 client and a Flutter mobile client. Constitutional rules are written as business rules, each traced to the
 article that mandates it. Payment is manual on purpose: members pay through a displayed wallet or bank
 channel and upload proof, and an officer verifies it, so the platform needs no gateway credentials and holds
@@ -117,12 +117,12 @@ institutional governance; digital constitution; ISO/IEC 25010; low-resource depl
 | Part, chapter and section | Page |
 | --- | --- |
 | Signature Page | iii |
-| Declaration of Originality | iii |
-| Acknowledgements | iv |
-| Abstract | iv |
-| List of Tables | viii |
-| List of Figures | viii |
-| List of Abbreviations and Acronyms | viii |
+| Declaration of Originality | iv |
+| Acknowledgements | v |
+| Abstract | vi |
+| List of Tables | x |
+| List of Figures | x |
+| List of Abbreviations and Acronyms | x |
 | **PART I — PROBLEM AND CONTEXT** | 1 |
 | **Chapter 1 — Introduction** | 1 |
 | 1.1 Research Context: Alumni Relations as an Institutional Function | 1 |
@@ -187,89 +187,89 @@ institutional governance; digital constitution; ISO/IEC 25010; low-resource depl
 | 6.8 Configuration-Driven Design | 16 |
 | 6.9 Design Principles and Patterns | 16 |
 | 6.10 Architecture Decision Records and Design Verification | 16 |
-| **PART III — CONSTRUCTION AND VALIDATION** | 19 |
-| **Chapter 7 — Implementation** | 19 |
-| 7.1 Development Environment, Toolchain and Reproducibility | 19 |
-| 7.2 Solution and Module Structure | 19 |
-| 7.3 Coding Standards, Conventions and Static Enforcement | 19 |
-| 7.4 Implementation of the Domain and Persistence Layers | 19 |
-| 7.5 Implementation of the Application and Business Services | 19 |
-| 7.6 Implementation of the API Layer | 19 |
-| 7.7 Web Client, Mobile Client and Real-Time Features | 19 |
-| 7.8 Security Implementation | 19 |
-| 7.9 Document Generation | 20 |
-| 7.10 Constitution Publication Pipeline | 20 |
-| 7.11 Third-Party Libraries: selection criteria | 20 |
-| 7.12 Software Configuration Management | 20 |
-| 7.13 Notable Implementation Challenges and Their Resolution | 20 |
-| 7.14 Institution Profile Packs and White-Label Configuration | 20 |
-| **Chapter 8 — Security, Privacy and Trust** | 21 |
-| 8.1 Security Objectives and Assumptions | 21 |
-| 8.2 Threat Modelling (STRIDE) | 21 |
-| 8.3 Authentication and Session Security | 21 |
-| 8.4 Authorisation Model and Roles | 21 |
-| 8.5 Input Validation, Output Sanitisation and File Uploads | 21 |
-| 8.6 Transport Security, Browser Policy and Rate Limiting | 21 |
-| 8.7 Payment-Related Risk and the No-Gateway-Keys Posture | 21 |
-| 8.8 Governance Integrity | 21 |
-| 8.9 Personal Data: Lawful Basis, Minimisation, Consent, Retention and Subject Rights | 22 |
-| 8.10 Audit Logging and Non-Repudiation | 22 |
-| 8.11 OWASP ASVS Conformance and Residual Risks | 22 |
-| **Chapter 9 — Verification, Validation and Quality Assurance** | 24 |
-| 9.1 Verification and Validation Strategy and Test Levels | 24 |
-| 9.2 Software Quality Assurance Plan | 24 |
-| 9.3 Test-Case Design Techniques Applied | 24 |
-| 9.4 Unit and Component Testing | 24 |
-| 9.5 Widget and Golden Testing | 24 |
-| 9.6 Integration, System and End-to-End Testing | 24 |
-| 9.7 Regression Testing and Test Selection | 24 |
-| 9.8 Security Testing | 24 |
-| 9.9 Performance and Load Testing | 24 |
-| 9.10 Usability and Accessibility Testing | 25 |
-| 9.11 User Acceptance Testing | 25 |
-| 9.12 Product Metrics, Static Analysis and Defect Analysis | 25 |
-| **Chapter 10 — Deployment and Operations** | 26 |
-| 10.1 Deployment Architecture, Environments and Containers | 26 |
-| 10.2 Continuous Integration and Continuous Deployment | 26 |
-| 10.3 Database Provisioning, Configuration and Secrets | 26 |
-| 10.4 Observability | 26 |
-| 10.5 Backup, Recovery, Release and Rollback | 26 |
-| 10.6 Operating Cost, Maintenance and Handover | 26 |
-| **Chapter 11 — Project Management** | 27 |
-| 11.0 The Four P's Applied | 27 |
-| 11.1 Process Model in Practice and its Deviations from Plan | 27 |
-| 11.2 Work Breakdown Structure | 27 |
-| 11.3 Scheduling, Task Network and Critical Path | 27 |
-| 11.4 Effort Estimation | 27 |
-| 11.5 How the Implementation Time Was Optimised | 27 |
-| 11.6 Progress Tracking and Earned Value | 27 |
-| 11.7 Team Structure and Responsibilities | 28 |
-| 11.8 Configuration and Change Management in Practice | 28 |
-| 11.9 Risk Monitoring Record | 28 |
-| 11.10 Quality Assurance Activities Performed | 28 |
-| 11.11 Lessons in Project Management | 28 |
-| **PART IV — EVALUATION AND CLOSURE** | 30 |
-| **Chapter 12 — Results** | 30 |
-| 12.1 Overview of the Delivered Artefact | 30 |
-| 12.2 Functional Evaluation | 30 |
-| 12.3 Quality Evaluation against ISO/IEC 25010 | 30 |
-| 12.4 Performance, Security and Usability Results | 31 |
-| 12.5 Stakeholder and Expert Evaluation | 31 |
-| 12.6 Answering the Research Questions | 31 |
-| 12.7 Discussion | 31 |
-| 12.8 Comparison against the Existing Manual System | 31 |
-| 12.9 Threats to Validity | 31 |
-| 12.10 Limitations of the Artefact | 31 |
-| 12.11 Reflection on the Design Science Contribution | 31 |
-| **Chapter 13 — Conclusion** | 32 |
-| 13.1 Summary of the Work and its Contributions | 32 |
-| 13.2 Practical Implications for Similar Institutions | 32 |
-| 13.3 Lessons Learned | 32 |
-| 13.4 Future Work | 32 |
-| 13.5 Concluding Remarks | 32 |
-| **References** | 33 |
-| **Appendix A — Requirement Tables** | 35 |
-| **Appendix B — Traceability Matrix** | 37 |
+| **PART III — CONSTRUCTION AND VALIDATION** | 20 |
+| **Chapter 7 — Implementation** | 20 |
+| 7.1 Development Environment, Toolchain and Reproducibility | 20 |
+| 7.2 Solution and Module Structure | 20 |
+| 7.3 Coding Standards, Conventions and Static Enforcement | 20 |
+| 7.4 Implementation of the Domain and Persistence Layers | 20 |
+| 7.5 Implementation of the Application and Business Services | 20 |
+| 7.6 Implementation of the API Layer | 20 |
+| 7.7 Web Client, Mobile Client and Real-Time Features | 20 |
+| 7.8 Security Implementation | 20 |
+| 7.9 Document Generation | 21 |
+| 7.10 Constitution Publication Pipeline | 21 |
+| 7.11 Third-Party Libraries: selection criteria | 21 |
+| 7.12 Software Configuration Management | 21 |
+| 7.13 Notable Implementation Challenges and Their Resolution | 21 |
+| 7.14 Institution Profile Packs and White-Label Configuration | 21 |
+| **Chapter 8 — Security, Privacy and Trust** | 22 |
+| 8.1 Security Objectives and Assumptions | 22 |
+| 8.2 Threat Modelling (STRIDE) | 22 |
+| 8.3 Authentication and Session Security | 22 |
+| 8.4 Authorisation Model and Roles | 22 |
+| 8.5 Input Validation, Output Sanitisation and File Uploads | 22 |
+| 8.6 Transport Security, Browser Policy and Rate Limiting | 22 |
+| 8.7 Payment-Related Risk and the No-Gateway-Keys Posture | 22 |
+| 8.8 Governance Integrity | 22 |
+| 8.9 Personal Data: Lawful Basis, Minimisation, Consent, Retention and Subject Rights | 23 |
+| 8.10 Audit Logging and Non-Repudiation | 23 |
+| 8.11 OWASP ASVS Conformance and Residual Risks | 23 |
+| **Chapter 9 — Verification, Validation and Quality Assurance** | 25 |
+| 9.1 Verification and Validation Strategy and Test Levels | 25 |
+| 9.2 Software Quality Assurance Plan | 25 |
+| 9.3 Test-Case Design Techniques Applied | 25 |
+| 9.4 Unit and Component Testing | 25 |
+| 9.5 Widget and Golden Testing | 25 |
+| 9.6 Integration, System and End-to-End Testing | 25 |
+| 9.7 Regression Testing and Test Selection | 25 |
+| 9.8 Security Testing | 25 |
+| 9.9 Performance and Load Testing | 25 |
+| 9.10 Usability and Accessibility Testing | 26 |
+| 9.11 User Acceptance Testing | 26 |
+| 9.12 Product Metrics, Static Analysis and Defect Analysis | 26 |
+| **Chapter 10 — Deployment and Operations** | 27 |
+| 10.1 Deployment Architecture, Environments and Containers | 27 |
+| 10.2 Continuous Integration and Continuous Deployment | 27 |
+| 10.3 Database Provisioning, Configuration and Secrets | 27 |
+| 10.4 Observability | 27 |
+| 10.5 Backup, Recovery, Release and Rollback | 27 |
+| 10.6 Operating Cost, Maintenance and Handover | 27 |
+| **Chapter 11 — Project Management** | 28 |
+| 11.0 The Four P's Applied | 28 |
+| 11.1 Process Model in Practice and its Deviations from Plan | 28 |
+| 11.2 Work Breakdown Structure | 28 |
+| 11.3 Scheduling, Task Network and Critical Path | 28 |
+| 11.4 Effort Estimation | 28 |
+| 11.5 How the Implementation Time Was Optimised | 28 |
+| 11.6 Progress Tracking and Earned Value | 28 |
+| 11.7 Team Structure and Responsibilities | 29 |
+| 11.8 Configuration and Change Management in Practice | 29 |
+| 11.9 Risk Monitoring Record | 29 |
+| 11.10 Quality Assurance Activities Performed | 29 |
+| 11.11 Lessons in Project Management | 29 |
+| **PART IV — EVALUATION AND CLOSURE** | 31 |
+| **Chapter 12 — Results** | 31 |
+| 12.1 Overview of the Delivered Artefact | 31 |
+| 12.2 Functional Evaluation | 31 |
+| 12.3 Quality Evaluation against ISO/IEC 25010 | 31 |
+| 12.4 Performance, Security and Usability Results | 32 |
+| 12.5 Stakeholder and Expert Evaluation | 32 |
+| 12.6 Answering the Research Questions | 32 |
+| 12.7 Discussion | 32 |
+| 12.8 Comparison against the Existing Manual System | 33 |
+| 12.9 Threats to Validity | 33 |
+| 12.10 Limitations of the Artefact | 33 |
+| 12.11 Reflection on the Design Science Contribution | 33 |
+| **Chapter 13 — Conclusion** | 34 |
+| 13.1 Summary of the Work and its Contributions | 34 |
+| 13.2 Practical Implications for Similar Institutions | 34 |
+| 13.3 Lessons Learned | 34 |
+| 13.4 Future Work | 34 |
+| 13.5 Concluding Remarks | 34 |
+| **References** | 35 |
+| **Appendix A — Requirement Tables** | 37 |
+| **Appendix B — Traceability Matrix** | 39 |
 
 ---
 
@@ -277,21 +277,24 @@ institutional governance; digital constitution; ISO/IEC 25010; low-resource depl
 
 | Table | Title | Page |
 | --- | --- | --- |
-| 2.1 | Feature and capability comparison | 5 |
+| 2.1 | Standards used and their newer editions | 5 |
+| 2.2 | Feature and capability comparison | 5 |
 | 4.1 | Metric definitions | 10 |
 | 4.2 | RMMM table | 11 |
 | 5.1 | Business rules catalogue | 12 |
 | 6.1 | ADR index | 17 |
-| 7.1 | Size metrics by layer: files and lines of code | 19 |
-| 8.1 | STRIDE threat enumeration with mitigations and their implementation location | 22 |
-| 8.2 | OWASP ASVS conformance checklist (self-assessment, ASVS 4.0.3, level 2) | 23 |
-| 8.3 | Residual risk register | 23 |
-| 9.1 | Test-case design techniques and where they were used | 25 |
-| 9.2 | Test coverage by part, 21 December 2026 | 25 |
-| 11.1 | Component activity list, CPM summary ordered by float | 28 |
-| 11.2 | Unadjusted function-point count | 28 |
-| 11.3 | Delivered size by kind, at a stated production rate | 29 |
-| 12.1 | Quality metrics: target and result | 30 |
+| 7.1 | Size metrics by layer: files and lines of code | 20 |
+| 8.1 | STRIDE threat enumeration with mitigations and their implementation location | 23 |
+| 8.2 | OWASP ASVS conformance checklist (self-assessment, ASVS 4.0.3, level 2) | 24 |
+| 8.3 | Residual risk register | 24 |
+| 9.1 | Test-case design techniques and where they were used | 26 |
+| 9.2 | Test coverage by part, 21 December 2026 | 26 |
+| 11.1 | Component activity list, CPM summary ordered by float | 29 |
+| 11.2 | Unadjusted function-point count | 29 |
+| 11.3 | Delivered size by kind, at a stated production rate | 30 |
+| 12.1 | Quality metrics: target and result | 31 |
+| 12.2 | Technical assurance: claims, checks and gaps | 32 |
+| 12.3 | One constraint of each class, from clause to evidence | 32 |
 
 
 ---
@@ -307,19 +310,19 @@ institutional governance; digital constitution; ISO/IEC 25010; low-resource depl
 | 4.1 | Design Science Research framework with this project's instantiation labelled | 10 |
 | 5.1 | DFD Level 1 | 13 |
 | 5.2 | Activity diagram: registration and administrative approval | 13 |
-| 5.3 | Sequence diagram: payment declaration and verification | 13 |
+| 5.3 | Sequence diagram: payment declaration and verification | 14 |
 | 5.4 | BPMN process diagram of the election cycle | 14 |
-| 5.5 | State-machine diagram: member lifecycle |  |
+| 5.5 | State-machine diagram: member lifecycle | 14 |
 | 6.1 | High-level architecture diagram | 17 |
 | 6.2 | Entity–relationship diagram, standing and money sub-model | 17 |
 | 6.3 | Entity–relationship diagram, governance sub-model | 18 |
 | 6.4 | Entity–relationship diagram, election roll and nominations sub-model | 18 |
-| 6.5 | Entity–relationship diagram, voting and count sub-model |  |
+| 6.5 | Entity–relationship diagram, voting and count sub-model | 19 |
 | 8.1 | Threat model data-flow diagram with trust boundaries, STRIDE-annotated | 23 |
-| 8.2 | Attack tree: member account takeover or fraudulent payment credit |  |
-| 12.1 | Approvals queue of the admin portal, with two pending applications | 30 |
-| 12.2 | Member dashboard after the first login | 30 |
-| 12.3 | Digital membership card | 30 |
+| 8.2 | Attack tree: member account takeover or fraudulent payment credit | 24 |
+| 12.1 | Approvals queue of the admin portal, with two pending applications | 31 |
+| 12.2 | Member dashboard after the first login | 31 |
+| 12.3 | Digital membership card | 31 |
 
 ---
 

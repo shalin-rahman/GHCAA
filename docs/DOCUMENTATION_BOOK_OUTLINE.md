@@ -4,10 +4,11 @@
 inventory and reference standards of the project documentation book. It is not the book itself. The
 book's build compares the two and fails when a chapter or section differs.
 
-**Scale.** Four parts, thirteen chapters, front and back matter, twenty figures and fifteen
+**Scale.** Four parts, thirteen chapters, front and back matter, twenty figures and eighteen
 tables in the body, two appendices.
 
-**Page budget: 70 to 75 pages for the whole Word file.** Decided on 31 December 2026. Front matter,
+**Page budget: at most 78 pages for the whole Word file.** Decided on 1 January 2027, when 75 was raised by three
+for the material on law, method and technical assurance. Front matter,
 chapters, references and appendices all count. The pages are counted in Word, and the PDF that is
 handed in is saved from Word. Body text and tables are 11pt with line spacing of 1.15. The left margin
 is 1.10 inch and the other three are 0.65 inch. The earlier limits, which counted only Chapter 1 to the
@@ -72,7 +73,7 @@ is taken from the book's captions. The book numbers in bound order, which
 - Front matter numbered in lower-case Roman; the body restarts at Arabic 1.
 - Figures numbered `Figure <chapter>.<n>` in bound order, tables `Table <chapter>.<n>`, code listings `Listing <chapter>.<n>`; tables and figures each carry a list in the front matter, rebuilt from the captions at build time.
 - Every figure is drawn to print on one A4 page at a label size of at least 7pt, which the build measures and enforces; `docs/book/README.md` states how a diagram that does not meet that is fixed.
-- Every figure caption states what the figure shows and the project artefact it was derived from, for example: *"Figure 6.3 — Entity–Relationship model of the 93 mapped entities; derived from `GHCAA.Infrastructure/Data/ApplicationDbContext.cs`."*
+- Every figure caption states what the figure shows and the project artefact it was derived from, for example: *"Figure 6.3 — Entity–Relationship model of the 94 mapped entities; derived from `GHCAA.Infrastructure/Data/ApplicationDbContext.cs`."*
 - Citations in IEEE numeric style; every non-obvious claim carries a citation.
 - Code in the body appears as short illustrative extracts of no more than thirty lines, each discussed in the text; complete listings stay in the repository at the commit Section 7.1 names.
 - UML 2.5 notation for all object-oriented models.
@@ -152,7 +153,8 @@ followed is stated in Section 2.2.
 **Figures and tables**
 
 - Figure 2.1 — As-is process model of current manual practice (BPMN, abstracted)
-- Table 2.1 — Feature and capability comparison
+- Table 2.1 — Standards used and their newer editions
+- Table 2.2 — Feature and capability comparison
 
 ---
 
@@ -437,6 +439,8 @@ that was not defined there.
 - Figure 12.2 — Member dashboard after the first login
 - Figure 12.3 — Digital membership card
 - Table 12.1 — Quality metrics: target and result
+- Table 12.2 — Technical assurance: claims, checks and gaps
+- Table 12.3 — One constraint of each class, from clause to evidence
 
 ---
 
@@ -470,8 +474,8 @@ to be checked, and each is a generated artefact or a standalone document rather 
 |---|---|---|
 | Complete use-case descriptions | repository, `docs/SRS.md`; the requirements catalogue lists every case | full descriptions repeat one structure |
 | Complete requirements specification | repository, `docs/SRS.md`; `docs/presentation/GHCAA-FR-NFR-List.pdf` is the requirements catalogue | printing it twice adds pages, not evidence |
-| Data dictionary and schema DDL | generated from `ApplicationDbContext` and the migrations | 93 tables would fill most of a volume; the requirements catalogue prints the columns that carry a rule |
-| Complete API reference | generated OpenAPI document | 446 endpoints would fill most of a volume; Section 6.4 describes the main groups |
+| Data dictionary and schema DDL | generated from `ApplicationDbContext` and the migrations | 94 tables would fill most of a volume; the requirements catalogue prints the columns that carry a rule |
+| Complete API reference | generated OpenAPI document | 449 endpoints would fill most of a volume; Section 6.4 describes the main groups |
 | Complete test-case suite and results | test-runner output, committed per release | more than 3,000 tests cannot be printed usefully; §9.12 reports the figures that matter |
 | Source-code listings | the repository itself, at a named commit | the book quotes the extracts it discusses, in place, per the thirty-line rule |
 | Literature review protocol, search strings, screening log | separate document | 4–6 pages read by nobody once §2.2 states the protocol |

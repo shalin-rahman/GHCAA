@@ -30,6 +30,6 @@ try {
     $doc.ExportAsFixedFormat($Pdf, 17, $false, 0, 0, 1, 1, 0, $true, $true, 1)
     $line = ($order | ForEach-Object { "$_ $($starts[$_])" }) -join ', '
     Write-Output "total $($doc.ComputeStatistics(2)) pages: $line"
-    if ($doc.ComputeStatistics(2) -gt 75) { Write-Output "OVER THE PAGE LIMIT of 75 for the whole file" }
+    if ($doc.ComputeStatistics(2) -gt 78) { Write-Output "OVER THE PAGE LIMIT of 78 for the whole file" }
     $doc.Close($false)
 } finally { $word.Quit() }

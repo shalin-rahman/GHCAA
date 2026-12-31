@@ -155,7 +155,8 @@ Six kinds of feasibility were assessed and all were judged feasible. Technically
 transactional web system. Economically, it costs tens of dollars a year to run, borne personally until the
 Association holds an account (§10.6). Operationally, the verdict carries a reservation: manual payment depends on
 officers having the time, which was not measured. On schedule, delivery is incremental, so a slip reduces scope; two
-increments slipped. Legally, the data protection statute was still in draft, so no compliance is claimed. Ethically,
+increments slipped. Legally, compliance with the
+Personal Data Protection Act 2026 (§2.8) was not assessed, so none is claimed. Ethically,
 the sole maintainer's access to member data is an unresolved structural risk (§8.9).
 
 The requirements were validated four ways.

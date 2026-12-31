@@ -93,7 +93,7 @@ clients. Opening a proposal, the count and the quorum have no screen yet.
 
 ## 5.6 Data Modelling and Analysis Model Review
 
-The conceptual model is the domain class diagram of Figure 3.1. The logical model is the 93 `DbSet`
+The conceptual model is the domain class diagram of Figure 3.1. The logical model is the 94 `DbSet`
 properties on `ApplicationDbContext`, one per mapped entity. The tables trace back to the nouns of
 Section 5.3, with two kinds of exception. `DataProtectionKeys` is a framework table for encryption keys. The
 others, such as `AmendmentVote` and `MembershipHistory`, are relationships that became entities because they

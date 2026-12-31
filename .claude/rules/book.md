@@ -19,8 +19,8 @@ standard is enforced by its build rather than by attention.
   fails on a numbering gap, a figure the body never names, a drifted front-matter list, banned
   vocabulary, a diagram that cannot print legibly on A4, and an open placeholder. Do not silence a
   check to get a green run; fix what it names.
-- The whole Word file, from cover to appendices, is 70 to 75 pages at 11pt and 1.15 spacing (owner,
-  2026-12-31). Margins are 1.10 inch left and 0.65 inch elsewhere. After a text change, export with
+- The whole Word file, from cover to appendices, is at most 78 pages at 11pt and 1.15 spacing (owner,
+  2027-01-01). Margins are 1.10 inch left and 0.65 inch elsewhere. After a text change, export with
   `export_docx.py` and `word_pdf.ps1` and count again in Word.
 - After adding, removing or moving a figure or table, run `python docs/book/build/renumber.py --apply`.
 - `docs/DOCUMENTATION_BOOK_OUTLINE.md` and the chapter files in `docs/book/` are one structure seen

@@ -24,20 +24,20 @@ docs/SRS.md, removes references that only make sense inside the book, and stops 
 
 ## Numbers on the slides
 
-Every count was taken from the repository on 2026-12-31:
+Every count was taken from the repository on 2027-01-01:
 
 | What | Count |
 | --- | --- |
 | API controllers | 50 |
-| HTTP endpoints | 446 |
-| Entity types | 93, of which 28 are for elections and polls |
-| PostgreSQL migrations | 45 |
-| Commits | 451 |
-| Backend tests, `[Test]` and `[TestCase]` | 1,949 and 510 |
+| HTTP endpoints | 449 |
+| Entity types | 94, of which 28 are for elections and polls |
+| PostgreSQL migrations | 47 |
+| Commits | 460 |
+| Backend tests, `[Test]` and `[TestCase]` | 1,961 and 519 |
 | Angular specs | 1,326 |
 | Flutter tests | 473 |
 | Election test attributes in the backend | 709, in 19 files: `[Test]` and `[TestCase]` in files with `Election` in the name |
-| Tracker | 86 TODO, 18 PARTIAL, 5 IN PROGRESS |
+| Tracker | 86 TODO, 19 PARTIAL, 5 IN PROGRESS |
 
 These figures are written into build_deck.py. If code has landed since that date, recount them
 and change the script before the talk. The test figures count declarations, not passing tests.

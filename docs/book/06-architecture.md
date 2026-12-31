@@ -33,7 +33,7 @@ interface in `GHCAA.Application`, and most of those interfaces have one implemen
 
 Figure 6.1 shows the four layers, the two clients and the stores. Dependencies point inward only.
 
-- **Domain** (`GHCAA.Domain`) holds the classes behind 92 of the 93 entity sets, with the enumerations and
+- **Domain** (`GHCAA.Domain`) holds the classes behind 93 of the 94 entity sets, with the enumerations and
   constants. It references no other project.
 - **Application** (`GHCAA.Application`) holds 64 service interfaces and the data transfer objects (DTOs)
   that cross the API boundary. It depends only on the domain.
@@ -64,11 +64,11 @@ stack trace, as NFR-U4 requires. The generated OpenAPI document has the full req
 
 ### 6.5.1 Conceptual, logical and physical progression
 
-The conceptual model is Figure 3.1, and the logical model is the 93 mapped entity sets. Eighty-one
+The conceptual model is Figure 3.1, and the logical model is the 94 mapped entity sets. Eighty-two
 configuration classes keep persistence rules out of the domain classes. The other twelve sets rely on
 EF Core's conventions, which is a gap and not a decision.
 
-One diagram of 93 tables cannot be read on a page. Four sub-models that carry most of the constitutional
+One diagram of 94 tables cannot be read on a page. Four sub-models that carry most of the constitutional
 rules are drawn: standing and money (Figure 6.2), governance (Figure 6.3), the election roll and
 nominations (Figure 6.4), and voting and the count (Figure 6.5). The remaining tables are in the EF Core model snapshot, and the requirements catalogue lists the
 columns that carry a business rule.
@@ -246,7 +246,7 @@ flowchart TB
       DBC[2 DbContext<br/>provider shims]
     end
     subgraph DOM_L["GHCAA.Domain"]
-      ENT[92 entity<br/>classes,<br/>49 enums]
+      ENT[93 entity<br/>classes,<br/>49 enums]
     end
     subgraph STORE["Storage"]
       direction TB

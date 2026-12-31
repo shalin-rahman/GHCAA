@@ -68,7 +68,7 @@ Two governance rules were weaker in the code than on paper and have been correct
 
 ## 8.9 Personal Data: Lawful Basis, Minimisation, Consent, Retention and Subject Rights
 
-Bangladesh's data protection statute was in draft at the time of writing (§3.8), so the system claims no compliance with a specific law. It treats purpose limitation, minimisation, non-disclosure by default and stated retention as design obligations.
+The system claims no compliance with a specific law. It treats purpose limitation, minimisation, non-disclosure by default and stated retention as design obligations. The Personal Data Protection Act 2026 is described in Section 2.8 from secondary accounts.
 
 **What is held.** Identity number, date of birth, gender, blood group, mobile number, email, address, photograph and signature are kept for membership, contact and credentials, for the life of the member record. Payment proof is archived and not deleted. Personal data is not sold, shared or profiled.
 
@@ -77,6 +77,8 @@ Bangladesh's data protection statute was in draft at the time of writing (§3.8)
 **Consent.** Registration requires two separate confirmations: acceptance of the Association's terms, and consent to the processing of personal information. The time of the second is stored. The form labels it "Data Privacy & GDPR", which is only the form's wording and not a claim that the GDPR applies.
 
 **Retention and subject rights.** A daily job deletes old operational records, such as one-time codes after 7 days, email logs after 180 days and most activity entries after a year. No such schedule covers the member's own data, and there is no way to erase it. Archiving protects financial and governance evidence, but the same mechanism keeps a rejected applicant's record, which is not evidence of that kind. A retention period and an erasure path for such records remain open.
+
+**Against the reported duties of the Act.** The accounts read for Section 2.8 report rights to see, correct and erase personal data [65]. A member can see and correct their own profile. Erasure is not met. Consent is recorded with its time, but the record does not say which wording the member accepted. The accounts do not settle whether a small voluntary body is exempt, or how soon a breach must be reported. The Association should take legal advice on the official text before members use the system.
 
 ## 8.10 Audit Logging and Non-Repudiation
 

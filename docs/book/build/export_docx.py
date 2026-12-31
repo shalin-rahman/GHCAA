@@ -780,6 +780,11 @@ def capture_diagrams(html_path, out_dir, timeout=300):
 
 def new_document():
     document = Document()
+    properties = document.core_properties
+    properties.title = ("Design, Development and Evaluation of a Requirements-Traceable, Reusable Alumni Management "
+                        "Platform for Resource-Constrained Institutions: The GHCAA Case")
+    properties.author = "Md Habibur Rahman"
+    properties.comments = ""
     section = document.sections[0]
     section.page_width = Mm(210)
     section.page_height = Mm(297)

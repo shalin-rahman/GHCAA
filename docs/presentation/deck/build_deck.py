@@ -227,7 +227,7 @@ FR, NFR, QAS = catalogue.requirement_groups(catalogue.read(*catalogue.REQUIREMEN
 N_FR = sum(len(r) for _, _, r in FR)
 N_NFR = sum(len(r) for _, _, r in NFR)
 N_QAS = len(QAS[0][2])
-TESTS = [("Backend tests  [Test]", 1949), ("Backend cases  [TestCase]", 510),
+TESTS = [("Backend tests  [Test]", 1961), ("Backend cases  [TestCase]", 519),
          ("Angular specs", 1326), ("Flutter tests", 473)]
 N_TESTS = sum(n for _, n in TESTS)
 
@@ -241,7 +241,7 @@ def short_area(title):
 s = prs.slides.add_slide(BLANK)
 text(s, LEFT, 0.6, 9, 0.35, [("PROGRESS REVIEW  ·  31 DECEMBER 2026", 11, ACCENT, True)])
 text(s, LEFT, 1.25, 11.2, 2.3,
-     [("Design, Development and Evaluation of a Specification-Driven, Reusable Alumni "
+     [("Design, Development and Evaluation of a Requirements-Traceable, Reusable Alumni "
        "Management Platform for Resource-Constrained Institutions", 32, INK, True)],
      anchor=MSO_ANCHOR.BOTTOM)
 hline(s, LEFT, 3.85, 1.2, ACCENT, 3)
@@ -254,7 +254,7 @@ text(s, LEFT, 5.5, 8, 1.3, [
 ])
 s.notes_slide.notes_text_frame.text = (
     "Progress since the last review, focused on two parts: the election module and the data "
-    "model behind it. Every number in the deck was counted from the repository on 31 December.")
+    "model behind it. Every number in the deck was counted from the repository on 1 January 2027.")
 
 # 2. At a glance
 
@@ -262,12 +262,12 @@ s = new_slide(2, "Where the project stands",
               "These are counts of what exists in the code, not of features used in production. "
               "Test declarations are not a pass rate; quote the latest run separately.")
 tiles = [
-    ("446", "HTTP endpoints across 50 API controllers"),
-    ("93", "entity types in the database; 28 serve elections and polls"),
-    ("45", "PostgreSQL schema migrations"),
+    ("449", "HTTP endpoints across 50 API controllers"),
+    ("94", "entity types in the database; 28 serve elections and polls"),
+    ("47", "PostgreSQL schema migrations"),
     ("{:,}".format(N_TESTS), "test declarations across backend, web and mobile"),
     ("%d / %d / %d" % (N_FR, N_NFR, N_QAS), "functional requirements / quality requirements / scenarios"),
-    ("451", "commits in the repository"),
+    ("460", "commits in the repository"),
 ]
 col_w = 3.75
 gap = (WIDTH - 3 * col_w) / 2
@@ -310,7 +310,7 @@ layers = [
     ("API", "50 controllers · SignalR hubs for chat and notifications · middleware · health checks"),
     ("Infrastructure", "EF Core 11 data access · S3 storage · email · payment adapters"),
     ("Application", "services and use cases · DTOs · validation · interfaces the outer layers implement"),
-    ("Domain", "93 entity types · enums · business rules · no references to other layers"),
+    ("Domain", "94 entity types · enums · business rules · no references to other layers"),
 ]
 bands = []
 for i, (name, body) in enumerate(layers):
@@ -493,7 +493,7 @@ s = new_slide(7, "Election records: the missing link is the secrecy",
               "Read the slide by what is not drawn. Five records that link to a member are shown. SeatVote records "
               "only that a member voted for a seat. No foreign key from Member reaches the four "
               "ballot tables, and the audit chain logs a vote without its seat or time of day. "
-              "The database holds 93 entity types in all; 28 belong to elections and polls.")
+              "The database holds 94 entity types in all; 28 belong to elections and polls.")
 member = rect(s, LEFT, 3.55, 1.45, 0.9, INK, None, [("Member", 13, WHITE, True)])
 c1x, c2x, c3x = 2.75, 6.3, 9.75
 label(s, c1x, 1.4, 3.2, "Linked to a member")
@@ -625,7 +625,7 @@ table(s, 8.3, 1.75, [3.25, 1.18],
 # 10. Verification and demo
 
 s = new_slide(10, "Verification: three test suites and a scripted election",
-              "Counts are test declarations found in source on 31 December, not a pass rate; run "
+              "Counts are test declarations found in source on 1 January 2027, not a pass rate; run "
               "the suites before the talk and quote the result separately. The design has been "
               "checked by tests and the scripted run; it has not yet been used in a live election. "
               "Demo: scripts\\run-election-walkthrough.bat setup the day before, then resume slow "
@@ -708,7 +708,7 @@ s = new_slide(12, "What is left, and questions",
               "still need a check on a real phone.")
 label(s, LEFT, 1.4, 6.5, "Open work")
 items = [
-    ("86 to do, 18 partial, 5 in progress", "in the tracker; finished work moves to an archive, so these counts understate progress"),
+    ("86 to do, 19 partial, 5 in progress", "in the tracker; finished work moves to an archive, so these counts understate progress"),
     ("Checks still to do by hand", "accessibility of the vote screens, and authenticator codes on a real phone"),
     ("First live election", "then a report on how it ran, set against the quality scenarios"),
 ]

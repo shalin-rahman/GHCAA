@@ -89,7 +89,7 @@ the two lists, and it stamps the page numbers. Without it the build reports a de
 - the same page numbering as the PDF, as Word page-number fields in three sections
 
 The Word file is the reference for length and layout. The whole file, from the cover to the last appendix page, is
-70 to 75 pages, counted in Word (owner, 31 December 2026). Body and tables are 11pt with 1.15 spacing. Margins are
+at most 78 pages, counted in Word (owner, 1 January 2027). Body and tables are 11pt with 1.15 spacing. Margins are
 1.10 inch on the left and 0.65 inch on the other three sides. They are set in `@page` in `build/ieee-print.css`, in
 `margins_mm` in `build/devtools.py` and in `export_docx.py`, and the three must match. The Chrome PDF paginates differently, so its page count is
 not the one to quote. The PDF handed in is the one saved from Word.
@@ -120,9 +120,9 @@ A clean run reports:
 ```
   layout    : single-column
   figures   : 20 captioned, 17 diagrams
-  tables    : 15 captioned
-  measured  : 44 figures and tables laid out
-  pages     : whole file, limit 75
+  tables    : 18 captioned
+  measured  : 47 figures and tables laid out
+  pages     : whole file, limit 78
   status    : clean, ready to deliver
 ```
 
@@ -162,7 +162,7 @@ wider than anything the screen preview can show, so its scale has to be calculat
 - portrait figures fit 165 x 224 mm (the A4 text block, less room for the caption)
 - landscape figures fit 257 x 148 mm
 - a diagram smaller than its box is left at its natural size, never enlarged, to hold the
-  page budget set in the outline (70 to 75 Word pages for the whole file)
+  page budget set in the outline (at most 78 Word pages for the whole file)
 
 `--audit` then reports any figure or table that still does not work on paper, in five kinds:
 
@@ -286,7 +286,7 @@ carries the bare number, which is the convention a reader expects there.
 
 **Tone.** Plain declarative English, British spelling, first person singular where the author is the
 one who did the thing. Vary sentence length. State what was done and what happened; do not editorialise
-about how significant it was. Prefer a concrete figure from the repository over a general claim — 446
+about how significant it was. Prefer a concrete figure from the repository over a general claim — 449
 endpoints, not "a comprehensive API". Name the limits explicitly: where something was not measured,
 not tested, or not achieved, say so in the sentence rather than in a hedge. No bullet lists standing in
 for argument, no three-adjective build-ups, and none of the vocabulary in `lint.py:BANNED`. Nothing in
@@ -300,13 +300,13 @@ a log file, a test run, a commit range — so an examiner can check it. Figures 
 states what the code does, and where the two disagree the code is right.
 
 **Keeping the numbers true.** Repository figures quoted in the text go stale as the code moves. These
-were re-taken on 30 and 31 December 2026 against the tree: 93 `DbSet` properties, 81 Fluent API configuration
-classes, 49 enumerations in `GHCAA.Domain`, 446 endpoint attributes (191 GET, 189 POST, 30 PUT, 31 DELETE, 5 PATCH)
+were re-taken on 1 January 2027 against the tree: 94 `DbSet` properties, 82 Fluent API configuration
+classes, 49 enumerations in `GHCAA.Domain`, 449 endpoint attributes (192 GET, 190 POST, 30 PUT, 32 DELETE, 5 PATCH)
 in 50 controller files that hold 51 classes, 64 interfaces under `GHCAA.Application/Interfaces`, 60 classes
-named `*Service` in `GHCAA.Infrastructure/Services`, the baseline and 44 later migrations under
-`GHCAA.Infrastructure/Data/Migrations/PgSql`, 123 web files with a component and 3,994 lines of `styles.scss`. The test
-suites hold 2,096 backend test methods with 510 case rows, 146 web spec files, 32 end-to-end and visual files, and
-85 mobile test files with 473 cases. Chapter 11 keeps the 432 endpoints of 21 December 2026 where the
+named `*Service` in `GHCAA.Infrastructure/Services`, the baseline and 46 later migrations under
+`GHCAA.Infrastructure/Data/Migrations/PgSql`, 127 web files with a component and 3,994 lines of `styles.scss`. The test
+suites hold 2,112 backend test methods with 519 case rows, 146 web spec files, 32 end-to-end and visual files, and
+85 mobile test files with 473 cases. Chapter 11 keeps the 432 endpoints and 93 entity sets of 21 December 2026 where the
 function-point sum uses them, with that date. `lint.py` compares the structure counts with the tree on every
 build. Re-take the rest before submission with the commands in `docs/PROJECT_MAP.md` and the test suites.
 

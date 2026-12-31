@@ -2,7 +2,7 @@
 
 # Chapter 7 — Implementation
 
-This chapter tells how the system was built: the mechanisms that were difficult, and what the code does that the design did not anticipate. Unless a paragraph says otherwise, its counts were taken from the source tree on 31 December 2026.
+This chapter tells how the system was built: the mechanisms that were difficult, and what the code does that the design did not anticipate. Unless a paragraph says otherwise, its counts were taken from the source tree on 1 January 2027.
 
 ## 7.1 Development Environment, Toolchain and Reproducibility
 
@@ -14,22 +14,22 @@ Continuous integration runs on GitHub Actions. Four of the eight workflows build
 
 ## 7.2 Solution and Module Structure
 
-`GHCAA.Domain`, `GHCAA.Application`, `GHCAA.Infrastructure` and `GHCAA.API` form the layered backend of Chapter 6. `GHCAA.Export` is a small helper project and `GHCAA.Tools` a folder of scripts. `GHCAA.Web` and `GHCAA.Mobile` are the two clients. `GHCAA.Tests` holds the backend tests, and each client keeps its own. Table 7.1 gives the size of each folder. Backend rows count `.cs` files only, without build output.
+`GHCAA.Domain`, `GHCAA.Application`, `GHCAA.Infrastructure` and `GHCAA.API` form the layered backend of Chapter 6. `GHCAA.Export` is a small helper project and `GHCAA.Tools` a folder of scripts. `GHCAA.Web` and `GHCAA.Mobile` are the two clients. `GHCAA.Tests` holds the backend tests, and each client keeps its own. Table 7.1 gives the size of each folder. The count was taken on 1 January 2027. Backend rows count `.cs` files only, without build output. The web row counts TypeScript only and includes its test files. Section 9.12.1 counts the code differently and on an earlier date, so its totals are not the same.
 
 ### Table 7.1 — Size metrics by layer: files and lines of code
 
 | Folder | Files | Lines |
 |---|---|---|
-| GHCAA.Domain | 71 | 3,338 |
-| GHCAA.Application | 126 | 4,710 |
-| GHCAA.Infrastructure (excluding EF migrations) | 154 | 25,815 |
-| GHCAA.Infrastructure — EF migrations (`Data/Migrations`) | 90 | 356,277 |
-| GHCAA.API | 80 | 9,799 |
+| GHCAA.Domain | 71 | 3,367 |
+| GHCAA.Application | 126 | 4,747 |
+| GHCAA.Infrastructure (excluding EF migrations) | 154 | 26,100 |
+| GHCAA.Infrastructure — EF migrations (`Data/Migrations`) | 94 | 370,922 |
+| GHCAA.API | 80 | 9,870 |
 | GHCAA.Export | 1 | 119 |
 | GHCAA.Tools | 3 | 107 |
-| GHCAA.Tests | 176 | 40,796 |
-| GHCAA.Web (`src/**/*.ts`) | 357 | 43,143 |
-| GHCAA.Mobile (`lib/**/*.dart`) | 177 | 35,903 |
+| GHCAA.Tests | 176 | 41,638 |
+| GHCAA.Web (`src/**/*.ts`) | 364 | 44,247 |
+| GHCAA.Mobile (`lib/**/*.dart`) | 177 | 36,124 |
 
 The migrations have their own row because EF Core generates them. One generated file, the designer file of the baseline migration, is 75,201 lines long. Counting migrations as hand-written code would overstate the backend about nine times.
 
@@ -39,9 +39,9 @@ Each part of the system enforces its standards differently. All four backend lay
 
 ## 7.4 Implementation of the Domain and Persistence Layers
 
-`ApplicationDbContext` declares 93 tables as `DbSet` properties. Ninety-two hold domain entities. The other, `DataProtectionKeys`, keeps ASP.NET Core's encryption keys across a redeploy. Before it was added, each redeploy created new keys, which ended every session and made every value encrypted with the old key unreadable.
+`ApplicationDbContext` declares 94 tables as `DbSet` properties. Ninety-three hold domain entities. The other, `DataProtectionKeys`, keeps ASP.NET Core's encryption keys across a redeploy. Before it was added, each redeploy created new keys, which ended every session and made every value encrypted with the old key unreadable.
 
-The domain layer has no EF Core reference, and its entities are plain classes. Table mapping, value converters and query filters all live in `GHCAA.Infrastructure`. The early migrations, 31 of them, were merged into one baseline on 8 September 2026, and forty-four later migrations follow it.
+The domain layer has no EF Core reference, and its entities are plain classes. Table mapping, value converters and query filters all live in `GHCAA.Infrastructure`. The early migrations, 31 of them, were merged into one baseline on 8 September 2026, and forty-six later migrations follow it.
 
 ## 7.5 Implementation of the Application and Business Services
 
@@ -49,11 +49,11 @@ Two conventions recur in the services. A method that performs several writes tha
 
 **Elections.** The election service enforces the phase order, a frozen voter roll, officer permissions, candidate rules, a secret ballot and one vote per voter. The rules are frozen while an election is waiting, polling or counting, and a change is refused with a 409. A SuperAdmin can lift the freeze for a short, audited period with a stated reason. Revoking an official in an emergency is allowed during the freeze, but it needs a second official's approval, and a SuperAdmin cannot bypass that. A user who holds election records cannot be hard deleted.
 
-**Scholarships and archive.** The data sent to a scholarship reviewer leaves out the applicant's identity. Paying an award writes one ledger entry, and a repeated request cannot pay twice. The oral-history archive groups transcripts, recordings and scans into collections. Both were built beyond the requirements of Appendix A (§1.7, on scope and assumptions).
+**Scholarships and archive.** The data sent to a scholarship reviewer leaves out the applicant's identity, and only an administrator or an appointed reviewer can open it. Paying an award writes one ledger entry, and a repeated request cannot pay twice. The oral-history archive groups transcripts, recordings and scans into collections. Both were built beyond the requirements of Appendix A (§1.7, on scope and assumptions).
 
 ## 7.6 Implementation of the API Layer
 
-`GHCAA.API/Controllers` holds 50 controllers with 446 endpoints in 7,440 lines, about 17 lines for each endpoint. Controllers are thin by design. They translate requests and responses and check authorisation, and the services hold the business logic.
+`GHCAA.API/Controllers` holds 50 controllers with 449 endpoints in 7,470 lines, about 17 lines for each endpoint. Controllers are thin by design. They translate requests and responses and check authorisation, and the services hold the business logic.
 
 ## 7.7 Web Client, Mobile Client and Real-Time Features
 

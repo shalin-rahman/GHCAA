@@ -143,9 +143,19 @@ conformance assessment, gives the requirements the project does not meet.
 Passwords use bcrypt, with its adjustable cost [39]. Bearer authentication uses JSON Web Tokens as RFC 7519
 defines them [40], federated sign-in uses OAuth 2.0 as RFC 6749 defines it [41], and the verification codes
 follow the time-based one-time password model of RFC 6238 [42]. For privacy the principle is Cavoukian's privacy
-by design, in particular default protection and end-to-end lifecycle management [34]. Bangladesh's data
-protection framework was still in draft at the time of writing, so purpose limitation, minimisation and retention
-are treated as design obligations and not as compliance with a statute.
+by design, in particular default protection and end-to-end lifecycle management [34]. Purpose limitation,
+minimisation and retention are treated here as design obligations.
+
+Bangladesh now has a statute on the subject. The Personal Data Protection Act 2026 was passed in April 2026 and
+replaces an Ordinance of November 2025. One account says most of the Act counts as in force from 6 November 2025, with
+the remaining sections to start on a later date set by the Government [63]. A second expects those sections around May
+2027 and says its author had found no official consolidated text [64]. A third, writing on the amended Ordinance, lists
+rights to see, correct and erase one's data [65]. The accounts do not agree on the penalties. I have read these three
+accounts and not the official text, so this book claims no compliance with the Act. Section 8.9, on personal data, sets
+the duties they report beside what the system does.
+
+Four of the standards used in this work now have a newer edition. Table 2.1 lists them. No result in this book is
+claimed under a newer edition.
 
 ## 2.9 Survey of Existing Systems and Products
 
@@ -181,7 +191,7 @@ object, and none of it can be traced to Article III in a way a reviewer could au
 
 ## 2.10 Comparative Analysis and Evaluation Criteria
 
-Table 2.1 uses eight criteria derived from Chapter 1: whether constitutional tiers, fixed-term offices, a
+Table 2.2 uses eight criteria derived from Chapter 1: whether constitutional tiers, fixed-term offices, a
 versioned constitution and amendment voting are first-class concepts (C1); whether payment by uploaded proof is a
 primary path (C2); total recurring cost (C3); whether one part-time volunteer can operate, extend and recover the
 system (C4); whether the Association can hold its data and leave without loss (C5); use on a mid-range handset
@@ -238,7 +248,16 @@ and no member-visible record of standing (FR-07, FR-25). Payment and recording a
 performed by the same person, so there is no separation of duty (FR-21). The eligibility question
 that governance depends on has no stored answer (FR-36, FR-38).
 
-### Table 2.1 — Feature and capability comparison
+### Table 2.1 — Standards used and their newer editions
+
+| Standard | Edition used | Newer edition | What changed | Effect on this work |
+| --- | --- | --- | --- | --- |
+| ISO/IEC 25010 | 2011 [6] | 2023 [59] | Nine characteristics, not eight: safety added, usability and portability renamed [68] | Requirements keep the 2011 names; safety was not assessed |
+| OWASP ASVS | 4.0.3 [7] | 5.0.0 [60] | Only 11 of the 286 requirements are unchanged, and the identifiers differ [67] | Table 8.2 does not carry over; a new assessment is needed |
+| OWASP Top Ten | 2021 [22] | 2025 [61] | Revised list of risks | Used only as a cross-check |
+| WCAG | 2.1 [21] | 2.2 [66] | Six new criteria at levels A and AA; 4.1.1 Parsing removed | The six new criteria were not checked |
+
+### Table 2.2 — Feature and capability comparison
 
 Legend: ● full, ◐ partial or by configuration, ○ absent. Encompass is from Anthology, NPSP is the Salesforce non-profit pack, and PMPro is the WordPress membership plugin.
 

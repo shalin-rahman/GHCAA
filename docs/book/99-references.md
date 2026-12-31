@@ -186,6 +186,26 @@ Accessed: 1 Sep. 2026.
 [62] GitHub, "Spec Kit," version 1.0.9.dev0. [Online]. Available: https://github.com/github/spec-kit.
 Accessed: 31 Dec. 2026.
 
+[63] S. Suman, "Bangladesh Personal Data Protection Act, 2026," Privacy Law Hub, 2026. [Online]. Available:
+https://privacylawhub.com/global-privacy-laws/bangladesh-personal-data-protection-act-2026. Accessed: 1 Jan. 2027.
+
+[64] M. A. Hossen, "Is Bangladesh's Data Protection Law Already in Force?," Omnistra, 16 Aug. 2026. [Online].
+Available: https://www.omnistra.io/blog/bangladesh-data-protection-law-in-force. Accessed: 1 Jan. 2027.
+
+[65] S. Aziz, "Personal Data Protection Ordinance: A law that protects you from everyone except the state," *The
+Business Standard*, 20 Apr. 2026. [Online]. Available:
+https://www.tbsnews.net/thoughts/personal-data-protection-ordinance-law-protects-you-everyone-except-state-1416106.
+Accessed: 1 Jan. 2027.
+
+[66] *Web Content Accessibility Guidelines (WCAG) 2.2*, W3C Recommendation, 12 December 2024. [Online].
+Available: https://www.w3.org/TR/2024/REC-WCAG22-20241212/. Accessed: 1 Jan. 2027.
+
+[67] OWASP Foundation, "For Users of 4.0," in *OWASP Application Security Verification Standard*, version
+5.0.0, 2025. [Online]. Available: https://asvs.dev/v5.0.0/For-Users-Of-4.0/. Accessed: 1 Jan. 2027.
+
+[68] "ISO/IEC 25010," iso25000.com. [Online]. Available:
+https://iso25000.com/index.php/en/iso-25000-standards/iso-25010. Accessed: 1 Jan. 2027.
+
 ---
 
 ## Governing documents of the Association
