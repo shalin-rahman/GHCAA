@@ -21,7 +21,7 @@ import { NotificationService } from '../../core/services/notification.service';
 import { ConfirmDialogService } from '../../core/services/confirm-dialog.service';
 import { NavService } from '../../core/services/nav.service';
 import { OrgConfigService } from '../../core/services/org-config.service';
-import { getEventStatusMeta, toDisplayDate } from '../../core/utils/date.util';
+import { getEventStatusMeta, toDisplayDate, utcToLocal } from '../../core/utils/date.util';
 import { ModalHeaderComponent } from '../../common/modal-header/modal-header.component';
 import { AppCurrencyPipe } from '../../core/pipes/app-currency.pipe';
 
@@ -46,6 +46,7 @@ function toLocalDateTimeInputValue(value: string | Date): string {
     styleUrl: './admin-events.scss'
 })
 export class AdminEvents implements OnInit {
+  readonly utcToLocal = utcToLocal;
     private eventsService = inject(EventsService);
     private fb = inject(FormBuilder);
     private notify = inject(NotificationService);
@@ -102,7 +103,7 @@ export class AdminEvents implements OnInit {
         (r.contributionAmount || r.eventFee || 0).toFixed(2),
         r.paymentReference,
         r.status,
-        toDisplayDate(r.registeredAt, this.orgConfigService.dateFormat())
+        toDisplayDate(utcToLocal(r.registeredAt), this.orgConfigService.dateFormat())
     ];
 
     // Form handling

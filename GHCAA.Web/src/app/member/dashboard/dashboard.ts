@@ -17,6 +17,7 @@ import { LoadingPanelComponent } from '../../common/loading-panel/loading-panel'
 import { PageHeaderComponent } from '../../common/page-header/page-header.component';
 import { getMembershipTypeLabel } from '../../core/constants/app.constants';
 import { ElectionAppointmentDto } from '../../core/models/election.models';
+import { utcToLocal } from '../../core/utils/date.util';
 
 @Component({
   selector: 'app-dashboard',
@@ -26,6 +27,7 @@ import { ElectionAppointmentDto } from '../../core/models/election.models';
   styleUrl: './dashboard.scss'
 })
 export class Dashboard implements OnInit {
+  readonly utcToLocal = utcToLocal;
   alertService = inject(AlertService);
   private profileService = inject(ProfileService);
   private eventsService = inject(EventsService);

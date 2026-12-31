@@ -19,6 +19,7 @@ import { LookupOption, LookupService } from '../../core/services/lookup.service'
 import { CommentSource } from '../../core/models/discussion.models';
 import { PostType } from '../../core/models/business.models';
 import { DISCUSSION, LOOKUP_GROUPS } from '../../core/constants/app.constants';
+import { utcToLocal } from '../../core/utils/date.util';
 
 interface AnnouncementForm {
   enabled: boolean;
@@ -35,6 +36,7 @@ interface AnnouncementForm {
   styleUrl: './polls.scss'
 })
 export class AdminPolls implements OnInit {
+  readonly utcToLocal = utcToLocal;
   private pollService = inject(AdminPollService);
   private notify = inject(NotificationService);
   private confirmDialog = inject(ConfirmDialogService);

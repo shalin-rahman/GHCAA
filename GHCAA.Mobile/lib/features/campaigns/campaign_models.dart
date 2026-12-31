@@ -104,7 +104,7 @@ class CampaignPledge {
         status: json['status']?.toString() ?? '',
         isAnonymous: json['isAnonymous'] as bool? ?? false,
         message: json['message'] as String?,
-        pledgedAt: AppUtils.parseDate(json['pledgedAt'] as String?),
+        pledgedAt: AppUtils.parseUtc(json['pledgedAt'] as String?),
       );
 }
 

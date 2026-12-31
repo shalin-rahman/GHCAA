@@ -5,6 +5,7 @@ import { MemberCommunicationsService } from '../../core/services/member-communic
 import { EmailLog } from '../../core/services/admin-comm.service';
 import { LoadingPanelComponent } from '../../common/loading-panel/loading-panel';
 import { PageHeaderComponent } from '../../common/page-header/page-header.component';
+import { utcToLocal } from '../../core/utils/date.util';
 
 @Component({
     selector: 'app-member-communications',
@@ -29,7 +30,7 @@ import { PageHeaderComponent } from '../../common/page-header/page-header.compon
                   </td>
                   <td>{{ log.channel || 'Email' }} · {{ log.deliveryScope || 'Targeted' }}</td>
                   <td>{{ log.status }}</td>
-                  <td>{{ log.sentDate | appDate }}</td>
+                  <td>{{ utcToLocal(log.sentDate) | appDate }}</td>
                 </tr>
               </tbody>
             </table>
@@ -40,6 +41,7 @@ import { PageHeaderComponent } from '../../common/page-header/page-header.compon
     `
 })
 export class MemberCommunications {
+  readonly utcToLocal = utcToLocal;
     private service = inject(MemberCommunicationsService);
     logs = signal<EmailLog[]>([]);
     loading = signal(true);

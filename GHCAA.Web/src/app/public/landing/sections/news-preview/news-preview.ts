@@ -4,6 +4,7 @@ import { AppDatePipe } from '../../../../core/pipes/app-date.pipe';
 import { RouterLink } from '@angular/router';
 import { NewsService } from '../../../../core/services/news.service';
 import { NewsPost } from '../../../../core/models/business.models';
+import { utcToLocal } from '../../../../core/utils/date.util';
 
 @Component({
     selector: 'landing-news',
@@ -13,6 +14,7 @@ import { NewsPost } from '../../../../core/models/business.models';
     styleUrl: './news-preview.scss',
 })
 export class LandingNewsPreview implements OnInit {
+  readonly utcToLocal = utcToLocal;
     private newsService = inject(NewsService);
     news = signal<NewsPost[]>([]);
     isVisible = signal(true);

@@ -171,7 +171,7 @@ class _NotificationScreenState extends ConsumerState<NotificationScreen> {
                                             ),
                                             const SizedBox(width: 8),
                                             Text(
-                                              alert['sentAt'] != null ? AppUtils.formatDate(alert['sentAt']) : '',
+                                              alert['sentAt'] != null ? AppUtils.formatDate(AppUtils.parseUtc(alert['sentAt'])) : '',
                                               style: const TextStyle(fontSize: 9, color: AppTheme.textSecondaryDark, fontWeight: FontWeight.bold)
                                             ),
                                           ],

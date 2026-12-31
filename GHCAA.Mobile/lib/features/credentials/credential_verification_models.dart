@@ -20,7 +20,7 @@ class CredentialVerification {
       valid: json['valid'] as bool? ?? false,
       memberName: json['memberName'] as String?,
       membershipType: json['membershipType'] as String?,
-      issuedOn: AppUtils.parseDate(json['issuedOn'] as String?),
+      issuedOn: AppUtils.parseUtc(json['issuedOn'] as String?),
       status: json['status']?.toString() ?? '',
     );
   }

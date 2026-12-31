@@ -10,6 +10,7 @@ import '../../core/widgets/empty_state_widget.dart';
 import '../../core/widgets/logo_spinner.dart';
 import '../../core/widgets/confirm_dialog.dart';
 import '../../core/widgets/admin_action_circle.dart';
+import '../../core/utils/app_utils.dart';
 
 final _usersProvider = FutureProvider.autoDispose<List<dynamic>>((ref) async {
   return ref.read(rolesServiceProvider).getUsers();
@@ -122,7 +123,7 @@ class _PermissionsMatrixScreenState
     final isActive = user['isActive'] ?? true;
     final userId = user['id'] as int;
     // The API only sends lockedUntil while the lock is still running.
-    final lockedUntil = DateTime.tryParse(user['lockedUntil']?.toString() ?? '');
+    final lockedUntil = AppUtils.parseUtc(user['lockedUntil']?.toString());
     final isLocked = lockedUntil != null && lockedUntil.isAfter(DateTime.now());
 
     return Padding(

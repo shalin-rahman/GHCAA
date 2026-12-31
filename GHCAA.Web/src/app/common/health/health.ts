@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { CommonModule } from '@angular/common';
 import { HealthService } from '../../core/services/health.service';
 import { AppDatePipe } from '../../core/pipes/app-date.pipe';
+import { utcToLocal } from '../../core/utils/date.util';
 
 @Component({
   selector: 'app-health',
@@ -40,7 +41,7 @@ export class Health {
     this.healthService.check().subscribe({
       next: (res) => {
         this.status.set(res.Status);
-        this.timestamp.set(new Date(res.Timestamp));
+        this.timestamp.set(utcToLocal(res.Timestamp) ?? new Date());
         this.checks.set(res.Checks);
         this.loading.set(false);
       },

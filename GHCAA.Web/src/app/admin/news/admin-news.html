@@ -207,7 +207,7 @@
                             {{ getStatusMeta(post.status).label }}
                         </span>
                     </td>
-                    <td>{{ post.createdAt | appDate }}</td>
+                    <td>{{ utcToLocal(post.createdAt) | appDate }}</td>
                     <td class="actions-cell">
                         <button class="btn btn-outline btn-sm" (click)="selectedPost.set(post)">Details ↗</button>
                         <button class="icon-btn" (click)="editPost(post)" title="Edit">✏️</button>
@@ -226,7 +226,7 @@
         <div class="modal-box" (click)="$event.stopPropagation()">
             <app-modal-header [title]="post.title" (closed)="selectedPost.set(null)">
                 <div class="modal-badges"><span class="status-badge info">{{ getCategoryLabel(post.articleCategory) }}</span></div>
-                <p class="modal-subtitle">Published on {{ post.createdAt | appDate }}</p>
+                <p class="modal-subtitle">Published on {{ utcToLocal(post.createdAt) | appDate }}</p>
             </app-modal-header>
             <div class="modal-body">
                 @if (post.imageUrl) {

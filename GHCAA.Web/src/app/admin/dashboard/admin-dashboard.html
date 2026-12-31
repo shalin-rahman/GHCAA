@@ -106,7 +106,7 @@
                     <div class="news-feed-body">
                         <span class="news-category">{{ item.articleCategory || item.category || 'General' }}</span>
                         <strong>{{ item.title }}</strong>
-                        <small>{{ item.publishedAt || item.createdAt | appDate }}</small>
+                        <small>{{ utcToLocal(item.publishedAt || item.createdAt) | appDate }}</small>
                     </div>
                     <div class="status-badge" [class]="newsStatus(item).class">
                         {{ newsStatus(item).label }}

@@ -272,7 +272,7 @@
                 <div class="reg-info">
                     <h4>{{ reg.eventTitle }}</h4>
                     <div class="sub">
-                        <span>📅 Registered: {{ reg.registeredAt | appDate }}</span>
+                        <span>📅 Registered: {{ utcToLocal(reg.registeredAt) | appDate }}</span>
                         <span class="text-accent opacity-80 font-mono">#{{ reg.paymentReference }}</span>
                     </div>
                 </div>
@@ -353,7 +353,7 @@
                                 <span class="icon">📅</span>
                                 <div class="meta">
                                     <label>Date & Time</label>
-                                    <strong>{{ invitationData()?.registeredAt | appDate }}</strong>
+                                    <strong>{{ utcToLocal(invitationData()?.registeredAt) | appDate }}</strong>
                                 </div>
                             </div>
                         </div>
@@ -370,7 +370,7 @@
                                 <div class="seal">
                                     <span class="seal-txt">GHC APPROVED</span>
                                 </div>
-                                <p class="seal-date">Validated on {{ invitationData()?.registeredAt | appDate
+                                <p class="seal-date">Validated on {{ utcToLocal(invitationData()?.registeredAt) | appDate
                                     }}</p>
                             </div>
                         </div>

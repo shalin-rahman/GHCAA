@@ -11,6 +11,7 @@ import { PageHeaderComponent } from '../../common/page-header/page-header.compon
 import { SearchBarComponent } from '../../common/search-bar/search-bar.component';
 import { NotifyToggleComponent } from '../../common/notify-toggle/notify-toggle.component';
 import { ModalHeaderComponent } from '../../common/modal-header/modal-header.component';
+import { utcToLocal } from '../../core/utils/date.util';
 
 @Component({
   selector: 'app-job-approval',
@@ -21,6 +22,7 @@ import { ModalHeaderComponent } from '../../common/modal-header/modal-header.com
   styleUrl: './job-approval.scss'
 })
 export class JobApproval implements OnInit {
+  readonly utcToLocal = utcToLocal;
   private jobService = inject(JobService);
   private notify = inject(NotificationService);
 

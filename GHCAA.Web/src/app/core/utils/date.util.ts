@@ -49,8 +49,9 @@ export function toWireDate(value: any): string | null {
 }
 
 /** A server UTC time with no zone mark -> Date. Adding the Z makes the browser read it as UTC. null if empty or unparseable. */
-export function utcToLocal(value: string | null | undefined): Date | null {
+export function utcToLocal(value: string | Date | null | undefined): Date | null {
   if (!value) return null;
+  if (value instanceof Date) return value;
   const d = new Date(/(?:[zZ]|[+-]\d\d:\d\d)$/.test(value) ? value : `${value}Z`);
   return isNaN(d.getTime()) ? null : d;
 }

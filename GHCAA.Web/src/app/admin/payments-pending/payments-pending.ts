@@ -15,6 +15,7 @@ import { AppCurrencyPipe } from '../../core/pipes/app-currency.pipe';
 import { LoadingPanelComponent } from '../../common/loading-panel/loading-panel';
 import { PageHeaderComponent } from '../../common/page-header/page-header.component';
 import { ModalHeaderComponent } from '../../common/modal-header/modal-header.component';
+import { utcToLocal } from '../../core/utils/date.util';
 
 const PROOF_URL_LIFETIME_MS = 30_000;
 
@@ -27,6 +28,7 @@ const PROOF_URL_LIFETIME_MS = 30_000;
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PaymentsPending implements OnInit {
+  readonly utcToLocal = utcToLocal;
   private financial = inject(FinancialService);
   private notify = inject(NotificationService);
   private confirmDialog = inject(ConfirmDialogService);

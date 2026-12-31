@@ -410,7 +410,7 @@ class AdminElection {
             AppUtils.parseDate(json['nominationClosesOn'] as String?),
         pollingOpensOn: AppUtils.parseDate(json['pollingOpensOn'] as String?),
         pollingClosesOn: AppUtils.parseDate(json['pollingClosesOn'] as String?),
-        declaredOn: AppUtils.parseDate(json['declaredOn'] as String?),
+        declaredOn: AppUtils.parseUtc(json['declaredOn'] as String?),
         isActive: json['isActive'] as bool? ?? false,
         eligibleVoterCount: json['eligibleVoterCount'] as int? ?? 0,
         ballotKeyFingerprint: json['ballotKeyFingerprint'] as String?,
@@ -556,13 +556,13 @@ class ElectionAppointment {
         electionTitle: json['electionTitle'] as String? ?? '',
         personaName: json['personaName'] as String? ?? '',
         declarationText: json['declarationText'] as String? ?? '',
-        appointedAt: AppUtils.parseDate(json['appointedAt'] as String?),
-        acceptedAt: AppUtils.parseDate(json['acceptedAt'] as String?),
+        appointedAt: AppUtils.parseUtc(json['appointedAt'] as String?),
+        acceptedAt: AppUtils.parseUtc(json['acceptedAt'] as String?),
         isLive: json['isLive'] as bool? ?? false,
         isReturningOfficer: json['isReturningOfficer'] as bool? ?? false,
         displayName: json['displayName'] as String? ?? '',
         email: json['email'] as String?,
-        revokedAt: AppUtils.parseDate(json['revokedAt'] as String?),
+        revokedAt: AppUtils.parseUtc(json['revokedAt'] as String?),
       );
 }
 
@@ -628,8 +628,8 @@ class ElectionRulesUnlock {
         id: json['id'] as int,
         openedBy: json['openedBy'] as String? ?? '',
         reason: json['reason'] as String? ?? '',
-        openedAt: AppUtils.parseDate(json['openedAt'] as String?),
-        expiresAt: AppUtils.parseDate(json['expiresAt'] as String?),
+        openedAt: AppUtils.parseUtc(json['openedAt'] as String?),
+        expiresAt: AppUtils.parseUtc(json['expiresAt'] as String?),
       );
 
   // Whole minutes left, rounded up, so a nearly-expired unlock reads 1 rather than 0.
@@ -895,7 +895,7 @@ class ElectionResults {
         electionId: json['electionId'] as int,
         title: json['title'] as String? ?? '',
         phase: json['phase']?.toString() ?? ElectionPhases.declared,
-        declaredOn: AppUtils.parseDate(json['declaredOn'] as String?),
+        declaredOn: AppUtils.parseUtc(json['declaredOn'] as String?),
         eligibleVoters: json['eligibleVoters'] as int? ?? 0,
         ballotsCast: json['ballotsCast'] as int? ?? 0,
         spoiledBallots: json['spoiledBallots'] as int? ?? 0,
@@ -1033,7 +1033,7 @@ class AuditEntry {
 
   factory AuditEntry.fromJson(Map<String, dynamic> json) => AuditEntry(
         seq: json['seq'] as int? ?? 0,
-        at: DateTime.tryParse(json['at'] as String? ?? '') ??
+        at: AppUtils.parseUtc(json['at'] as String?) ??
             DateTime.fromMillisecondsSinceEpoch(0),
         actorUserId: json['actorUserId'] as int?,
         action: json['action'] as String? ?? '',
@@ -1111,11 +1111,11 @@ class ElectionApproval {
         electionId: json['electionId'] as int,
         action: json['action'] as String? ?? '',
         requestedBy: json['requestedBy'] as String? ?? '',
-        requestedAt: DateTime.parse(json['requestedAt'] as String),
-        expiresAt: DateTime.parse(json['expiresAt'] as String),
+        requestedAt: AppUtils.parseUtc(json['requestedAt'] as String)!,
+        expiresAt: AppUtils.parseUtc(json['expiresAt'] as String)!,
         approvedAt: json['approvedAt'] == null
             ? null
-            : DateTime.parse(json['approvedAt'] as String),
+            : AppUtils.parseUtc(json['approvedAt'] as String)!,
         requestedByMe: json['requestedByMe'] as bool? ?? false,
       );
 }

@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { CredentialVerificationService, CredentialVerification } from '../../core/services/credential-verification.service';
 import { AppDatePipe } from '../../core/pipes/app-date.pipe';
+import { utcToLocal } from '../../core/utils/date.util';
 
 @Component({
   selector: 'app-credential-verification',
@@ -13,6 +14,7 @@ import { AppDatePipe } from '../../core/pipes/app-date.pipe';
   styleUrl: './verify.scss'
 })
 export class Verify implements OnInit {
+  readonly utcToLocal = utcToLocal;
   private readonly route = inject(ActivatedRoute);
   private readonly service = inject(CredentialVerificationService);
   shortCode = '';

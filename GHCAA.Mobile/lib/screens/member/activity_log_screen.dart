@@ -110,7 +110,7 @@ class _ActivityLogScreenState extends ConsumerState<ActivityLogScreen> {
                                   child: GlassTile(
                                     icon: _getIconForAction(log['action']),
                                     title: (log['action'] ?? 'SYSTEM EVENT').toUpperCase(),
-                                    subtitle: '${log['details']}\n${log['createdAt'] != null ? AppUtils.formatDate(log['createdAt']) : ''}',
+                                    subtitle: '${log['details']}\n${log['createdAt'] != null ? AppUtils.formatDate(AppUtils.parseUtc(log['createdAt'])) : ''}',
                                     onTap: () => HapticFeedback.lightImpact(),
                                   ),
                                 );

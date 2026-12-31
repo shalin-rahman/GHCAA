@@ -7,6 +7,7 @@ import { LoadingPanelComponent } from '../../common/loading-panel/loading-panel'
 import { ImgFallbackDirective } from '../../common/directives/img-fallback.directive';
 import { LazyImgDirective } from '../../common/directives/lazy-img.directive';
 import { OrgConfigService } from '../../core/services/org-config.service';
+import { utcToLocal } from '../../core/utils/date.util';
 
 @Component({
   selector: 'app-magazine',
@@ -16,6 +17,7 @@ import { OrgConfigService } from '../../core/services/org-config.service';
   styleUrl: './magazine.scss'
 })
 export class Magazine implements OnInit {
+  readonly utcToLocal = utcToLocal;
   private newsService = inject(NewsService);
   orgConfig = inject(OrgConfigService);
 

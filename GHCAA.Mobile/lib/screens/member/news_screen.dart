@@ -265,8 +265,8 @@ class _NewsScreenState extends ConsumerState<NewsScreen> {
                                                       ),
                                                       Text(
                                                           AppUtils.formatDate(
-                                                              article[
-                                                                  'createdAt'],
+                                                              AppUtils.parseUtc(
+                                                                  article['createdAt']),
                                                               format: dateFormat
                                                                   .identifier),
                                                           style: const TextStyle(

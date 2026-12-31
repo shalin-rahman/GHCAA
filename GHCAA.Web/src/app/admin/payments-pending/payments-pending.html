@@ -29,7 +29,7 @@
                     </td>
                     <td>{{ p.amount | appCurrency }}</td>
                     <td class="mono">{{ p.transactionReference }}</td>
-                    <td>{{ p.submittedAt | appDate }}</td>
+                    <td>{{ utcToLocal(p.submittedAt) | appDate }}</td>
                     <td>
                         @if (p.proofPath) {
                         <button type="button" class="btn btn-secondary btn-sm" (click)="openProof(p)">View proof</button>

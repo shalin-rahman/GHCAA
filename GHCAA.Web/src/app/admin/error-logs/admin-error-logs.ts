@@ -8,6 +8,7 @@ import { SearchBarComponent } from '../../common/search-bar/search-bar.component
 import { PaginationComponent } from '../../common/pagination/pagination.component';
 import { LoadingPanelComponent } from '../../common/loading-panel/loading-panel';
 import { AppDatePipe } from '../../core/pipes/app-date.pipe';
+import { utcToLocal } from '../../core/utils/date.util';
 
 @Component({
     selector: 'app-admin-error-logs',
@@ -18,6 +19,7 @@ import { AppDatePipe } from '../../core/pipes/app-date.pipe';
     styleUrl: './admin-error-logs.scss'
 })
 export class AdminErrorLogs implements OnInit {
+  readonly utcToLocal = utcToLocal;
     private adminService = inject(AdminService);
     private notify = inject(NotificationService);
 

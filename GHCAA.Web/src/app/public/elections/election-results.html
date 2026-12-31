@@ -8,7 +8,7 @@
     <div *ngIf="results() as r" class="stack gap-6">
         <div class="glass-card stack gap-2">
             <h2>{{ r.title }}</h2>
-            <p class="text-muted" *ngIf="r.declaredOn">Declared on {{ toDisplayDate(r.declaredOn) }}</p>
+            <p class="text-muted" *ngIf="r.declaredOn">Declared on {{ toDisplayDate(utcToLocal(r.declaredOn)) }}</p>
             <p>Turnout: {{ r.ballotsCast }} of {{ r.eligibleVoters }} eligible voters</p>
             <p>Spoiled ballots: {{ r.spoiledBallots }}</p>
         </div>

@@ -17,7 +17,7 @@
                 <div class="text">
                     <strong>{{ item.title }}</strong>
                     <p>{{ item.content }}</p>
-                    <small>{{ item.createdAt | appDate }}</small>
+                    <small>{{ utcToLocal(item.createdAt) | appDate }}</small>
                 </div>
                 <span class="arrow">→</span>
             </a>

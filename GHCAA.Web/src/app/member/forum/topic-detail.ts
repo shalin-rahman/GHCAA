@@ -13,6 +13,7 @@ import { PageHeaderComponent } from '../../common/page-header/page-header.compon
 import { ImgFallbackDirective } from '../../common/directives/img-fallback.directive';
 import { LazyImgDirective } from '../../common/directives/lazy-img.directive';
 import { AppDatePipe } from '../../core/pipes/app-date.pipe';
+import { utcToLocal } from '../../core/utils/date.util';
 
 @Component({
     selector: 'app-topic-detail',
@@ -22,6 +23,7 @@ import { AppDatePipe } from '../../core/pipes/app-date.pipe';
     styleUrls: ['./topic-detail.scss']
 })
 export class TopicDetail implements OnInit {
+  readonly utcToLocal = utcToLocal;
     private forumService = inject(ForumService);
     private authService = inject(AuthService);
     private confirmDialog = inject(ConfirmDialogService);

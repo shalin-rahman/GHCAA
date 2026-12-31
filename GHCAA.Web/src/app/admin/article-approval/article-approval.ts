@@ -13,6 +13,7 @@ import { LoadingPanelComponent } from '../../common/loading-panel/loading-panel'
 import { PageHeaderComponent } from '../../common/page-header/page-header.component';
 import { SearchBarComponent } from '../../common/search-bar/search-bar.component';
 import { ModalHeaderComponent } from '../../common/modal-header/modal-header.component';
+import { utcToLocal } from '../../core/utils/date.util';
 
 @Component({
   selector: 'app-article-approval',
@@ -23,6 +24,7 @@ import { ModalHeaderComponent } from '../../common/modal-header/modal-header.com
   styleUrl: './article-approval.scss'
 })
 export class ArticleApproval implements OnInit {
+  readonly utcToLocal = utcToLocal;
   private newsService = inject(NewsService);
   private notify = inject(NotificationService);
 

@@ -38,7 +38,7 @@ then puts Admin and SuperAdmin callers into the admin group with `IsInRole("Admi
 ## 2. Combinations in use
 
 One row per route template, so an action with a legacy alias route counts once per alias. The
-script found 443 routes. That matches the 443 `[Http*]` attributes in the folder.
+script found 446 routes. That matches the 446 `[Http*]` attributes in the folder.
 
 | Combination | Routes | Controllers |
 |---|---|---|
@@ -71,15 +71,9 @@ Where the policy was set:
 | Anonymous | 77 | 0 | 0 |
 | Authenticated | 24 | 79 | 0 |
 | MemberOnly | 7 | 0 | 0 |
-<<<<<<< HEAD
 | ElectionStaff | 30 | 18 | 0 |
-| AdminOnly | 99 | 67 | 0 |
+| AdminOnly | 102 | 67 | 0 |
 | SuperAdminOnly | 15 | 27 | 0 |
-=======
-| ElectionStaff | 29 | 18 | 0 |
-| AdminOnly | 103 | 64 | 0 |
-| SuperAdminOnly | 15 | 28 | 0 |
->>>>>>> a4ee7f4f9ea4d3778fe3c27dcc7e08e205cd34fb
 
 No route relies on the fallback policy alone. Every action or its controller names its rule.
 
@@ -123,22 +117,13 @@ Base policy: `[AllowAnonymous]`, no sign-in.
 | GET | `/api/election-content/{kind}/{key}` | `ElectionContentController.GetPublishedByKey` (line 36) |  |
 | GET | `/api/elections/current` | `ElectionsController.GetCurrent` (line 138) |  |
 | GET | `/api/elections/latest-declared` | `ElectionsController.GetLatestDeclared` (line 145) |  |
-<<<<<<< HEAD
-| GET | `/api/elections/print-records/{printId:guid}/verification` | `ElectionsController.VerifyPrint` (line 683) | PrintVerification |
-=======
-| GET | `/api/elections/print-records/{printId:guid}/verification` | `ElectionsController.VerifyPrint` (line 674) | PrintVerification |
->>>>>>> a4ee7f4f9ea4d3778fe3c27dcc7e08e205cd34fb
+| GET | `/api/elections/print-records/{printId:guid}/verification` | `ElectionsController.VerifyPrint` (line 691) | PrintVerification |
 | GET | `/api/elections/{id:int}` | `ElectionsController.Get` (line 52) |  |
 | GET | `/api/elections/{id:int}/audit/verify` | `ElectionsController.VerifyAudit` (line 110) |  |
 | GET | `/api/elections/{id:int}/board` | `ElectionsController.Board` (line 63) |  |
 | GET | `/api/elections/{id:int}/candidate-list` | `ElectionsController.CandidateList` (line 70) |  |
-<<<<<<< HEAD
-| GET | `/api/elections/{id:int}/documents/{formCode}/verification` | `ElectionsController.VerifyDocument` (line 727) | CredentialVerification |
+| GET | `/api/elections/{id:int}/documents/{formCode}/verification` | `ElectionsController.VerifyDocument` (line 735) | CredentialVerification |
 | GET | `/api/elections/{id:int}/nominations` | `ElectionsController.Nominations` (line 264) |  |
-=======
-| GET | `/api/elections/{id:int}/documents/{formCode}/verification` | `ElectionsController.VerifyDocument` (line 718) | CredentialVerification |
-| GET | `/api/elections/{id:int}/nominations` | `ElectionsController.Nominations` (line 255) |  |
->>>>>>> a4ee7f4f9ea4d3778fe3c27dcc7e08e205cd34fb
 | GET | `/api/elections/{id:int}/opened-ballots` | `ElectionsController.OpenedBallots` (line 100) |  |
 | GET | `/api/elections/{id:int}/results` | `ElectionsController.Results` (line 89) |  |
 | GET | `/api/elections/{id:int}/tracking-codes` | `ElectionsController.TrackingCodes` (line 128) |  |
@@ -359,19 +344,11 @@ Base policy: `ElectionStaff`: SuperAdmin, Admin or ElectionOfficial.
 |---|---|---|---|
 | GET | `/api/elections/{id:int}/appointments` | `ElectionAppointmentsController.List` (line 18) |  |
 | GET | `/api/elections/{id:int}/audit` | `ElectionsController.Audit` (line 122) |  |
-<<<<<<< HEAD
 | GET | `/api/elections/{id:int}/conflicts` | `ElectionsController.Conflicts` (line 335) |  |
 | POST | `/api/elections/{id:int}/conflicts` | `ElectionsController.DeclareConflict` (line 315) |  |
-| GET | `/api/elections/{id:int}/documents/{formCode}` | `ElectionsController.Document` (line 658) |  |
-| GET | `/api/elections/{id:int}/key-copies` | `ElectionsController.KeyCopies` (line 598) |  |
-| GET | `/api/elections/{id:int}/print-records` | `ElectionsController.ListPrints` (line 691) |  |
-=======
-| GET | `/api/elections/{id:int}/conflicts` | `ElectionsController.Conflicts` (line 326) |  |
-| POST | `/api/elections/{id:int}/conflicts` | `ElectionsController.DeclareConflict` (line 306) |  |
-| GET | `/api/elections/{id:int}/documents/{formCode}` | `ElectionsController.Document` (line 649) |  |
-| GET | `/api/elections/{id:int}/key-copies` | `ElectionsController.KeyCopies` (line 589) |  |
-| GET | `/api/elections/{id:int}/print-records` | `ElectionsController.ListPrints` (line 682) |  |
->>>>>>> a4ee7f4f9ea4d3778fe3c27dcc7e08e205cd34fb
+| GET | `/api/elections/{id:int}/documents/{formCode}` | `ElectionsController.Document` (line 666) |  |
+| GET | `/api/elections/{id:int}/key-copies` | `ElectionsController.KeyCopies` (line 599) |  |
+| GET | `/api/elections/{id:int}/print-records` | `ElectionsController.ListPrints` (line 699) |  |
 | GET | `/api/elections/{id:int}/readiness` | `ElectionsController.Readiness` (line 174) |  |
 | GET | `/api/elections/{id:int}/voter-roll` | `ElectionsController.GetVoterRoll` (line 249) |  |
 
@@ -382,27 +359,26 @@ Base policy: `ElectionStaff`: SuperAdmin, Admin or ElectionOfficial.
 | Verb | Path | Action | Rate limit |
 |---|---|---|---|
 | GET | `/api/admin/elections` | `AdminElectionsController.List` (line 22) |  |
-<<<<<<< HEAD
-| POST | `/api/admin/elections/{id:int}/ballot-key` | `AdminElectionsController.SetBallotKey` (line 155) |  |
-| POST | `/api/admin/elections/{id:int}/candidates` | `AdminElectionsController.AddCandidate` (line 208) |  |
-| DELETE | `/api/admin/elections/{id:int}/candidates/{candidateId:int}` | `AdminElectionsController.RemoveCandidate` (line 229) |  |
-| POST | `/api/admin/elections/{id:int}/close` | `AdminElectionsController.Close` (line 191) |  |
+| POST | `/api/admin/elections/{id:int}/ballot-key` | `AdminElectionsController.SetBallotKey` (line 186) |  |
+| POST | `/api/admin/elections/{id:int}/candidates` | `AdminElectionsController.AddCandidate` (line 239) |  |
+| DELETE | `/api/admin/elections/{id:int}/candidates/{candidateId:int}` | `AdminElectionsController.RemoveCandidate` (line 260) |  |
+| POST | `/api/admin/elections/{id:int}/close` | `AdminElectionsController.Close` (line 222) |  |
 | POST | `/api/admin/elections/{id:int}/declare-uncontested` | `AdminElectionsController.DeclareUncontested` (line 104) |  |
-| PUT | `/api/admin/elections/{id:int}/form-details` | `AdminElectionsController.UpdateFormDetails` (line 246) |  |
-| GET | `/api/admin/elections/{id:int}/nominations` | `AdminElectionsController.Nominations` (line 258) |  |
-| PUT | `/api/admin/elections/{id:int}/nominations/{nominationId:int}/consent` | `AdminElectionsController.RecordConsent` (line 264) |  |
-| GET | `/api/admin/elections/{id:int}/nominations/{nominationId:int}/scrutiny-checks` | `AdminElectionsController.GetScrutinyChecks` (line 277) |  |
-| PUT | `/api/admin/elections/{id:int}/nominations/{nominationId:int}/scrutiny-checks` | `AdminElectionsController.SetScrutinyCheck` (line 282) |  |
-| POST | `/api/admin/elections/{id:int}/polling-extension` | `AdminElectionsController.ExtendPolling` (line 132) |  |
+| PUT | `/api/admin/elections/{id:int}/form-details` | `AdminElectionsController.UpdateFormDetails` (line 277) |  |
+| GET | `/api/admin/elections/{id:int}/nominations` | `AdminElectionsController.Nominations` (line 289) |  |
+| PUT | `/api/admin/elections/{id:int}/nominations/{nominationId:int}/consent` | `AdminElectionsController.RecordConsent` (line 295) |  |
+| GET | `/api/admin/elections/{id:int}/nominations/{nominationId:int}/scrutiny-checks` | `AdminElectionsController.GetScrutinyChecks` (line 308) |  |
+| PUT | `/api/admin/elections/{id:int}/nominations/{nominationId:int}/scrutiny-checks` | `AdminElectionsController.SetScrutinyCheck` (line 313) |  |
+| POST | `/api/admin/elections/{id:int}/polling-extension` | `AdminElectionsController.ExtendPolling` (line 163) |  |
 | POST | `/api/admin/elections/{id:int}/publish` | `AdminElectionsController.Publish` (line 98) |  |
-| GET | `/api/admin/elections/{id:int}/recounts` | `AdminElectionsController.ListRecounts` (line 295) |  |
-| POST | `/api/admin/elections/{id:int}/recounts` | `AdminElectionsController.RecordRecount` (line 300) |  |
-| PUT | `/api/admin/elections/{id:int}/recounts/{recountId:int}/decision` | `AdminElectionsController.DecideRecount` (line 310) |  |
-| PUT | `/api/admin/elections/{id:int}/recounts/{recountId:int}/figures` | `AdminElectionsController.RecordRecountFigures` (line 321) |  |
-| POST | `/api/admin/elections/{id:int}/seats/{seatId:int}/reopen-nominations` | `AdminElectionsController.ReopenNominations` (line 178) |  |
+| GET | `/api/admin/elections/{id:int}/recounts` | `AdminElectionsController.ListRecounts` (line 326) |  |
+| POST | `/api/admin/elections/{id:int}/recounts` | `AdminElectionsController.RecordRecount` (line 331) |  |
+| PUT | `/api/admin/elections/{id:int}/recounts/{recountId:int}/decision` | `AdminElectionsController.DecideRecount` (line 341) |  |
+| PUT | `/api/admin/elections/{id:int}/recounts/{recountId:int}/figures` | `AdminElectionsController.RecordRecountFigures` (line 352) |  |
+| POST | `/api/admin/elections/{id:int}/seats/{seatId:int}/reopen-nominations` | `AdminElectionsController.ReopenNominations` (line 209) |  |
 | POST | `/api/elections/appointments/{id:int}/revoke` | `ElectionAppointmentsController.Revoke` (line 42) |  |
-| POST | `/api/elections/approvals/{approvalId:int}/approve` | `ElectionsController.Approve` (line 606) |  |
-| POST | `/api/elections/approvals/{approvalId:int}/reject` | `ElectionsController.Reject` (line 646) |  |
+| POST | `/api/elections/approvals/{approvalId:int}/approve` | `ElectionsController.Approve` (line 614) |  |
+| POST | `/api/elections/approvals/{approvalId:int}/reject` | `ElectionsController.Reject` (line 654) |  |
 | POST | `/api/elections/nominations/{nominationId:int}/photo/approve` | `ElectionsController.ApproveNominationPhoto` (line 370) |  |
 | POST | `/api/elections/nominations/{nominationId:int}/photo/reject` | `ElectionsController.RejectNominationPhoto` (line 378) |  |
 | POST | `/api/elections/nominations/{nominationId:int}/scrutiny` | `ElectionsController.Scrutinise` (line 293) |  |
@@ -410,49 +386,13 @@ Base policy: `ElectionStaff`: SuperAdmin, Admin or ElectionOfficial.
 | GET | `/api/elections/{id:int}/approvals` | `ElectionsController.Approvals` (line 548) |  |
 | POST | `/api/elections/{id:int}/count` | `ElectionsController.Count` (line 445) |  |
 | POST | `/api/elections/{id:int}/declare` | `ElectionsController.Declare` (line 519) |  |
-| POST | `/api/elections/{id:int}/key-copy/confirm` | `ElectionsController.ConfirmKeyCopy` (line 580) |  |
+| POST | `/api/elections/{id:int}/key-copy/confirm` | `ElectionsController.ConfirmKeyCopy` (line 581) |  |
 | POST | `/api/elections/{id:int}/key-destroyed` | `ElectionsController.KeyDestroyed` (line 562) |  |
 | GET | `/api/elections/{id:int}/paper-count` | `ElectionsController.PaperCount` (line 474) |  |
 | POST | `/api/elections/{id:int}/paper-count` | `ElectionsController.RecordPaperCount` (line 482) |  |
 | POST | `/api/elections/{id:int}/paper-count/approve` | `ElectionsController.ApprovePaperCount` (line 495) |  |
 | POST | `/api/elections/{id:int}/phase` | `ElectionsController.SetPhase` (line 154) |  |
-| POST | `/api/elections/{id:int}/print-records/{printId:guid}/revoke` | `ElectionsController.RevokePrint` (line 699) |  |
-=======
-| POST | `/api/admin/elections/{id:int}/ballot-key` | `AdminElectionsController.SetBallotKey` (line 185) |  |
-| POST | `/api/admin/elections/{id:int}/candidates` | `AdminElectionsController.AddCandidate` (line 238) |  |
-| DELETE | `/api/admin/elections/{id:int}/candidates/{candidateId:int}` | `AdminElectionsController.RemoveCandidate` (line 259) |  |
-| POST | `/api/admin/elections/{id:int}/close` | `AdminElectionsController.Close` (line 221) |  |
-| POST | `/api/admin/elections/{id:int}/declare-uncontested` | `AdminElectionsController.DeclareUncontested` (line 104) |  |
-| PUT | `/api/admin/elections/{id:int}/form-details` | `AdminElectionsController.UpdateFormDetails` (line 276) |  |
-| GET | `/api/admin/elections/{id:int}/nominations` | `AdminElectionsController.Nominations` (line 288) |  |
-| PUT | `/api/admin/elections/{id:int}/nominations/{nominationId:int}/consent` | `AdminElectionsController.RecordConsent` (line 294) |  |
-| GET | `/api/admin/elections/{id:int}/nominations/{nominationId:int}/scrutiny-checks` | `AdminElectionsController.GetScrutinyChecks` (line 307) |  |
-| PUT | `/api/admin/elections/{id:int}/nominations/{nominationId:int}/scrutiny-checks` | `AdminElectionsController.SetScrutinyCheck` (line 312) |  |
-| POST | `/api/admin/elections/{id:int}/polling-extension` | `AdminElectionsController.ExtendPolling` (line 162) |  |
-| POST | `/api/admin/elections/{id:int}/publish` | `AdminElectionsController.Publish` (line 98) |  |
-| GET | `/api/admin/elections/{id:int}/recounts` | `AdminElectionsController.ListRecounts` (line 325) |  |
-| POST | `/api/admin/elections/{id:int}/recounts` | `AdminElectionsController.RecordRecount` (line 330) |  |
-| PUT | `/api/admin/elections/{id:int}/recounts/{recountId:int}/decision` | `AdminElectionsController.DecideRecount` (line 340) |  |
-| PUT | `/api/admin/elections/{id:int}/recounts/{recountId:int}/figures` | `AdminElectionsController.RecordRecountFigures` (line 351) |  |
-| POST | `/api/admin/elections/{id:int}/seats/{seatId:int}/reopen-nominations` | `AdminElectionsController.ReopenNominations` (line 208) |  |
-| POST | `/api/elections/appointments/{id:int}/revoke` | `ElectionAppointmentsController.Revoke` (line 42) |  |
-| POST | `/api/elections/approvals/{approvalId:int}/approve` | `ElectionsController.Approve` (line 597) |  |
-| POST | `/api/elections/approvals/{approvalId:int}/reject` | `ElectionsController.Reject` (line 637) |  |
-| POST | `/api/elections/nominations/{nominationId:int}/photo/approve` | `ElectionsController.ApproveNominationPhoto` (line 361) |  |
-| POST | `/api/elections/nominations/{nominationId:int}/photo/reject` | `ElectionsController.RejectNominationPhoto` (line 369) |  |
-| POST | `/api/elections/nominations/{nominationId:int}/scrutiny` | `ElectionsController.Scrutinise` (line 284) |  |
-| POST | `/api/elections/{id:int}/appointments` | `ElectionAppointmentsController.Appoint` (line 30) |  |
-| GET | `/api/elections/{id:int}/approvals` | `ElectionsController.Approvals` (line 539) |  |
-| POST | `/api/elections/{id:int}/count` | `ElectionsController.Count` (line 436) |  |
-| POST | `/api/elections/{id:int}/declare` | `ElectionsController.Declare` (line 510) |  |
-| POST | `/api/elections/{id:int}/key-copy/confirm` | `ElectionsController.ConfirmKeyCopy` (line 571) |  |
-| POST | `/api/elections/{id:int}/key-destroyed` | `ElectionsController.KeyDestroyed` (line 553) |  |
-| GET | `/api/elections/{id:int}/paper-count` | `ElectionsController.PaperCount` (line 465) |  |
-| POST | `/api/elections/{id:int}/paper-count` | `ElectionsController.RecordPaperCount` (line 473) |  |
-| POST | `/api/elections/{id:int}/paper-count/approve` | `ElectionsController.ApprovePaperCount` (line 486) |  |
-| POST | `/api/elections/{id:int}/phase` | `ElectionsController.SetPhase` (line 154) |  |
-| POST | `/api/elections/{id:int}/print-records/{printId:guid}/revoke` | `ElectionsController.RevokePrint` (line 690) |  |
->>>>>>> a4ee7f4f9ea4d3778fe3c27dcc7e08e205cd34fb
+| POST | `/api/elections/{id:int}/print-records/{printId:guid}/revoke` | `ElectionsController.RevokePrint` (line 707) |  |
 | POST | `/api/elections/{id:int}/readiness/attest` | `ElectionsController.AttestReadiness` (line 182) |  |
 | POST | `/api/elections/{id:int}/seats` | `ElectionsController.AddSeat` (line 201) |  |
 | POST | `/api/elections/{id:int}/voter-roll/freeze` | `ElectionsController.FreezeRoll` (line 218) |  |
@@ -548,11 +488,7 @@ Base policy: `AdminOnly`: SuperAdmin or Admin.
 | GET | `/api/election-content/admin` | `ElectionContentController.GetAll` (line 44) |  |
 | GET | `/api/election-content/admin/{id:int}` | `ElectionContentController.GetById` (line 51) |  |
 | PUT | `/api/election-content/{id:int}` | `ElectionContentController.Update` (line 70) |  |
-<<<<<<< HEAD
-| GET | `/api/elections/forms/{code}/blank` | `ElectionsController.BlankForm` (line 714) |  |
-=======
-| GET | `/api/elections/forms/{code}/blank` | `ElectionsController.BlankForm` (line 705) |  |
->>>>>>> a4ee7f4f9ea4d3778fe3c27dcc7e08e205cd34fb
+| GET | `/api/elections/forms/{code}/blank` | `ElectionsController.BlankForm` (line 722) |  |
 | POST | `/api/events/admin` | `EventsController.CreateEvent` (line 202) |  |
 | GET | `/api/events/admin/all` | `EventsController.GetAllEventsForAdmin` (line 194) |  |
 | POST | `/api/events/admin/approve-registration` | `EventsController.ApproveRegistration` (line 258) |  |
@@ -642,14 +578,10 @@ Base policy: `AdminOnly`: SuperAdmin or Admin.
 | Verb | Path | Action | Rate limit |
 |---|---|---|---|
 | POST | `/api/admin/elections` | `AdminElectionsController.Create` (line 43) |  |
-<<<<<<< HEAD
-| DELETE | `/api/admin/governance/members/{ecMemberId}/hard-delete` | `AdminGovernanceController.DeleteECMember` (line 250) |  |
-=======
 | GET | `/api/admin/elections/purge-candidates` | `AdminElectionsController.PurgeCandidates` (line 133) |  |
-| POST | `/api/admin/elections/{id:int}/purge` | `AdminElectionsController.Purge` (line 139) |  |
-| GET | `/api/admin/elections/{id:int}/purge-record` | `AdminElectionsController.PurgeRecord` (line 156) |  |
-| DELETE | `/api/admin/governance/members/{ecMemberId}/hard-delete` | `AdminGovernanceController.DeleteECMember` (line 228) |  |
->>>>>>> a4ee7f4f9ea4d3778fe3c27dcc7e08e205cd34fb
+| POST | `/api/admin/elections/{id:int}/purge` | `AdminElectionsController.Purge` (line 140) |  |
+| GET | `/api/admin/elections/{id:int}/purge-record` | `AdminElectionsController.PurgeRecord` (line 157) |  |
+| DELETE | `/api/admin/governance/members/{ecMemberId}/hard-delete` | `AdminGovernanceController.DeleteECMember` (line 250) |  |
 | POST | `/api/admin/sync-members` | `AdminController.SyncMembers` (line 38) |  |
 | POST | `/api/elections` | `ElectionsController.Create` (line 28) |  |
 | POST | `/api/verify/{shortCode}/reissue` | `CredentialVerificationController.Reissue` (line 53) |  |
@@ -711,16 +643,9 @@ Base policy: `SuperAdminOnly`: SuperAdmin only.
 | POST | `/api/admin/elections/rules-unlock/close` | `ElectionRulesUnlockController.Close` (line 50) |  |
 | POST | `/api/admin/members/bulk-archive-inactive` | `AdminController.BulkArchiveInactive` (line 166) |  |
 | DELETE | `/api/admin/members/{id}` | `AdminController.ArchiveMember` (line 156) |  |
-<<<<<<< HEAD
-| POST | `/api/elections/appointments/{appointmentId:int}/emergency-revoke` | `ElectionsController.EmergencyRevoke` (line 633) |  |
+| POST | `/api/elections/appointments/{appointmentId:int}/emergency-revoke` | `ElectionsController.EmergencyRevoke` (line 641) |  |
 | POST | `/api/ledger` | `FinancialLedgerController.AddRecord` (line 39) |  |
 | POST | `/api/ledger/{id:int}/reverse` | `FinancialLedgerController.ReverseRecord` (line 56) |  |
-=======
-| POST | `/api/elections/appointments/{appointmentId:int}/emergency-revoke` | `ElectionsController.EmergencyRevoke` (line 624) |  |
-| POST | `/api/ledger` | `FinancialLedgerController.AddRecord` (line 38) |  |
-| DELETE | `/api/ledger/{id}` | `FinancialLedgerController.DeleteRecord` (line 69) |  |
-| PUT | `/api/ledger/{id}` | `FinancialLedgerController.UpdateRecord` (line 54) |  |
->>>>>>> a4ee7f4f9ea4d3778fe3c27dcc7e08e205cd34fb
 | DELETE | `/api/payment-config/admin/{id}` | `PaymentConfigController.DeleteConfig` (line 120) |  |
 | POST | `/api/roles` | `RolesController.CreateRole` (line 86) |  |
 | POST | `/api/roles/assign` | `RolesController.AssignRole` (line 94) |  |

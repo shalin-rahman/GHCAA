@@ -189,7 +189,7 @@ class _CommentTile extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  '${comment.authorName}  ·  ${AppUtils.formatDate(comment.postedAt.toLocal(), includeTime: true)}',
+                  '${comment.authorName}  ·  ${AppUtils.formatDate(comment.postedAt, includeTime: true)}',
                   style: const TextStyle(color: Colors.white54, fontSize: 11),
                 ),
               ),

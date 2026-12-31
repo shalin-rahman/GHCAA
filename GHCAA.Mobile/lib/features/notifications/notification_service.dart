@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api/api_client.dart';
+import '../../core/utils/app_utils.dart';
 
 final notificationServiceProvider = Provider<NotificationService>((ref) => NotificationService(ref.read(dioProvider)));
 
@@ -19,7 +20,7 @@ class CommunicationLog {
         channel = json['channel'] as String? ?? 'Email',
         subject = json['subject'] as String? ?? '',
         body = json['body'] as String? ?? '',
-        sentDate = DateTime.parse(json['sentDate'] as String),
+        sentDate = AppUtils.parseUtc(json['sentDate'] as String)!,
         status = json['status'] as String? ?? 'Unavailable',
         deliveryScope = json['deliveryScope'] as String? ?? 'Targeted';
 }

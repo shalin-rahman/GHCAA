@@ -9,6 +9,7 @@ import { ImgFallbackDirective } from '../directives/img-fallback.directive';
 import { LoadingPanelComponent } from '../loading-panel/loading-panel';
 import { PageHeaderComponent } from '../page-header/page-header.component';
 import { ActivatedRoute, Router } from '@angular/router';
+import { utcToLocal } from '../../core/utils/date.util';
 
 @Component({
   selector: 'app-news',
@@ -19,6 +20,7 @@ import { ActivatedRoute, Router } from '@angular/router';
   styleUrl: './news.scss'
 })
 export class News implements OnInit {
+  readonly utcToLocal = utcToLocal;
   private newsService = inject(NewsService);
   private route = inject(ActivatedRoute);
   private destroyRef = inject(DestroyRef);

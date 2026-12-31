@@ -211,7 +211,7 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
   String _formatTime(dynamic time) {
     if (time == null) return '';
     try {
-      final dt = DateTime.parse(time.toString());
+      final dt = AppUtils.parseUtc(time.toString())!;
       return AppUtils.formatTime(dt);
     } catch (e) {
       return '';

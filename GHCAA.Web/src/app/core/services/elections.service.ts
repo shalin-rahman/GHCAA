@@ -6,13 +6,8 @@ import {
     AdminElectionDto, AdminElectionStepResult, ElectionBoardDto, ElectionAuditEntryDto, ElectionAuditVerifyDto, OpenedBallotsDto, BallotViewDto, PublicElectionResultsDto, AppointRequest, CastBallotDto, ElectionApprovalDto, ElectionReadinessDto, CastBallotResultDto, CreateElectionRequest, ElectionAppointmentDto, ElectionPhase,
     ElectionCountStepResult, ElectionResultDto, ElectionRulesUnlockDto, ElectionSummaryDto,
     ElectionSeatViewDto, NominationDto, NominationPhotoResultDto, NominationViewDto, SaveCandidateRequest, ScrutinyDto,
-<<<<<<< HEAD
-    DecideRecountRequest, ElectionRecountDto, RecordRecountRequest, RecountFigureDto, ScrutinyCheckDto, ScrutinyCheckItem, UpdateElectionFormDetailsRequest,
-    ElectionDocumentVerifyDto, VoterRollEntryDto, ElectionFormPrintRowDto, ElectionFormPrintVerifyDto, ElectionPrintMode, PublicCandidateSeatDto
-=======
     DecideRecountRequest, ElectionKeyCopyDto, ElectionRecountDto, PaperCountDto, PaperCountFigures, RecordRecountRequest, RecountFigureDto, ScrutinyCheckDto, ScrutinyCheckItem, UpdateElectionFormDetailsRequest,
-    ElectionDocumentVerifyDto, ElectionFormPrintRowDto, ElectionFormPrintVerifyDto, ElectionPrintMode, PublicCandidateSeatDto
->>>>>>> a4ee7f4f9ea4d3778fe3c27dcc7e08e205cd34fb
+    ElectionDocumentVerifyDto, VoterRollEntryDto, ElectionFormPrintRowDto, ElectionFormPrintVerifyDto, ElectionPrintMode, PublicCandidateSeatDto
 } from '../models/election.models';
 
 @Injectable({ providedIn: 'root' })

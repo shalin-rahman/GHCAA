@@ -11,6 +11,7 @@ import { PageHeaderComponent } from '../../common/page-header/page-header.compon
 import { SearchBarComponent } from '../../common/search-bar/search-bar.component';
 import { ModalHeaderComponent } from '../../common/modal-header/modal-header.component';
 import { getMentorshipStatusLabel, getMentorshipStatusClass } from '../../core/constants/app.constants';
+import { utcToLocal } from '../../core/utils/date.util';
 
 export type MentorshipTab = 'All' | 'Pending' | 'Accepted' | 'Completed' | 'Declined';
 
@@ -22,6 +23,7 @@ export type MentorshipTab = 'All' | 'Pending' | 'Accepted' | 'Completed' | 'Decl
     changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class AdminMentorship implements OnInit {
+  readonly utcToLocal = utcToLocal;
     private mentorshipService = inject(MentorshipService);
     private notify = inject(NotificationService);
     private confirmDialog = inject(ConfirmDialogService);

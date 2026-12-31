@@ -12,7 +12,7 @@
             @for (a of appointments(); track a.id) {
                 <div class="glass-card">
                     <h2>{{ a.personaName }}</h2>
-                    <p class="text-muted">{{ a.electionTitle }}. Appointed {{ a.appointedAt | appDate }}.</p>
+                    <p class="text-muted">{{ a.electionTitle }}. Appointed {{ utcToLocal(a.appointedAt) | appDate }}.</p>
 
                     @if (a.isLive) {
                         <p>You accepted this role on {{ utcToLocal(a.acceptedAt) | appDate }} {{ utcToLocal(a.acceptedAt) | date:'shortTime' }}.</p>
