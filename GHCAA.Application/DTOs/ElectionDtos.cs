@@ -409,3 +409,12 @@ public class RecountFigureInput
     [Range(0, int.MaxValue)]
     public int VoteCount { get; set; }
 }
+
+// 37.14f. An election whose ballot data is old enough to purge.
+public record ElectionPurgeCandidateDto(int ElectionId, string Title, DateTime DeclaredOn);
+
+// What the purge record keeps. The ballot figures let the public results read the same after the
+// ballot rows are gone. BallotsPerSeat is keyed by ElectionSeatId and leaves spoiled ballots out.
+public record ElectionPurgeSummary(int BallotsCast, int Spoiled, Dictionary<int, int> BallotsPerSeat, Dictionary<string, int> RowsDeleted, string AuditChainHead);
+
+public record ElectionPurgeRecordDto(int ElectionId, string Title, DateTime? DeclaredOn, int RequestedByUserId, string RequestedBy, int ApprovedByUserId, string ApprovedBy, DateTime PurgedAt, ElectionPurgeSummary Summary);

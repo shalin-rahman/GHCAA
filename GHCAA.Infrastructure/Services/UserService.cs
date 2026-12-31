@@ -145,7 +145,12 @@ namespace GHCAA.Infrastructure.Services
             await _db.ElectionAppointments.AnyAsync(x => x.UserId == userId, cancellationToken)
             || await _db.ElectionApprovals.AnyAsync(x => x.RequestedByUserId == userId || x.ApprovedByUserId == userId || x.RejectedByUserId == userId || x.ExecutedByUserId == userId, cancellationToken)
             || await _db.ElectionRulesUnlocks.AnyAsync(x => x.OpenedByUserId == userId || x.ClosedByUserId == userId, cancellationToken)
-            || await _db.ScrutinyDecisions.AnyAsync(x => x.DecidedByUserId == userId, cancellationToken);
+            || await _db.ScrutinyDecisions.AnyAsync(x => x.DecidedByUserId == userId, cancellationToken)
+            || await _db.ElectionPurgeRecords.AnyAsync(x => x.RequestedByUserId == userId || x.ApprovedByUserId == userId, cancellationToken)
+            || await _db.ElectionConflictDeclarations.AnyAsync(x => x.DeclaredByUserId == userId, cancellationToken)
+            || await _db.ElectionFormPrints.AnyAsync(x => x.PrintedByUserId == userId || x.RevokedByUserId == userId, cancellationToken)
+            || await _db.ElectionPaperCounts.AnyAsync(x => x.EnteredByUserId == userId || x.ApprovedByUserId == userId, cancellationToken)
+            || await _db.ElectionRecountRequests.AnyAsync(x => x.DecidedByUserId == userId || x.RecordedByUserId == userId || x.RecountedByUserId == userId, cancellationToken);
 
         public async Task<bool> SetUserActiveAsync(int userId, bool isActive, CancellationToken cancellationToken = default)
         {

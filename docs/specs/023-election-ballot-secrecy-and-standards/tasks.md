@@ -73,4 +73,4 @@ A ticked line means the tracker item is DONE. PARTIAL and TODO items stay untick
 
 - [ ] T032 Manual accessibility check of the vote screens (37.13g, TODO).
 - [ ] T033 Incident response, threat model and compliance table (37.13f, PARTIAL).
-- [ ] T034 Extend polling (37.12y, TODO) and the ten-year purge by request (37.14f, TODO).
+- [ ] T034 Extend polling (37.12y, PARTIAL) and the ten-year purge by request (37.14f, PARTIAL).

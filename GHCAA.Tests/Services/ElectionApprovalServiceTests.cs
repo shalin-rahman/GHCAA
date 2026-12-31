@@ -1024,4 +1024,98 @@ public sealed class ElectionApprovalServiceTests : TestBase
         (await _service.ApproveAsync(run.Pending!.Id, _bob, Admin)).Error.Should().Be(Constants.Elections.Replies.PollingClosed);
         (await ReloadAsync()).PollingExtensionCount.Should().Be(0);
     }
+
+    private async Task DeclaredElevenYearsAgoAsync()
+    {
+        var e = await _context.Elections.SingleAsync(x => x.Id == _election.Id);
+        e.Phase = ElectionPhase.Archived;
+        e.DeclaredOn = DateTime.UtcNow.AddYears(-11);
+        await _context.SaveChangesAsync();
+    }
+
+    [Test]
+    [Category("FR-39")]
+    public async Task PurgeBallotData_AlwaysNeedsSecond()
+    {
+        UseSettings(new ElectionSettingsDto { TwoPersonActions = [], SuperAdminActsAlone = true });
+        await DeclaredElevenYearsAgoAsync();
+
+        var run = await _service.RunOrRequestAsync(_election.Id, ElectionApprovalAction.PurgeBallotData, _alice, SuperAdmin);
+
+        run.Ran.Should().BeFalse();
+        run.Pending.Should().NotBeNull();
+        (await _context.ElectionPurgeRecords.AnyAsync()).Should().BeFalse();
+        (await _service.ApproveAsync(run.Pending!.Id, _alice, SuperAdmin)).Error.Should().Be(Constants.Elections.Replies.SamePerson);
+    }
+
+    [Test]
+    [Category("FR-39")]
+    public async Task PurgeBallotData_UnderTenYears_NotRequested()
+    {
+        var run = await _service.RunOrRequestAsync(_election.Id, ElectionApprovalAction.PurgeBallotData, _alice, Admin);
+
+        run.Error.Should().Be(Constants.Elections.Replies.PurgeTooEarly);
+        run.Pending.Should().BeNull();
+    }
+
+    [Test]
+    [Category("FR-39")]
+    public async Task PurgeBallotData_NoCommission_SuperAdminApproves()
+    {
+        await DeclaredElevenYearsAgoAsync();
+        var run = await _service.RunOrRequestAsync(_election.Id, ElectionApprovalAction.PurgeBallotData, _alice, Admin);
+
+        (await _service.ApproveAsync(run.Pending!.Id, _bob, Admin)).Error.Should().Be(Constants.Elections.Replies.PurgeApproverNotIndependent);
+        (await _service.ApproveAsync(run.Pending.Id, _carol, SuperAdmin)).Success.Should().BeTrue();
+
+        var record = await _context.ElectionPurgeRecords.AsNoTracking().SingleAsync();
+        (record.RequestedByUserId, record.ApprovedByUserId).Should().Be((_alice, _carol));
+        (await _context.ElectionApprovals.AnyAsync(x => x.ElectionId == _election.Id)).Should().BeFalse();
+    }
+
+    private async Task AppointApproverAsync(int userId, int appointedByUserId, DateTime? revokedAt = null)
+    {
+        var persona = new ElectionPersona { Name = $"Purge approver {userId}", GroupName = Constants.Elections.PersonaGroups.ElectionCommission, Description = "d", DeclarationText = "d", Permissions = ElectionPermission.Approve };
+        _context.ElectionPersonas.Add(persona);
+        await _context.SaveChangesAsync();
+        _context.ElectionAppointments.Add(new ElectionAppointment { ElectionId = _election.Id, PersonaId = persona.Id, UserId = userId, DisplayName = "o", Email = $"{userId}@example.com", AppointedByUserId = appointedByUserId, AppointedAt = DateTime.UtcNow, AcceptedAt = DateTime.UtcNow, DeclarationSignedAt = DateTime.UtcNow, RevokedAt = revokedAt });
+        await _context.SaveChangesAsync();
+    }
+
+    [Test]
+    [Category("FR-39")]
+    public async Task PurgeBallotData_ApproverAppointedByRequester_SuperAdminApprovesInstead()
+    {
+        await DeclaredElevenYearsAgoAsync();
+        await AppointApproverAsync(_carol, _alice);
+        var run = await _service.RunOrRequestAsync(_election.Id, ElectionApprovalAction.PurgeBallotData, _alice, Admin);
+
+        (await _service.ApproveAsync(run.Pending!.Id, _carol, Official)).Error.Should().Be(Constants.Elections.Replies.PurgeApproverAppointedByRequester);
+        (await _service.ApproveAsync(run.Pending.Id, _bob, SuperAdmin)).Success.Should().BeTrue();
+    }
+
+    [Test]
+    [Category("FR-39")]
+    public async Task PurgeBallotData_AppointedThroughSomeoneTheRequesterAppointed_Refused()
+    {
+        await DeclaredElevenYearsAgoAsync();
+        // The middle appointment is revoked, and the link still counts.
+        await AppointApproverAsync(_bob, _alice, revokedAt: DateTime.UtcNow);
+        await AppointApproverAsync(_carol, _bob);
+        var run = await _service.RunOrRequestAsync(_election.Id, ElectionApprovalAction.PurgeBallotData, _alice, Admin);
+
+        (await _service.ApproveAsync(run.Pending!.Id, _carol, Official)).Error.Should().Be(Constants.Elections.Replies.PurgeApproverAppointedByRequester);
+    }
+
+    [Test]
+    [Category("FR-39")]
+    public async Task PurgeBallotData_LiveApprover_SuperAdminRoleIsNotEnough()
+    {
+        await DeclaredElevenYearsAgoAsync();
+        await AppointApproverAsync(_carol, _carol);
+        var run = await _service.RunOrRequestAsync(_election.Id, ElectionApprovalAction.PurgeBallotData, _alice, Admin);
+
+        (await _service.ApproveAsync(run.Pending!.Id, _bob, SuperAdmin)).Error.Should().Be(Constants.Elections.Replies.PurgeApproverNotIndependent);
+        (await _service.ApproveAsync(run.Pending.Id, _carol, Official)).Success.Should().BeTrue();
+    }
 }

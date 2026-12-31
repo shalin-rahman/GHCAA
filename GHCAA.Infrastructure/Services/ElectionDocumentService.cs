@@ -700,14 +700,13 @@ public sealed class ElectionDocumentService(
                 break;
             // ER-29 said "Rejected Ballots" before the 37.16a rename; older layouts still do.
             case "ER-24" or "ER-29":
-                var cast = await db.Ballots.CountAsync(b => b.ElectionId == e.Id, ct);
-                var spoiled = await db.Ballots.CountAsync(b => b.ElectionId == e.Id && b.IsSpoiled, ct);
+                var (cast, spoiled, _) = await BallotCountsAsync(e.Id, ct);
                 values["Registered Voters"] = (await db.VoterRolls.CountAsync(v => v.ElectionId == e.Id && v.IsEligible, ct)).ToString();
                 values["Votes Cast"] = (cast - spoiled).ToString();
                 values["Spoiled Ballots"] = values["Rejected Ballots"] = spoiled.ToString();
                 break;
             case "ER-26":
-                values["Electronic Votes Recorded"] = (await db.Ballots.CountAsync(b => b.ElectionId == e.Id, ct)).ToString();
+                values["Electronic Votes Recorded"] = (await BallotCountsAsync(e.Id, ct)).Cast.ToString();
                 values["Audit Log Entries"] = (await new ElectionAuditWriter(db).VerifyAsync(e.Id, ct)).Entries.ToString();
                 values["Audit Chain Head Hash"] = (await _elections.GetBoardAsync(e.Id, ct))?.AuditHeadHash ?? "";
                 break;
@@ -715,8 +714,7 @@ public sealed class ElectionDocumentService(
             // "Spoiled Ballots" (TODO 37.16a). A database seeded earlier keeps the old "Rejected Ballots"
             // label until an admin edits the layout, so that label gets the same count.
             case "ER-27" or "ER-27C":
-                var ballots = await db.Ballots.CountAsync(b => b.ElectionId == e.Id, ct);
-                var spoiledBallots = await db.Ballots.CountAsync(b => b.ElectionId == e.Id && b.IsSpoiled, ct);
+                var (ballots, spoiledBallots, _) = await BallotCountsAsync(e.Id, ct);
                 values["Spoiled Ballots"] = values["Rejected Ballots"] = spoiledBallots.ToString();
                 if (code == "ER-27C")
                 {
@@ -913,6 +911,27 @@ public sealed class ElectionDocumentService(
 
     private static string DateOrNotYet(DateTime? at) => Day(at, NotYet);
 
+    // A purged election has no ballot rows left, so its forms print the figures saved with the purge.
+    private async Task<ElectionPurgeSummary?> PurgeSummaryAsync(int electionId, CancellationToken ct)
+    {
+        var json = await db.ElectionPurgeRecords.AsNoTracking().Where(x => x.ElectionId == electionId)
+            .Select(x => x.SummaryJson).FirstOrDefaultAsync(ct);
+        return json is null ? null : JsonSerializer.Deserialize<ElectionPurgeSummary>(json);
+    }
+
+    // Cast includes spoiled. BallotsPerSeat counts valid ballots that named someone for the seat.
+    private async Task<(int Cast, int Spoiled, Dictionary<int, int> BallotsPerSeat)> BallotCountsAsync(int electionId, CancellationToken ct)
+    {
+        if (await PurgeSummaryAsync(electionId, ct) is { } purged)
+            return (purged.BallotsCast, purged.Spoiled, purged.BallotsPerSeat);
+        var cast = await db.Ballots.CountAsync(b => b.ElectionId == electionId, ct);
+        var spoiled = await db.Ballots.CountAsync(b => b.ElectionId == electionId && b.IsSpoiled, ct);
+        var perSeat = (await db.BallotVotes.Where(v => v.Ballot!.ElectionId == electionId && !v.Ballot.IsSpoiled)
+                .Select(v => new { v.ElectionSeatId, v.BallotId }).Distinct().ToListAsync(ct))
+            .GroupBy(x => x.ElectionSeatId).ToDictionary(g => g.Key, g => g.Count());
+        return (cast, spoiled, perSeat);
+    }
+
     // 37.14p. Only what the platform stores. Seal numbers, ballot serials, observers, agents and
     // the ballot box checks have no record, so those lines stay for hand.
     private async Task<FormTable> PollOpenCloseTableAsync(Election election, string code, CancellationToken ct)
@@ -929,8 +948,7 @@ public sealed class ElectionDocumentService(
                 ["Ballot seal key fingerprint", election.BallotKeyFingerprint ?? "No key registered"],
             ]);
         }
-        var cast = await db.Ballots.CountAsync(b => b.ElectionId == election.Id, ct);
-        var spoiled = await db.Ballots.CountAsync(b => b.ElectionId == election.Id && b.IsSpoiled, ct);
+        var (cast, spoiled, _) = await BallotCountsAsync(election.Id, ct);
         // Printed before the close, the counts are a running total, so the form says so.
         var closes = Stamp(election.PollingClosesOn);
         var open = election.PollingClosesOn > DateTime.UtcNow;
@@ -989,8 +1007,7 @@ public sealed class ElectionDocumentService(
     private async Task<IReadOnlyList<FormTable>> CountTablesAsync(Election election, CancellationToken ct)
     {
         var results = await db.ElectionResults.AsNoTracking().Where(r => r.ElectionId == election.Id).ToListAsync(ct);
-        var cast = await db.Ballots.CountAsync(b => b.ElectionId == election.Id, ct);
-        var spoiled = await db.Ballots.CountAsync(b => b.ElectionId == election.Id && b.IsSpoiled, ct);
+        var (cast, spoiled, ballotsPerSeat) = await BallotCountsAsync(election.Id, ct);
         var tables = new List<FormTable>
         {
             new("Ballots", ["Cast", "Spoiled", "Valid"], [[cast.ToString(), spoiled.ToString(), (cast - spoiled).ToString()]])
@@ -998,9 +1015,6 @@ public sealed class ElectionDocumentService(
         if (results.Count == 0) return tables;
 
         var names = await CandidateNamesAsync(election.Id, ct);
-        var perSeat = (await db.BallotVotes.Where(v => v.Ballot!.ElectionId == election.Id && !v.Ballot.IsSpoiled)
-                .Select(v => new { v.ElectionSeatId, v.BallotId }).Distinct().ToListAsync(ct))
-            .GroupBy(x => x.ElectionSeatId).ToDictionary(g => g.Key, g => g.Count());
         foreach (var seat in election.Seats.OrderBy(s => s.EcPosition?.DisplayOrder ?? s.Position).ThenBy(s => s.Id))
         {
             var rows = results.Where(r => r.ElectionSeatId == seat.Id).OrderByDescending(r => r.VoteCount)
@@ -1008,7 +1022,7 @@ public sealed class ElectionDocumentService(
                 .Select(r => (IReadOnlyList<string>)[names.GetValueOrDefault(r.NominationId) ?? string.Empty, r.VoteCount.ToString()]).ToList();
             if (rows.Count == 0) continue;
             // An unopposed seat is left off the ballot, so nobody abstained on it.
-            var abstained = rows.Count == 1 ? 0 : cast - spoiled - perSeat.GetValueOrDefault(seat.Id);
+            var abstained = rows.Count == 1 ? 0 : cast - spoiled - ballotsPerSeat.GetValueOrDefault(seat.Id);
             rows.Add(["Abstain", abstained.ToString()]);
             tables.Add(new FormTable(ElectionService.SeatTitle(seat), ["Candidate", "Votes"], rows));
         }

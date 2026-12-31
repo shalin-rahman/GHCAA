@@ -559,6 +559,7 @@ public sealed class ElectionsController(
             null => NoContent(),
             Elections.Replies.NotFound => NotFound(),
             Elections.Replies.AlreadyRecorded => Problem(detail: "The key is already recorded as destroyed.", statusCode: StatusCodes.Status409Conflict),
+            Elections.Replies.AlreadyPurged => Problem(detail: "The ballot data of this election has been purged.", statusCode: StatusCodes.Status409Conflict),
             Elections.Replies.RecountWindowOpen => Problem(detail: "Keep the key until the recount window has ended. Set the window's end date first if it is missing.", statusCode: StatusCodes.Status400BadRequest),
             _ => Problem(detail: "The key can be recorded as destroyed once the result is declared.", statusCode: StatusCodes.Status400BadRequest),
         };
@@ -756,6 +757,8 @@ public sealed class ElectionsController(
     {
         Elections.Replies.NotFound => NotFound(),
         "forbidden" => this.ProblemWithCode(ErrorCodes.ElectionPermission, "You need the Approve permission on this election.", StatusCodes.Status403Forbidden),
+        Elections.Replies.PurgeApproverAppointedByRequester => this.ProblemWithCode(ErrorCodes.ElectionPermission, "You were appointed by the person asking for this purge, so you cannot approve it.", StatusCodes.Status403Forbidden),
+        Elections.Replies.PurgeApproverNotIndependent => this.ProblemWithCode(ErrorCodes.ElectionPermission, "An official with Approve on this election who was not appointed by the requester has to approve this purge. A SuperAdmin can approve only when there is no such official.", StatusCodes.Status403Forbidden),
         Elections.Replies.SamePerson => Problem(detail: "The person who asked for this step cannot also approve it, and the person who approved a count cannot run it.", statusCode: StatusCodes.Status403Forbidden),
         "not-requester" => Problem(detail: "Only the official who asked for this count can run it.", statusCode: StatusCodes.Status403Forbidden),
         "expired" => Problem(detail: "This request has expired. Ask again.", statusCode: StatusCodes.Status400BadRequest),

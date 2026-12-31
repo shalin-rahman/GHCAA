@@ -3,6 +3,7 @@ using GHCAA.Application.DTOs;
 using GHCAA.Application.Interfaces;
 using GHCAA.Domain;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Infrastructure;
 using Moq;
 using static GHCAA.Domain.Enums;
 
@@ -26,6 +27,67 @@ namespace GHCAA.Tests.Controllers
             _formsMock = new Mock<IElectionFormService>();
             _controller = new AdminElectionsController(_electionServiceMock.Object, _accessMock.Object, _approvalsMock.Object, _formsMock.Object);
             SetUserContext(_controller, memberId: 1, role: "Admin");
+        }
+
+        [TestCase("not-found", 404)]
+        [TestCase("purge-too-early", 409)]
+        [TestCase("already-purged", 409)]
+        [Category("FR-39")]
+        public async Task Purge_Refusals_MapToStatus(string reply, int status)
+        {
+            _approvalsMock.Setup(x => x.RunOrRequestAsync(1, ElectionApprovalAction.PurgeBallotData, 1, It.IsAny<IReadOnlyCollection<string>>(), null, null, It.IsAny<CancellationToken>()))
+                          .ReturnsAsync(new ElectionApprovalRunResult(false, reply, null));
+
+            var result = await _controller.Purge(1, CancellationToken.None);
+
+            Assert.That(((IStatusCodeActionResult)result).StatusCode, Is.EqualTo(status));
+        }
+
+        [Test]
+        [Category("FR-39")]
+        public async Task Purge_Requested_Returns202()
+        {
+            var pending = new ElectionApprovalDto(9, 1, ElectionApprovalAction.PurgeBallotData, 1, "admin", DateTime.UtcNow, DateTime.UtcNow.AddHours(48), null);
+            _approvalsMock.Setup(x => x.RunOrRequestAsync(1, ElectionApprovalAction.PurgeBallotData, 1, It.IsAny<IReadOnlyCollection<string>>(), null, null, It.IsAny<CancellationToken>()))
+                          .ReturnsAsync(new ElectionApprovalRunResult(false, null, pending));
+
+            var result = await _controller.Purge(1, CancellationToken.None);
+
+            Assert.That((result as AcceptedResult)?.Value, Is.EqualTo(pending));
+        }
+
+        [Test]
+        [Category("FR-39")]
+        public async Task PurgeCandidates_ReturnsTheList()
+        {
+            IReadOnlyList<ElectionPurgeCandidateDto> candidates = [new(1, "Old election", DateTime.UtcNow.AddYears(-11))];
+            _electionServiceMock.Setup(x => x.GetPurgeCandidatesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(candidates);
+
+            var result = await _controller.PurgeCandidates(CancellationToken.None);
+
+            Assert.That((result as OkObjectResult)?.Value, Is.SameAs(candidates));
+        }
+
+        [Test]
+        [Category("FR-39")]
+        public async Task PurgeRecord_Purged_ReturnsTheRecord()
+        {
+            var record = new ElectionPurgeRecordDto(1, "Old election", DateTime.UtcNow.AddYears(-11), 1, "asker", 2, "approver", DateTime.UtcNow,
+                new ElectionPurgeSummary(5, 1, [], [], "head"));
+            _electionServiceMock.Setup(x => x.GetPurgeRecordAsync(1, It.IsAny<CancellationToken>())).ReturnsAsync(record);
+
+            var result = await _controller.PurgeRecord(1, CancellationToken.None);
+
+            Assert.That((result as OkObjectResult)?.Value, Is.SameAs(record));
+        }
+
+        [Test]
+        [Category("FR-39")]
+        public async Task PurgeRecord_NotPurged_Returns404()
+        {
+            var result = await _controller.PurgeRecord(1, CancellationToken.None);
+
+            Assert.That(result, Is.InstanceOf<NotFoundResult>());
         }
 
         [Test]

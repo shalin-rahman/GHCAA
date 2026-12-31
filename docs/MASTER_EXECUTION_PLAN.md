@@ -20,7 +20,7 @@ IDs out of the active text (rule 9 in section 2).
 
 ## 1. Handover
 
-- **Date:** 2026-12-27. **Open:** 118 items (`python scripts/backlog_inventory.py`), held 12
+- **Date:** 2026-12-31. **Open:** 118 items (`python scripts/backlog_inventory.py`), held 12
   (`--state ONHOLD`).
 <!-- backlog-check: off -->
 - **Closed 2026-11-27 and committed:** S132 (84.103), S10 (84.92 backend; the item stays PARTIAL
@@ -40,7 +40,7 @@ IDs out of the active text (rule 9 in section 2).
   `python scripts/backlog_inventory.py --card <session or item id>` prints a card skeleton and
   the tracker entry.
 - **Next session:** S19 (88.4, verify member import counts on PostgreSQL). It needs a local PostgreSQL.
-  S29 closed 2026-12-30 and is not committed yet. S18 and earlier sessions are committed;
+  S30 closed 2026-12-31 and is not committed yet. S29 and earlier sessions are committed;
   the progress log (section 12) has the order and evidence.
   Run the sequence in section 3 top to bottom. Do not skip ahead unless a card's "After" column is
   met and the owner asks.
@@ -164,7 +164,7 @@ summary text and link in sync with that card. Run top to bottom.
 | S27 | done 2026-12-23, see log | [Completed; see progress log](#12-progress-log) | | | | |
 | S28 | done 2026-12-23, see log | [Completed; see progress log](#12-progress-log) | | | | |
 | S29 | done 2026-12-30, see log | [Completed; see progress log](#12-progress-log) | | | | |
-| S30 | 37.14f | [Add two-person election data purge](#s30) | M | backend, security | | S29 |
+| S30 | done 2026-12-31, see log | [Completed; see progress log](#12-progress-log) | | | | |
 | S31 | F5 web part 1 | [Build web readiness, key and polling controls](#s31) | M | web | | S30 |
 | S32 | F5 web part 2 | [Build web recount, conflict and purge workflows](#s32) | M | web | | S31 |
 | S33 | F6 mobile, 84.49 (B4-B5) | [Add election controls and safe key retries on mobile](#s33) | M | mobile | | S32 |
@@ -446,54 +446,6 @@ Tests carry the FR or NFR category of the tracker item (for example `[Category("
   always two-person, like `EmergencyRevoke`. (b) The election walkthrough accepts a nomination before
   consent. Default: add the consent step to the walkthrough in S32 and keep the rule.
 
-<a id="s30"></a>
-**S30 · 37.14f · M · security**
-- Goal: no job ever deletes election rows, and ballot data of an election declared more than ten
-  years ago can be purged only by a request and a second approver, leaving the result and a record.
-- Before you start: S29 closed (S24 added `ElectionPurgeRecord`). `grep -n "Election" GHCAA.Infrastructure/Services/DataRetentionService.cs`
-  shows no election table in `PurgedTables`.
-- Read (only these): `DataRetentionService.cs` (`PurgedTables`, `PurgeAsync`); `DataRetentionSweep.cs`
-  and `ExpiredRevokeSweep.cs`; the election DbSets in `ApplicationDbContext.cs`;
-  `ElectionApprovalService.RunOrRequestAsync` and `LiveApproverCountAsync` in `ElectionAccessService.cs`;
-  `Constants.Retention`; tracker entry 37.14f.
-- Change (only these files): `Enums.cs`, `Constants.cs`, `ElectionService.cs`, `IElectionService.cs`,
-  `ElectionApprovalService.cs`, `ElectionDtos.cs`, `AdminElectionsController.cs`;
-  `DataRetentionServiceTests.cs`, `ElectionServiceTests.cs`, `ElectionApprovalServiceTests.cs`,
-  `AdminElectionsControllerTests.cs`; `docs/API_CONTRACT_REGISTRY.md`,
-  `docs/Elections/09-Election-Security-and-Compliance.md`, `docs/TODO.md`.
-- Do not touch: `DataRetentionService.PurgedTables` (no election table goes in); `Election`, seats,
-  nominations and `ElectionResult` rows; the audit foreign key (Restrict since S24).
-- Steps:
-  1. Pin test first: `PurgedTables` names no election table, and a retention run leaves every
-     election row in place. -> check: the test passes before any other change.
-  2. `GetPurgeCandidatesAsync`: elections with `DeclaredOn` more than ten years ago and no
-     `ElectionPurgeRecord`. The ten years is `Constants.Retention.ElectionBallotYears` (new).
-     -> check: test.
-  3. Add `PurgeBallotData` to `ElectionApprovalAction` (at the end, always two-person). The request
-     is refused under ten years. The second approver is a live election approver, or a SuperAdmin when
-     `LiveApproverCountAsync` is zero. -> check: tests.
-  4. On approval, in one transaction: write the `ElectionPurgeRecord` (title, declared on, both
-     people, row counts per table and the audit chain head as the summary), then delete the
-     election's `BallotVotes`, `SeatVotes`, `Ballots`, `PendingBallots`, `BallotReceipts`,
-     `ElectionApprovals` and `ElectionAuditEntries`, children first. -> check: tests.
-  5. Describe the rule in the security and compliance document. -> check: the years and the tables
-     match the code.
-- Contract: `GET api/admin/elections/purge-candidates`; `POST api/admin/elections/{id}/purge`
-  (step-up; 202 with the approval, 409 under ten years or already purged);
-  `GET api/admin/elections/{id}/purge-record`. Registry entry.
-- Tests: `DataRetentionServiceTests.cs` :: `Purge_NeverTouchesElectionTables`; `ElectionServiceTests.cs`
-  :: `PurgeCandidates_OnlyOlderThanTenYears`, `Purge_UnderTenYears_Refused`,
-  `Purge_RemovesBallotDataKeepsResultAndRecord`, `Purge_Twice_Refused`;
-  `ElectionApprovalServiceTests.cs` :: `PurgeBallotData_AlwaysNeedsSecond`,
-  `PurgeBallotData_NoCommission_SuperAdminApproves`.
-- Run: `dotnet test GHCAA.Tests/GHCAA.Tests.csproj --filter "FullyQualifiedName~DataRetentionServiceTests|FullyQualifiedName~ElectionServiceTests|FullyQualifiedName~ElectionApprovalServiceTests|FullyQualifiedName~AdminElectionsControllerTests"`;
-  then `python scripts/ci-local.py --only backend` and `--only contract`.
-- Done when: the tests pass; one `security-reviewer` pass; 37.14f PARTIAL (screen in S32).
-- Stop and ask if: (a) the approval that authorises the purge is itself an `ElectionApprovals` row of
-  that election and would be deleted with the rest. Default: delete it too; the purge record holds
-  both names and times. (b) The delete must pass a table not listed here (a new election table since
-  2026-11-15). Default: stop and ask whether it is ballot data or record.
-
 <a id="s31"></a>
 **S31 · F5 web part 1 · M**
 - Goal: officials and admins can do on the web what S24, S27, S28 and S29 added: set per-election
@@ -564,7 +516,9 @@ Tests carry the FR or NFR category of the tracker item (for example `[Category("
 - Do not touch: the screens S31 built, other than adding to them; the interceptor's behaviour; the
   public verify pages.
 - Steps:
-  1. Models and service methods for the routes of S25, S26, S29 and S30. -> check: service spec.
+  1. Models and service methods for the routes of S25, S26, S29 and S30. Add `PurgeBallotData` to the
+     `ElectionApprovalAction` union, its labels and `ALWAYS_TWO_PERSON` in `election.models.ts`.
+     -> check: service spec.
   2. Recount: the decide action shows "waiting for a second approver" on 202 and the open approval.
      -> check: spec.
   3. Reopen nominations: an action on a seat with no valid candidate (`ManageSetup`), showing the
@@ -4684,6 +4638,7 @@ brief asks for it.
 | 2026-12-27 | 88.5 backend (S17), PARTIAL | `POST api/admin/members/import/preview` returns columns, rows and cell errors and writes nothing. Preview and import share one check, and import now refuses the whole file (400 `{ errors }`) when any row or payment has an error; before, it saved the good rows. `MemberImport` tests 49 of 49, backend tests 2406 passed and 1 skipped, contract 4 of 4 after adding the route to the swagger snapshot. ci-local backend 6 of 7: format-verify fails on CRLF line endings in 56 working-copy files, none of them changed here. Diff reviewed inline, no reviewer agent. Web still shows a generic message for the 400 until S18 | `MemberImportController.cs`, `IMemberImportService.cs`, `MemberImportService.cs`, `MemberImportDtos.cs`, import and authorization tests, `swagger.json`, authorization catalog, `docs/API_CONTRACT_REGISTRY.md`, `docs/TODO.md`, this file |
 | 2026-12-30 | 88.5 grid (S18), DONE | New `DataGridComponent` in `common/data-grid` marks each invalid cell and allows editing. The member import modal previews the file, rechecks after each edit, keeps Import disabled while errors remain and sends the edited rows as a csv. Web: type-check, 1250 of 1250 unit tests and build pass (Node 26 needs `NODE_OPTIONS=--no-experimental-webstorage`); the npm audit step fails on 30 advisories in existing packages. Browser check in light and dark with two bad cells, using stubbed API responses. | `common/data-grid/`, `member-import-modal`, `admin.service.ts`, `app.constants.ts` |
 | 2026-12-30 | 37.1p backend (S29), PARTIAL | A seat with one accepted nomination is elected unopposed and left off the ballot; an election with no contested seat is declared by two people; paper ballot counts are entered, approved by someone else and printed on the closing form. A code and security review found three faults, fixed with tests: every seat unopposed left the election stuck, paper counts could change after the count, and an uncontested declare ignored reopened nominations. `ci-local.py` backend (2436 passed, 1 skipped) and contract pass, run with a temporary .NET 9 SDK. The election walkthrough was updated and not run. Screens wait for S32 and S33. | `ElectionService.cs`, `ElectionsController.cs`, `AdminElectionsController.cs`, `ElectionApprovalService.cs`, `ElectionDocumentService.cs`, `docs/API_CONTRACT_REGISTRY.md` |
+| 2026-12-31 | 37.14f backend (S30), PARTIAL | `PurgeBallotData` is a two-person request on an election declared more than ten years ago (SuperAdmin approves only when no approver is live). The purge writes `ElectionPurgeRecord` and deletes ballots, votes, receipts, approvals and audit entries in one transaction; results, documents and the board read the record afterwards. Code and security review fixes: documents print from the record, user delete is blocked by every election key to a user, and a destroyed key cannot be recorded after a purge. Backend 2458 passed, 1 skipped (Debug), format clean. Contract compared by hand: the `ci-local.py` swagger step looks for `net11` output, the build writes `net11.0`. Follow-up on the owner's answers: the second approver cannot be tied to the requester by appointment, purge is checked against the Approve permission, the audit chain continues after a purge, and migration `20261231100000_UniqueElectionPurgeRecord` makes the purge record unique per election | election services, DTOs, controllers, `UserService.cs`, their tests, `docs/API_CONTRACT_REGISTRY.md`, the security document, `docs/TODO.md`, this file |
 <!-- backlog-check: on -->
 
 ## 13. History

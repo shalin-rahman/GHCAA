@@ -1653,7 +1653,8 @@ namespace GHCAA.Infrastructure.Data.Migrations.PgSql
 
                     b.HasIndex("ApprovedByUserId");
 
-                    b.HasIndex("ElectionId");
+                    b.HasIndex("ElectionId")
+                        .IsUnique();
 
                     b.HasIndex("RequestedByUserId");
 

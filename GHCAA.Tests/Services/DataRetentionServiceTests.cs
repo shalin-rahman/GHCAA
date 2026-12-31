@@ -55,6 +55,30 @@ namespace GHCAA.Tests.Services
         }
 
         [Test]
+        [Category("FR-39")]
+        public async Task Purge_NeverTouchesElectionTables()
+        {
+            DataRetentionService.PurgedTables.Should().NotContain(t => t.Contains("Election") || t.Contains("Ballot") || t.Contains("Vote"));
+
+            // Older than any retention period, so an election table added to the run would lose these.
+            var longAgo = Now.AddYears(-20);
+            var period = await SaveAsync(new ECPeriod { Title = "Old", StartDate = longAgo });
+            var election = await SaveAsync(new Election { Title = "Old election", ECPeriodId = period, DeclaredOn = longAgo });
+            var ballot = new Ballot { Id = Guid.NewGuid(), ElectionId = election };
+            _context.Add(ballot);
+            var audit = await SaveAsync(new ElectionAuditEntry { ElectionId = election, Seq = 1, At = longAgo, Action = "x", PrevHash = "a", Hash = "b" });
+            var user = await AddUserAsync();
+            var approval = await SaveAsync(new ElectionApproval { ElectionId = election, RequestedByUserId = user.Id, Action = Enums.ElectionApprovalAction.Declare, RequestedAt = longAgo, ExpiresAt = longAgo });
+
+            await PurgeAsync();
+
+            (await ExistsAsync<Election>(election)).Should().BeTrue();
+            (await _context.Set<Ballot>().AnyAsync(b => b.Id == ballot.Id)).Should().BeTrue();
+            (await ExistsAsync<ElectionAuditEntry>(audit)).Should().BeTrue();
+            (await ExistsAsync<ElectionApproval>(approval)).Should().BeTrue();
+        }
+
+        [Test]
         public async Task Backlog_LargerThanOneBatch_IsDeletedInFull()
         {
             var count = Constants.Retention.DeleteBatchSize + 3;

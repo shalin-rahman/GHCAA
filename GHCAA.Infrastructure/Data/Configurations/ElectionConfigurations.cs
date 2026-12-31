@@ -334,7 +334,7 @@ public sealed class ElectionPurgeRecordConfiguration : IEntityTypeConfiguration<
         b.HasKey(x => x.Id);
         b.Property(x => x.Title).HasMaxLength(200).IsRequired();
         b.Property(x => x.SummaryJson).IsRequired();
-        b.HasIndex(x => x.ElectionId);
+        b.HasIndex(x => x.ElectionId).IsUnique();
         b.HasOne<Election>().WithMany().HasForeignKey(x => x.ElectionId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<User>().WithMany().HasForeignKey(x => x.RequestedByUserId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne<User>().WithMany().HasForeignKey(x => x.ApprovedByUserId).OnDelete(DeleteBehavior.Restrict);

@@ -279,6 +279,8 @@ namespace GHCAA.Domain
                 public const string NotDeclared = "not-declared";
                 public const string AlreadyRecorded = "already-recorded";
                 public const string SamePerson = "same-person";
+                public const string PurgeApproverAppointedByRequester = "purge-approver-appointed";
+                public const string PurgeApproverNotIndependent = "purge-approver-not-independent";
                 // 37.12p. Another audit write on the same election landed first and the step was
                 // rolled back. Nothing changed, so the caller can try again.
                 public const string Busy = "busy";
@@ -297,6 +299,9 @@ namespace GHCAA.Domain
                 public const string PollingNotReady = "polling-not-ready";
                 // 37.1p. A recount for this position is already waiting for a decision.
                 public const string RecountPending = "recount-pending";
+                // 37.14f.
+                public const string PurgeTooEarly = "purge-too-early";
+                public const string AlreadyPurged = "already-purged";
                 // 37.1p. The nominee has not recorded consent, so the nomination cannot be accepted.
                 public const string ConsentMissing = "consent-missing";
                 // 37.1p. Reopening is refused: the position has an accepted candidate, the phase is
@@ -607,6 +612,8 @@ namespace GHCAA.Domain
             public const int ActivityLogDays = 365;
             public const string KeptActivityTypePrefix = "Election";
             public static readonly string[] KeptActivityTypes = [Deploy.AllowedOriginsChangedAuditType];
+            // 37.14f. Ballot data is kept this long after the declaration, then purged only on request.
+            public const int ElectionBallotYears = 10;
         }
 
         // 100.4. Batch email is queued as one row per member and sent by MailBatchWorker.
