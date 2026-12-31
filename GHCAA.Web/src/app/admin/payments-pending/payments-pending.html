@@ -64,12 +64,12 @@
         <div class="modal-body">
             <p class="mb-4" data-testid="reject-summary">{{ p.memberName || 'Member' }}, {{ p.amount | appCurrency }}@if (p.transactionReference) {, reference
                 <span class="mono">{{ p.transactionReference }}</span>}</p>
-            <div class="rejection-box">
+            <div class="reason-box">
                 <label for="reject-reason">Reason (the member sees this)</label>
                 <textarea id="reject-reason" [ngModel]="rejectReason()" (ngModelChange)="rejectReason.set($event)"
                     [maxlength]="reasonMax" placeholder="For example: the reference does not match our bank statement"></textarea>
                 @if (rejectError()) {
-                <p class="reject-error" role="alert">{{ rejectError() }}</p>
+                <p class="reason-error" role="alert">{{ rejectError() }}</p>
                 }
             </div>
         </div>

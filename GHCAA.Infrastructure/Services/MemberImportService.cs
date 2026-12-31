@@ -180,6 +180,11 @@ namespace GHCAA.Infrastructure.Services
                         counts.AcademicRecords.Count(_db.Entry(record).State);
                     foreach (var record in item.Member.ProfessionalHistory)
                         counts.ProfessionalRecords.Count(_db.Entry(record).State);
+
+                    if (!item.IsUpdate) continue;
+                    var previousStatus = _db.Entry(item.Member).Property(m => m.Status).OriginalValue;
+                    if (previousStatus != item.Member.Status)
+                        _db.MembershipHistories.Add(MembershipChange.OfStatus(item.Member.Id, previousStatus, item.Member.Status, null, "Member import"));
                 }
 
                 await _db.SaveChangesAsync(cancellationToken);

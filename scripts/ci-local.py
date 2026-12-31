@@ -38,7 +38,7 @@ STEPS = [
     ("contract", "api-build-release", "dotnet build GHCAA.API/GHCAA.API.csproj -c Release", ROOT, True),
     ("contract", "tool-restore", "dotnet tool restore", API, True),
     ("contract", "swagger-generate",
-     f'dotnet tool run swagger tofile --output "{SWAGGER_OUT}" bin/Release/net11/GHCAA.API.dll v1', API, True),
+     f'dotnet tool run swagger tofile --output "{SWAGGER_OUT}" bin/Release/net11.0/GHCAA.API.dll v1', API, True),
     ("contract", "swagger-diff",
      f'python docs/api/diff_swagger.py docs/api/swagger.json "{SWAGGER_OUT}"', ROOT, True),
     ("web", "type-check", "npm run type-check", WEB, True),

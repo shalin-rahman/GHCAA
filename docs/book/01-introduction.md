@@ -4,129 +4,103 @@
 
 ## 1.1 Research Context: Alumni Relations as an Institutional Function
 
-An alumni association is an odd kind of organisation. It has members but no employees, obligations
-but no revenue guarantee, elected officers but no full-time secretariat, and a membership that is
-geographically scattered and only intermittently attentive. Everything it does depends on a record
-of who its members are, and that record decays continuously as people move, change employers, change
-telephone numbers and stop paying subscriptions they have forgotten they owe.
+An alumni association has members but no employees, obligations but no guaranteed revenue, and
+elected officers but no full-time secretariat. Everything it does depends on a record of who its
+members are, and that record decays as people move, change employers and telephone numbers, and stop
+paying subscriptions.
 
-The higher-education literature treats alumni relations mainly as an advancement function, that is
-as the front end of fundraising. Monks, studying young graduates of selective American institutions,
-found that giving behaviour correlates with the quality of the undergraduate experience and with
-sustained contact after graduation rather than with income alone [8]. Weerts and Ronco, separating
-donors from volunteers and from those who do both, showed that the engaged alumnus is not a single
-type and that the activities which predict money are not the activities which predict time [9].
-Both findings point the same way for a system builder: engagement is a longitudinal record, and the
-value of an alumni platform lies less in any single transaction than in whether the record survives
-a decade.
+The higher-education literature treats alumni relations mainly as the front end of fundraising.
+Monks, studying young graduates of selective American institutions, found that giving follows the
+quality of the undergraduate experience and sustained contact after graduation, not income alone
+[8]. Weerts and Ronco separated donors from volunteers and from those who do both, and showed that
+the activities which predict money are not the ones which predict time [9]. For a system builder
+both findings mean that engagement is a long record, and that an alumni platform is worth having
+only if the record survives a decade.
 
-That framing has an uncomfortable implication for the institution studied here. The advancement
-literature is written about institutions with an advancement office, a CRM licence and staff whose
-job is to maintain the record. A government college alumni association in Bangladesh has none of
-those. It has volunteers, a constitution, and whatever the treasurer keeps in a notebook. If the
-longitudinal record is the asset, then the practical research question is not how to build a
-sophisticated engagement engine but how to get a durable, honest record in place and keep it running
-on nobody's salary.
+That literature assumes an advancement office, a CRM licence and paid staff. A government college
+alumni association in Bangladesh has volunteers, a constitution, and whatever the treasurer keeps in
+a notebook. The practical question is therefore how to get a durable, honest record in place and
+keep it running on nobody's salary.
 
-A second strand of context matters as much. The association studied here is a governed body, not
-merely a mailing list. It has a written constitution of twelve articles, five membership
-tiers with different rights, an Executive Committee of fifteen positions with a three-year term, a
-quorum rule, and an amendment procedure requiring a two-thirds majority at a properly convened
-Annual General Meeting. A separate corpus of seven election documents covers regulations, an
-operational manual, a code of conduct, manual balloting, forms, ballot sealing and counting
-authorisation. Software that manages such a body is not free to invent rules. Its behaviour is
-constrained by a document that predates it and outranks it, and any place where the code disagrees
-with the constitution is a defect in the code, not a feature of the system.
+The association studied here is also a governed body. It has a written constitution of twelve
+articles, five membership tiers with different rights, an Executive Committee of fifteen positions
+with a three-year term, a quorum rule, and an amendment procedure requiring a two-thirds majority at
+a properly convened Annual General Meeting. A separate set of seven election documents covers
+regulations, an operational manual, a code of conduct, manual balloting, forms, ballot sealing and
+counting authorisation. Software for such a body is not free to invent rules. Where the code
+disagrees with the constitution, the code is wrong.
 
 ## 1.2 Problem Domain: the Govt. Haraganga College Alumni Association
 
-Govt. Haraganga College was established on 18 December 1938 and has produced several decades of
-graduates. The Association, referred to in its own documents as HARAGANGIAN, records its founding
-date as 29 November 2025, and adopted the constitution whose current version, v4.2, took effect on
-1 July 2026.
+Govt. Haraganga College was established on 18 December 1938. The Association, called HARAGANGIAN in
+its own documents, records its founding date as 29 November 2025. The current version of its
+constitution, v4.2, took effect on 1 July 2026.
 
-Before this project, the Association operated as follows. Membership applications were made on
-paper at reunion events or through personal contact with an officer. Verification of alumni status
-meant someone looking at a certificate or testimonial and forming a judgement. Subscriptions were
-collected in cash, occasionally by mobile financial service transfer to an officer's personal
-wallet, and recorded in a ledger held by the treasurer. Announcements went out through Facebook
-groups and word of mouth. The constitution circulated as a PDF attached to messages, which meant
-that at any moment several versions were in circulation and no member could be certain which one
-governed. Elections had not yet been run under the new constitution, and the election documents were
-drafted in anticipation of the first cycle.
+Before this project, membership applications were made on paper at reunions or through an officer.
+Alumni status was verified by someone looking at a certificate or testimonial. Subscriptions were
+collected in cash, or occasionally by transfer to an officer's personal mobile wallet, and written
+in the treasurer's ledger. Announcements went out through Facebook groups and word of mouth. The
+constitution circulated as a PDF attached to messages, so no member could be certain which version
+governed. No election had yet been run under it.
 
 Four consequences of that arrangement drove the project.
 
-**The roll is unknowable.** Nobody could state how many members the Association had, because
-membership was defined by a payment recorded in one place and an application recorded in another.
-So the question "who is entitled to vote" had no answer, in a body whose constitution ties the right
-to vote to good standing.
+**The roll is unknowable.** Payments were recorded in one place and applications in another, so
+nobody could state how many members the Association had. The question "who is entitled to vote" had
+no answer, although the constitution ties the right to vote to good standing.
 
-**Money and trust are coupled.** Cash collection through officers' personal wallets is workable
-among people who know each other and corrosive at any larger scale. There was no receipt a member
-could keep, and no statement an officer could produce to show that what came in matched what was
-recorded.
+**Money and trust are coupled.** Collection through officers' personal wallets works only among
+people who know each other. A member had no receipt to keep, and an officer had no statement to show
+that what came in matched what was recorded.
 
 **Governance is invisible.** Members could not see the constitution that bound them, the committee
-that represented them, or the amendments proposed on their behalf. Procedural legitimacy in a
-voluntary association rests on visibility, and there was none.
+that represented them, or the amendments proposed on their behalf.
 
-**The institutional memory is one person deep.** The knowledge of who had paid, who was eligible
-and who had been approved lived with individual officers. The three-year committee term guarantees
-that this knowledge is periodically lost.
+**The institutional memory is one person deep.** Individual officers knew who had paid and who had
+been approved. The three-year committee term means this knowledge is periodically lost.
 
 ## 1.3 Problem Statement
 
-The Association needs four things from a system of record. It must give an auditable membership roll, with a verification step an officer can defend. It must collect and record money without holding payment credentials the Association cannot obtain or protect. It must make governance documents and processes visible to members, without letting software quietly replace the procedures the constitution sets. And one volunteer must be able to run it indefinitely with no licence budget.
+The Association needs four things from a system of record. It must give an auditable membership roll,
+with a verification step an officer can defend. It must collect and record money without holding
+payment credentials the Association cannot obtain or protect. It must make governance documents and
+processes visible to members, without letting software quietly replace the procedures the
+constitution sets. And one volunteer must be able to run it indefinitely with no licence budget.
+Figure 1.1 draws the boundary this statement implies.
 
-Figure 1.1 draws the boundary this statement implies: who the system deals with, and what crosses
-the line in each direction.
+No off-the-shelf product meets all four, as Chapter 2 argues. Commercial alumni platforms assume a
+recurring licence and an advancement office. Open-source membership systems assume a payment gateway
+and leave governance to plugins. General-purpose CRM offers configurable pipelines but nothing for
+constitutional tiers, committee terms or amendment voting. What is missing is the combination:
+governance rules in depth at close to zero operating cost, with manual payment as a deliberate
+design choice.
 
-No off-the-shelf product satisfies that conjunction, as Chapter 2 argues in detail. Commercial
-alumni platforms assume a recurring licence and an advancement office. Open-source membership
-systems assume a payment gateway and treat governance as a plugin concern at best. General-purpose
-CRM adapted to alumni use inverts the problem, offering configurable pipelines while providing
-nothing for constitutional tiers, committee terms or amendment voting. The gap is not a missing
-feature. It is a missing combination: deep domain governance at close to zero operating cost, with
-manual payment treated as a deliberate design choice rather than a fallback.
-
-The motivation is practical. The Association keeps its roll, payments and elections by hand, and its officers change every term, so what one committee learns is easily lost. A system of record that one volunteer can keep running would outlast any single committee. Other college alumni bodies have the same need. That is why the platform is built to be reconfigured for a new institution and not rebuilt (§6.8, on configuration-driven design).
+Other college alumni bodies have the same need, so the platform is built to be reconfigured for a new
+institution and not rebuilt (§6.8, on configuration-driven design).
 
 ## 1.4 Conceptual Framework
 
-The problem statement above names four needs; the chapters that follow answer them in pieces. This
-section states the whole in one view, so that a reader can see what the work takes in, what it
-produces and how the two are judged against each other before meeting any of it in detail. Figure
-1.3 draws it.
+Three kinds of input govern the work. The first is the Association's own rule set: the constitution
+at version 4.2 and the seven election documents, whose binding clauses become the domain constraints
+of Section 3.7 and are not negotiable with any stakeholder. The second is current practice, meaning the
+paper form, the treasurer's ledger and the recognition-based approval described in Section 1.2, which the
+software must preserve or deliberately replace. The third is the operating reality: one volunteer
+maintainer, no licence budget, no payment-gateway credentials, and members on mid-range handsets over
+mobile data.
 
-Three kinds of input govern the work, and they are not interchangeable. The first is the
-Association's own rule set: the constitution at version 4.2 and the seven documents of the election
-code, whose normative clauses become the domain constraints of §3.7 and are not negotiable with any
-stakeholder. The second is current practice, being the paper application form, the treasurer's
-ledger and the recognition-based approval described in §1.2, which the software must either preserve
-or deliberately replace. The third is the operating reality: one volunteer maintainer, no licence
-budget, no payment-gateway credentials, and members reaching the system on mid-range handsets over
-mobile data. The first input constrains what the artefact may do, the second what it must handle,
-and the third what it can afford to be.
+The artefact is a running platform, built and revised over increments. The design-science position of
+Chapter 4 is what allows its construction to count as research: each increment answers a stated
+problem and is evaluated before the next is specified. Each constitutional rule in the design traces
+back to its clause, which Section 3.6, on traceability, and Section 9.4.3, on testing the constitutional rules,
+show.
 
-The artefact sits between them. It is a running platform rather than a model of one, built and
-revised over increments, and the design-science position of Chapter 4 is what allows its
-construction to count as research: each increment answers a stated problem, and each is evaluated
-before the next is specified. The rules do not just inform the design. They are encoded in it, and
-each one traces back to the clause it came from, which is what the traceability matrix of §3.6 and
-the constitutional test table, Table 9.9, exist to demonstrate.
+The outputs are of two kinds. One is the artefact, deployed to a shared test environment and not
+yet in real use. The other is the evidence about it: requirement closure, the quality measurements against
+the thresholds declared in advance in Section 4.5, the operating cost of Section 10.6, and the comparison with the
+manual practice it is meant to replace in Section 12.8.
 
-The outputs are of two kinds, and keeping them apart matters. The artefact itself is one
-contribution, deployed and in use by real members with real records. The evidence about it is the
-other: requirement closure, the quality-attribute measurements against the thresholds declared in
-advance in §4.5, the operating cost of §10.6, and the comparison against the manual practice it
-replaced in §12.8. The thresholds are declared before measurement, in Chapter 4, precisely so that
-the evaluation cannot be written to fit whatever the system turned out to do.
-
-A static diagram loses the feedback path most easily, so it is worth stating. Evaluation did not
-happen once at the end. Findings from use, from review and from deployment failures re-entered the
-work as new requirements, and §11.1 reports how much of the delivered work arrived that way rather
-than from the original specification. That loop is the design cycle of §4.2.
+Findings from use, review and deployment failures came back into the work as new requirements, and
+Section 11.1 reports how much of the delivered work arrived that way. That loop is the design cycle of Section 4.2.
 
 ## 1.5 Research Questions
 
@@ -135,36 +109,35 @@ Each question is answerable from evidence presented later in this document.
 **RQ1.** What functional and quality requirements characterise an alumni-management platform for a
 resource-constrained institution in a low-bandwidth, mobile-first, cash-and-manual-payment context?
 
-*Answered by:* the requirements engineering of Chapter 3, validated in the formal technical review of §3.8 and
-closed against the delivered artefact in §12.2, the functional evaluation.
+*Answered by:* the requirements engineering of Chapter 3, validated in the formal technical review of Section 3.8 and
+closed against the delivered artefact in Section 12.2, the functional evaluation.
 
 **RQ2.** Which architectural approach best satisfies those requirements under a single-maintainer,
 low-budget sustainability constraint, and at what cost?
 
-*Answered by:* the alternatives assessment of §6.2, the decision records of §6.10, the operational
-cost model of §10.6, and the maintainability metrics of §9.12.
+*Answered by:* the alternatives assessment of Section 6.2, the decision records of Section 6.10, the operational
+cost model of Section 10.6, and the maintainability metrics of Section 9.12.
 
 **RQ3.** To what extent can institutional governance processes, meaning the constitution, elections,
 committee terms and member voting, be encoded as software without loss of procedural legitimacy?
 
-*Answered by:* the domain constraints of §3.7, the business rules catalogue of §5.5, the governance
-integrity discussion of §8.8, and the argument in §12.6 that draws the boundary the project
+*Answered by:* the domain constraints of Section 3.7, the business rules catalogue of Section 5.5, the governance
+integrity discussion of Section 8.8, and the argument in Section 12.6 that draws the boundary the project
 actually settled on.
 
 **RQ4.** What measurable quality is achieved by the resulting artefact against ISO/IEC 25010
 characteristics, and what does that reveal about the approach?
 
-*Answered by:* the evaluation strategy declared in §4.5 and executed in §§12.3 to 12.5, the
+*Answered by:* the evaluation strategy declared in Section 4.5 and executed in Sections 12.3 to 12.5, the
 evaluation results.
 
 ISO/IEC 25010 is the international product quality model. It names eight characteristics:
 functional suitability, performance efficiency, compatibility, usability, reliability, security,
 maintainability and portability. Chapter 3 classifies each quality requirement under one of them,
-and §§12.3 to 12.5 report the measured result for each.
+and Sections 12.3 to 12.5 report the measured result for each.
 
-RQ3 is the question of genuine interest. RQ1 and RQ2 have to be answered first, because without an
-artefact there is nothing to ask RQ3 about, and RQ4 is what makes the answers defensible rather than
-anecdotal.
+RQ3 is the central question. RQ1 and RQ2 come first because without an artefact there is nothing to
+ask RQ3 about, and RQ4 supplies the measurements behind the answers.
 
 ## 1.6 Aims and Objectives
 
@@ -188,22 +161,23 @@ encoded in software before procedural legitimacy is damaged.
 **In scope.** Member registration and the approval workflow; profile management with per-field
 privacy control; authentication, including one-time password verification and social sign-in; the
 membership directory; dues generation and manual payment with proof upload and administrative
-verification; the financial ledger; events with registration, waitlisting, QR-coded attendance and
-a member-submitted photograph gallery subject to administrative approval; news and notices; mass
-communication; a member-posted job board subject to administrative approval; the constitution hub
-with version history and amendment voting; Executive Committee records; member polls; digital
-identity cards and certificates; site content administration; and an administration console
-covering all of the above. Three clients: a
-public web site, a member portal and admin console in the same Angular application, and a Flutter
-mobile application for members.
+verification; the financial ledger; events with registration, waitlisting, QR-coded attendance and a
+moderated photograph gallery; news and notices; mass communication; a moderated job board;
+mentorship requests; scholarships; fundraising campaigns that record pledges; a document archive; the
+constitution hub with version history and amendment voting; Executive Committee records; member
+polls; digital identity cards and certificates; and the administration of all of these. The clients
+are a public web site, a member portal and admin console in the same Angular application, and a
+Flutter mobile application. Mentorship requests, scholarships, fundraising campaigns and the document
+archive were built beyond the requirements of Appendix A, the requirement catalogue. No requirement
+describes them, so the trace in Appendix B does not cover them.
 
 **Out of scope, by decision.** Live payment gateway integration is present in the codebase but
-deliberately unconfigured; §8.7, on payment risk, gives the reasoning. Statutory accounting and
-audit filing are not attempted; the ledger is a record, not an accounting package. The platform does
-not run binding Executive Committee elections. It supports the process around them, including the
-voter roll, candidate information and result publication, but the ballot itself remains under the
-election documents, and §8.8, on governance integrity, explains why that separation is deliberate
-rather than an omission. There is no offline-first mobile synchronisation, no native desktop client,
+deliberately unconfigured; Section 8.7, on payment risk, gives the reasoning. Statutory accounting and
+audit filing are not attempted; the ledger is a record, not an accounting package. The platform holds
+no authority over Executive Committee elections. It keeps the voter roll and the candidate
+information, and it runs the ballot mechanics the Election Commission directs. Authority over conduct
+and result stays with the Commission, and Section 8.8, on governance integrity, explains why that separation
+is deliberate. There is no offline-first mobile synchronisation, no native desktop client,
 no machine-learning recommendation, and no external large language model; the in-app assistant is a
 rule-based intent classifier over the Association's own data.
 
@@ -211,39 +185,41 @@ rule-based intent classifier over the Association's own data.
 comparable institutions and what does not, but the evaluation is a single case in the sense of
 Runeson and Höst [10], with the external-validity limits that implies.
 
-**Assumptions.** Members have a smartphone with intermittent connectivity and are more likely to
-reach the platform on a mobile browser than a desktop one. Administrators are volunteers, not
-trained operators, so administrative workflows must be forgiving and reversible. The Association
-cannot commit to a recurring software licence. The constitution will be amended during the system's
-life, so version handling is a requirement and not a convenience.
+**Assumptions.** Members have a smartphone with intermittent connectivity and mostly reach the
+platform on a mobile browser. Administrators are volunteers, not trained operators, so administrative
+workflows must be forgiving and reversible. The Association cannot commit to a recurring software
+licence. The constitution will be amended during the system's life, so version handling is a
+requirement.
 
 ## 1.8 Research Method in Brief
 
 The work is a design science research study in the sense of Hevner et al. [4], organised as the six
-activities of Peffers et al. [5]: problem identification, definition of objectives for a solution,
-design and development, demonstration, evaluation, and communication. The relevance cycle is the
-Association's own process and documents; the rigour cycle is the architecture, requirements,
-security and quality literature of Chapter 2 together with the standards listed in the front matter;
-the design cycle is the increments of Chapter 7 and their verification in Chapter 9.
+activities of Peffers et al. [5]: problem identification, definition of objectives, design and
+development, demonstration, evaluation, and communication. The relevance cycle is the Association's
+own process and documents. The rigour cycle is the literature of Chapter 2 and the standards listed
+in the front matter. The design cycle is the increments of Chapter 7 and their verification in
+Chapter 9.
 
-Delivery followed an incremental and iterative lifecycle rather than a single pass, for the reason
-given in §4.4, the process-model justification: a single unpaid maintainer working in irregular
-hours cannot hold a long specification-to-integration cycle open, and needs a working system after
-every increment. The evaluation plan, including the metrics, instruments and thresholds, is declared
-in the evaluation strategy of §4.5 and the metric definitions of §4.5 before any measurement is
-reported, so that Chapter 12 cannot select its own criteria after seeing the results. Chapter 4
-gives the full account.
+Delivery was incremental and iterative, because a single unpaid maintainer working irregular hours
+needs a working system after every increment (§4.4, the process-model justification). The metrics,
+instruments and thresholds are declared in the evaluation strategy of Section 4.5 before any measurement is
+reported, so that Chapter 12 cannot choose its own criteria after seeing the results.
 
 ## 1.9 Contributions of this Work
 
 The three claims are stated in full in the front matter under Statement of Contributions and are
-substantiated in §13.1. In brief, the work offers three things. The first is a traceable method for turning a voluntary association's written constitution into software business rules. With it comes the five-class scheme of §3.7, which decides for each rule whether the software may enforce it, compute it, collect evidence for a person to judge, support a procedure it does not decide, or stay out of it. The second is an account of a payment design that uses no gateway, and what follows from it. The third is a description of the requirements and architecture for one maintainer with no licence budget, recorded with its costs and not presented as best practice.
+substantiated in Section 13.1. The first is a traceable method for turning a voluntary association's written
+constitution into software business rules. With it comes the five-class scheme of Section 3.7, which decides
+for each rule whether the software may enforce it, compute it, collect evidence for a person to
+judge, support a procedure it does not decide, or stay out of it. The second is an account of a
+payment design that uses no gateway, and what follows from it. The third is a description of the
+requirements and architecture for one maintainer with no licence budget, recorded with its costs and
+not presented as best practice.
 
-What the work does not claim is worth stating here as well. It does not claim a novel architectural
-style, a new development process, or a secure electronic voting scheme. Chapter 6 uses clean
-architecture as Martin describes it [1] and the enterprise patterns Fowler catalogues [2], and the
-contribution lies in the recorded reasoning about their cost in this setting, not in the patterns
-themselves.
+The work does not claim a novel architectural style, a new development process, or a secure
+electronic voting scheme. Chapter 6 uses clean architecture as Martin describes it [1] and the
+enterprise patterns Fowler catalogues [2]. The contribution lies in the recorded reasoning about their
+cost in this setting.
 
 ## 1.10 Stakeholders and Beneficiaries
 
@@ -255,9 +231,9 @@ themselves.
 | Core | Executive Committee officer | Approve applications, verify payments, publish notices, run events, manage the committee record | FR-13, FR-23 to FR-31, FR-41 to FR-47 |
 | Core | Maintainer as researcher | An artefact whose quality can be measured and reported honestly | Ch. 4, Ch. 12 |
 | Direct | Ordinary member | Join, pay, be visible in the directory, attend events, see the constitution, vote where entitled | FR-01 to FR-22, FR-32 to FR-40, FR-48 to FR-54 |
-| Direct | Election Commission | A defensible voter roll and published results, with the ballot itself under the election documents | FR-38 to FR-40, §8.8 |
+| Direct | Election Commission | A defensible voter roll, ballot mechanics it directs, and authority over conduct and result | FR-38 to FR-40, §8.8 |
 | Indirect | Prospective member and general public | Public information, a route to apply, published governance documents | FR-01, FR-32, FR-46, FR-47 |
-| Indirect | Donors and sponsors | Contributions are recorded as payments; no separate donation feature exists | Not specified |
+| Indirect | Donors and sponsors | A campaign page to pledge to, and a record that the money was received | None; built beyond the requirements (§1.7) |
 | Indirect | Email and SMS provider | Delivers codes and notices; never holds member data beyond the message | Figure 1.1 |
 | Indirect | Google and Facebook identity | Supplies an identity assertion for sign-in; the platform keeps its own account | Figure 1.1 |
 | Indirect | bKash, Nagad and bank channels | Money moves outside the platform; the member quotes a reference as proof | §8.7 |
@@ -265,39 +241,28 @@ themselves.
 | Outer | Constitution and election code | The rules the software must not contradict | Ch. 3, DC-01 to DC-16 |
 | Outer | Personal-data expectations | Members expect their details to be used only for the Association's purposes | §8.9 |
 
-The primary beneficiaries are the members, who gain a record of their own standing that does not
-depend on an officer's memory, and the officers, who gain the ability to answer questions about the
-roll and the money without reconstructing them by hand. The Ring column places each stakeholder by distance from the system. The core ring holds the roles that run or study the platform. The direct ring holds the groups whose records it keeps. The indirect ring holds people who only meet its public pages and the outside services of Figure 1.1. The outer ring holds the bodies and rules that bind all of them.
+The Ring column gives each stakeholder's distance from the system: those who run or study it, those
+whose records it keeps, those who meet its public pages or serve it from outside, and the bodies and
+rules that bind them all. Members gain a record of their standing that does not depend on an
+officer's memory, and officers can answer questions about the roll and the money.
 
 ## 1.11 Structure of the Dissertation
 
-Part I states the problem. Chapter 2 reviews the literature and surveys existing systems, ending
-with the gap. Chapter 3 specifies the requirements, including the constitutional constraints the
-software must not violate.
+Part I states the problem: Chapter 2 reviews the literature and existing systems, and Chapter 3
+specifies the requirements. Part II covers the research method and evaluation plan (Chapter 4), the
+behaviour and business rules (Chapter 5) and the architecture (Chapter 6). Part III covers
+implementation (Chapter 7), security (Chapter 8), verification (Chapter 9), deployment and cost
+(Chapter 10) and project management (Chapter 11). Part IV carries out the evaluation plan and answers
+the research questions (Chapter 12), then concludes (Chapter 13).
 
-Part II covers method and design. Chapter 4 sets out the design science method and, importantly,
-declares the evaluation plan in advance. Chapter 5 models the system's behaviour and extracts the
-business rules. Chapter 6 records the architecture, the design, the patterns applied and the
-decisions taken.
+The department's report template names five chapters: Introduction (Chapter 1), Methodology (Chapters 3 to
+6), Implementation (Chapters 7 to 10), Results (Chapters 9 and 12) and Conclusion (Chapter 13).
 
-Part III covers construction and validation. Chapter 7 reports the implementation and the notable
-problems solved along the way. Chapter 8 covers security, privacy and trust, and states the threat
-model. Chapter 9 then reports verification, validation and the product metrics, including the
-security testing derived from that threat model, which is why it follows Chapter 8 rather than
-preceding it. Chapter 10 covers deployment and operations, including the cost model. Chapter 11
-reports project management.
-
-Part IV closes. Chapter 12 executes the evaluation plan and answers the research questions.
-Chapter 13 concludes and sets out future work.
-
-The department's report template names five chapters. Its Introduction is Chapter 1. Its Methodology is Chapters 3 to 6. Its Implementation is Chapters 7 to 10. Its Results is Chapters 9 and 12. Its Conclusion is Chapter 13. The extra chapters hold the review of the literature, the security work, project management and the research method, which the template leaves to the author.
 ---
 
 ## Figures
 
 ### Figure 1.1 — Context diagram (DFD Level 0): platform boundary and external entities
-
-*Derived from the architecture of Chapter 6 and the controller catalogue of Table 6.3.*
 
 ```mermaid
 flowchart LR
@@ -327,6 +292,5 @@ flowchart LR
     classDef sys fill:#ffe9b3,stroke:#8a6d1f,stroke-width:2px
 ```
 
-The dashed path carries the design position of §8.7, the no-gateway-keys posture. Money moves between the member and the
-financial channel outside the platform boundary. What crosses into the platform is a claim plus
-evidence, which an officer then verifies. The platform never holds a payment credential.
+The dashed path is the position of Section 8.7, the no-gateway-keys posture. Only a claim with
+evidence enters the platform, and an officer verifies it. The platform never holds a payment credential.

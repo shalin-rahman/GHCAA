@@ -186,6 +186,22 @@ namespace GHCAA.Tests.Controllers
             Assert.That(obj.StatusCode, Is.EqualTo(409));
         }
 
+        [Category("FR-23")]
+        [Category("FR-24")]
+        [Test]
+        public async Task Verify_AmountMismatch_Returns409()
+        {
+            SetUserContext(_controller, memberId: null, role: "Admin", userId: 7);
+            _financialServiceMock.Setup(x => x.VerifyPaymentAsync(5, 7, It.IsAny<CancellationToken>()))
+                                 .ReturnsAsync(new PaymentReviewResult { Outcome = PaymentReviewOutcome.AmountMismatch });
+
+            var result = await _controller.VerifyPayment(5, CancellationToken.None);
+
+            var obj = (ObjectResult)result;
+            Assert.That(obj.StatusCode, Is.EqualTo(409));
+            Assert.That(((ProblemDetails)obj.Value!).Detail, Does.Contain("open due"));
+        }
+
         [Test]
         public async Task Verify_UnknownId_Returns404()
         {

@@ -7,6 +7,8 @@ namespace GHCAA.Application.DTOs
         public int Id { get; set; }
         public string? MembershipNumber { get; set; }
         public MembershipStatus Status { get; set; }
+        // FR-24: at least one due is unpaid and past its date.
+        public bool HasArrears { get; set; }
         public MembershipType MembershipType { get; set; }
         public MemberCategory Category { get; set; }
         public bool IsVerified { get; set; }

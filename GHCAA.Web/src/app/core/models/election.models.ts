@@ -313,6 +313,15 @@ export interface SaveCandidateRequest {
     seconderMemberId: number;
 }
 
+// One frozen roll row. It never says whether the member voted.
+export interface VoterRollEntryDto {
+    membershipNumber?: string | null;
+    fullName: string;
+    isEligible: boolean;
+    ineligibilityReason?: string | null;
+    frozenAt: string;
+}
+
 export interface ElectionSummaryDto {
     id: number;
     title: string;

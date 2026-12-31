@@ -193,8 +193,7 @@ U2's reading rate is still open to challenge. U5 is deliberately not added to th
 incident dates carry 9, 7, 10 and 2 commits, so the fix work is already inside the measured days and
 counting it twice would inflate the figure.
 
-64.8 unblocks now that U1/U3/U4 are confirmed and U2 is the only open rate, since risk exposure
-RE = P × C in §4.7 needs an impact cost per risk on the same basis.
+64.8 closed on 2026-12-31: Table 4.2 in §4.7 gives probability, impact and RE = P × C on the 1 to 5 scale.
 
 ### P0 — CRITICAL (blocked on the user; cannot be closed from a coding session)
 - **34.D17** — [DONE 2026-10-31] Preprod missing columns from the old `EnsureCreated` build. The
@@ -355,8 +354,7 @@ RE = P × C in §4.7 needs an impact cost per risk on the same basis.
 - **84.100**: [DONE 2026-11-21] The 36-file load failure no longer occurs (130 of 130 files, twice); ci-local now fails the web step on any failed spec file.
 - **92.1–92.5** — No approval flow can be switched off or given to another role; all are
   hardcoded AdminOnly. Spec 022 first.
-- **67.5**: Book under 100 pages, Chapter 1 to References. Layout done; prose pass waits on the
-  author's merge and cut confirmations. (P1 in its own entry.)
+- **67.5**: [DONE 2026-12-31] The book is 75 Word pages from Chapter 1 to the References.
 - **42.1–42.5** — Done 2026-10-21 by merging into 37.14s (form wording from settings, print any form
   blank or filled).
 - **51.4–51.5** — Remaining file-storage hardening: broader regression coverage and admin-configurable
@@ -400,6 +398,7 @@ RE = P × C in §4.7 needs an impact cost per risk on the same basis.
 - **84.106**: [DONE 2026-11-28] Mobile shows GET RECEIPT only on Completed and Refunded payments.
 - **84.107**: [DONE 2026-12-14] Pkcs pin raised to 10.0.16, which lifts Microsoft.Bcl.Cryptography past GHSA-jhxf-6qff-p2jg.
 - **84.108**: [DONE 2026-12-14] All C# is LF; `.editorconfig` and `.gitattributes` pin it, so a Windows format run matches CI.
+- **84.109**: [DONE 2026-12-31] The rules and quality targets the dissertation review found unmet: append-only ledger, amount check, status history, amendment voting, quorum, voter roll, sign-in limit, backup drill.
 - **84.4**: Web/Mobile client parity table; depends on 84.3 existing first. (84.5, the
   authorization and error catalogs, is done.)
 - **84.6 / 84.7** — Election ballot workflow scope and white-label second-institution deployability —
@@ -463,7 +462,7 @@ RE = P × C in §4.7 needs an impact cost per risk on the same basis.
   - Spec 017 (communication) no longer calls spec 019 untracked. Spec 019 (assistant): the rate limit is the `GlobalLimiter` in `RateLimitingExtensions.cs`, not the removed `RequireRateLimiting` call in `Program.cs`.
   - Spec 018 (governance and elections): add and remove candidate, count, declare, tie and multi-seat text, FR-023, FR-024, FR-031, SC-002 and the test-coverage note now describe the code as built since spec 023's fixes. The scrutiny-bypass clarification is dropped because `AddCandidateAsync` now adds a Submitted nomination.
   - Spec 020 (platform operations): the health trace rows for FR-014 to FR-016 cite `HealthControllerTests`, and FR-016 is tagged code and test.
-  - Status lines: spec 023 (ballot secrecy) remains in progress; see its entries in `docs/TODO.md` for current open work. Spec 024 (performance) has only 98.7 open plus 98.34 on hold; spec 025 (config pack) has FR-18 built and FR-1 to FR-17 not started.
+  - Status lines: spec 023 (ballot secrecy) remains in progress; see its entries in `docs/TODO.md` for current open work. Spec 024 (performance) has only 98.7 open; 98.34 closed on 2026-12-30; spec 025 (config pack) has FR-18 built and FR-1 to FR-17 not started.
   - Still open, larger than a fact fix: spec 004 (backlog roadmap) lists closed items as active (37.2, 37.6, 47.13, 60.2, 60.5, 65.5, 73.7, 78.12, 81.1 to 81.3, 84.5, 84.6), repeats the 81.1 to 81.3 heading, and quotes 37.8, 37.9 and 37.10 against the wrong subjects. Spec 027-election-engine-fixes (numbered 010 before 84.31) describes a ballot model (`SerialNumber`, `IssuedAt`, `CastAt`) and a "not met" secrecy rule that spec 023 replaced. Spec 011 (election module redesign) has no status line, reads as new work although 37.1h is done, and keeps positions as a fixed enum, which the 2026-10-14 decision under 37.1h-1 reverses. Spec 012 (membership and auth) has no requirement for the configurable access-token lifetime and OTP attempt limit, and its ENH-004 still says the web fee is hardcoded. Spec 013 (profile) FR-022 still says `SecureFilesController` reads `FileStorage:BasePhysicalPath`; it goes through `IFileStorageService` once the S3 work under 7.28 lands. Spec 014 cites drifted line numbers for FR-004, FR-005 and the gallery upload. Spec 017 does not mention the Brevo sender or `Workflow.EmailProvider` from 7.26. Spec 019 says mobile posts `question` while the API binds `Query`, and no tracker item covers that bug. Item 90.1 (ad-hoc reporting) names the column `CreatedBy`; spec 010-ad-hoc-reporting says `CreatedByUserId`.
   - Election check, 2026-10-20: none of the 21 open Work Package 37 items has been built since its text was written. 37.12x (the web election test that fails in a full run) is still at `admin-elections.spec.ts:256` and not skipped; one clean full web run would close it.
   - Update 2026-10-21: 37.12x closed after a full web run passed 792 of 792. 37.1h-1 and six overlapping items (37.12n, 37.12o, 37.12r, 37.12s, 37.12t, 37.12z) were merged into the items that cover them. 16 Work Package 37 items are open now, counted by grepping the item tags.
@@ -946,20 +945,22 @@ so N11 adds the step to CI and then changes the exit code.
 the sentences that carry them. They were re-taken on 2026-10-14 (`docs/book/README.md`) and go stale with every feature.
   - **Review, 2026-10-14.** Stays open for the re-take just before submission.
 
-63.34 [TODO] **Priority: P4 | Depends on: none.** Chapter page budgets in the outline were set before Chapters 7 to 13 were written. The strict build of 2026-10-14 printed 93 of 99 pages, with five chapters over budget: Chapter 1 by 1 page, Chapter 3 by 3, Chapter 6 by 3, Chapter 8 by 1 and Chapter 11 by 1. The author decided on 2026-10-14 to keep the book at its current length for now and review the budgets later. Found 2026-10-14.
+63.34 [DONE 2026-12-31] **Priority: P4 | Depends on: none.** Chapter page budgets in the outline were set before Chapters 7 to 13 were written. The strict build of 2026-10-14 printed 93 of 99 pages, with five chapters over budget: Chapter 1 by 1 page, Chapter 3 by 3, Chapter 6 by 3, Chapter 8 by 1 and Chapter 11 by 1. The author decided on 2026-10-14 to keep the book at its current length for now and review the budgets later. Found 2026-10-14. Closed 2026-12-31 by the owner: the book was cut to 75 Word pages from Chapter 1 to the References, the outline has new budgets, and `pages.py` shows no chapter over its budget.
 **Acceptance:** each chapter's page count from `build.py --pdf` sits inside its stated budget, or the budget is changed with a reason.
 
-63.18 [TODO] **Priority: P3 | Depends on: 63.14.** Front matter is numbered in Arabic with the body,
+63.18 [DONE 2026-12-31] **Priority: P3 | Depends on: 63.14.** Front matter is numbered in Arabic with the body,
 not lower-case Roman as `DOCUMENTATION_BOOK_OUTLINE.md` specifies, and the title page carries a folio.
 Chrome's footer template is one template for every page, so neither can be varied. Closing this needs
 two prints (front matter and body, each with its own template) merged into one file, which needs a PDF
 library beyond the standard library. Worth doing only if a supervisor asks for it.
+  - **Done, 2026-12-31.** `folio_stamp.py` stamps the page numbers with PyMuPDF and the Word file uses three numbered sections: none on the cover and title page, Roman in the front matter, Arabic from Chapter 1.
 
-64.8 [PARTIAL 2026-10-09] **Priority: P2 | Depends on: 64.7.** Revise §4.7 to carry risk exposure **RE = P × C** and
+64.8 [DONE 2026-12-31] **Priority: P2 | Depends on: 64.7.** Revise §4.7 to carry risk exposure **RE = P × C** and
 impact on the 1–5 scale, which is the convention the course material uses. The probabilities are
 already there; the impact costs are author-stated and blocked on 64.7.
 Audit 2026-10-09: RE = P × C is now used in §11.9, the project risk register. §4.7 and Table 4.2 still lack the
 1–5 impact scale.
+  - **Done, 2026-12-31.** Table 4.2 in §4.7 carries P, C and RE for each risk.
 
 64.9 [TODO] **Priority: P2.** Chapter 11 figure set is seventeen per-component activity diagrams plus
 six chapter-level charts, not one module network. A seventeen-node network with nine edges converging
@@ -971,7 +972,7 @@ sit beside the prose for their own component, which is where a reader wants them
 Raised by user 2026-09-02, on being told Work Package 64 was complete: "doesn't those going in book? where?"
 A fair question, and the answer is that it does not, yet.
 
-67.2 [PARTIAL 2026-09-16] **Priority: P1.** Chapter 11 is done: every section is written, every
+67.2 [DONE 2026-12-31] **Priority: P1.** Chapter 11 is done: every section is written, every
 number in it traces to a command run against the tree or `docs/book/build/wbs.py` (`git rev-list
 --count HEAD`, `grep -rhoE '\[(HttpGet|HttpPost|HttpPut|HttpDelete|HttpPatch)' GHCAA.Api/Controllers
 --include=*.cs`, `grep -c "public DbSet<" GHCAA.Infrastructure/Data/ApplicationDbContext.cs`, `wc -l
@@ -992,6 +993,7 @@ chapter, as the book has been frozen since. Chapter
 and this file, so writing it was prose around generated numbers rather than gathering anything;
 Chapter 8 went next as the WP82.6 refactor left it well scoped; the remaining four still need that
 gathering done chapter by chapter.
+  - **Done, 2026-12-31.** No `*[` placeholder is open in any chapter.
   - **Review, 2026-10-14.** Chapter 11 still holds one placeholder: the hours-per-function-point figure at `docs/book/11-project-management.md:269`. Counts on 2026-10-14: chapter 7 has 6, 9 has 43, 10 has 16, 11 has 1, 12 has 16, 13 has 11, 93 in all.
 
 67.3 [TODO] **Priority: P2 | Depends on: 67.2.** Seventeen per-component activity diagrams (64.9)
@@ -1004,15 +1006,16 @@ every one of them has to survive the overprint and clipping checks, which the tw
 the DFD did not on first attempt.
   - **Review, 2026-10-14.** Mermaid count on 2026-10-14: chapter 1 has 4, 2 has 4, 3 has 12, 4 has 5, 5 has 19, 6 has 13, 8 has 6; chapters 7 and 9 to 13 have none.
 
-67.4 [TODO] **Priority: P2.** The reference list still carries seventeen entries no written chapter
+67.4 [DONE 2026-12-31] **Priority: P2.** The reference list still carries seventeen entries no written chapter
 cites (confirmed unchanged 2026-09-05: `build.py --strict` reports the same seventeen numbers). They
 are not stale: each was collected for a chapter in Part III or IV. The build reports them as expected
 while those parts are unwritten, and `--final` is the gate that stops accepting that excuse. Do not
 delete a reference to quieten the report; write the chapter that uses it, or remove it deliberately
 with the reason recorded here.
+  - **Done, 2026-12-31.** Every reference in the list is cited.
   - **Review, 2026-10-14.** Confirmed 2026-10-14: the book lint still lists seventeen uncited references, numbers 19, 20, 22, 31, 32, 38, 39, 40, 42, 43, 44, 59, 60, 61, 62, 63 and 68.
 
-67.5 [IN PROGRESS] **Priority: P1 | Depends on: none; 67.2 and 67.3 must be written to it.** The book
+67.5 [DONE 2026-12-31] **Priority: P1 | Depends on: none; 67.2 and 67.3 must be written to it.** The book
 has to print in under 100 pages from Chapter 1 to the References (decided 2026-09-27, replacing the
 150 to 200 page volume). Per-chapter budget is in the outline's "Page budget" block. Measured 102
 counted pages on 2026-09-27, with four chapters still stubs. Done so far: Part divider pages dropped,
@@ -1030,9 +1033,10 @@ and Fig. 2.2 (concept map of the reviewed literature). Every other diagram of th
 gets the same treatment. Figs. 3.11, 3.12, 5.1 and 5.19 get the single-line redraw first, and the
 author sees the result before deciding whether any of them goes. Each redraw still has to fit one A4
 page with labels at 7pt or larger and no overlaps, and the build's diagram audit is the check.
+  - **Done, 2026-12-31.** The owner set the length at 70 to 75 pages, 11pt, counted in Word. The Word file runs 75 pages from Chapter 1 to the References. Requirement tables, the matrix and the data dictionary moved to the appendices.
   - **Review, 2026-10-14.** The archived 67.5 of 2026-09-02 was renumbered to 67.8 the same day, so this item is the only 67.5.
 
-67.7 [PARTIAL 2026-09-27] **Priority: P1 | Depends on: none; merge list confirmed 2026-09-27.** The 24 confirmed
+67.7 [DONE 2026-12-31] **Priority: P1 | Depends on: none; merge list confirmed 2026-09-27.** The 24 confirmed
 merges: 3.4+3.5, 3.6+3.7, 3.8+3.9, 3.11+3.12, 4.5+4.6, 5.3+5.4, 5.7+5.8, 6.4+6.6, 6.8+6.9,
 6.11+6.12, 6.13+6.14, 7.7+7.8+7.9, 8.5+8.6, 8.7+8.8, 8.13+8.14, 9.4+9.5, 9.7+9.8, 9.14+9.15,
 10.1+10.2+10.3, 10.5+10.6, 10.8+10.9, 10.10+10.11, 12.4+12.5+12.6, 13.1+13.2. Numbers are as of that
@@ -1048,8 +1052,9 @@ CRLF and an LF file stays LF). All 24 merges are applied to the chapters, the ou
 the merged section is 6.4, Component and Interface Design. renumber.py rebuilt the contents, and
 `build.py --strict` reports no outline drift and no lint finding. Still open: the prose join at each
 dropped heading, which belongs to the 67.5 pass, and a `--pdf` build to refill the contents folios.
+**Done 2026-12-31:** the prose was joined in the 67.5 pass and the contents were refilled.
 
-67.10 [PARTIAL 2026-11-16] **Priority: P1 | Depends on: none.** Raised by the owner 2026-11-16: write
+67.10 [DONE 2026-12-31] **Priority: P1 | Depends on: none.** Raised by the owner 2026-11-16: write
 the remaining chapters in plain, human-sounding words, with no figures for now and no calculated
 numbers; the numbers and the content that depends on them come later. Done: chapters 9, 10, 12 and 13
 have prose under every heading, about 6,800 words in all. Each measured value, count, cost and result
@@ -1061,6 +1066,7 @@ placeholders once the measurements are run; draw the figures and tables; the who
 90 pages, which is the 67.5 pass and was put off to a later sitting by the owner's choice. The
 `--strict` build stops on one thing these chapters did not cause: chapters 4, 7 and 11 quote 384
 commits as of 3 November 2026 and the tree now gives 404. That count is left for the numbers pass.
+**Done 2026-12-31:** no placeholder is open, the counts are current, and the length cut is recorded on 67.5.
 
 72.4 [ONHOLD 2026-11-02, until Dependabot opens its first pull requests] **Priority: P3.** Watch the first Dependabot run. Five ecosystems opening at once
 produces a burst even with the caps, and the grouping rules are a guess until they have been seen
@@ -1268,7 +1274,7 @@ list are untested. `CreateJobDto` has no FluentValidation validator. **Acceptanc
 controller tests exist and web admins can moderate archive items, or spec 014 records that mobile
 owns it.
 
-84.35 [TODO] **Priority: P2 | Depends on: none.** The strict book build fails on 7 repository
+84.35 [DONE 2026-12-31] **Priority: P2 | Depends on: none.** The strict book build fails on 7 repository
 counts (run 2026-09-25). Chapters 4, 7 and 11 quote 299 commits and 88 work packages, and the tree
 gives 304 and 90, after Work Packages 89 and 90 were added. On 2026-09-26 Work Package 91
 moved the tree to 306 commits and 91 work packages, and `wbs.py` now reports 61 of 91 work packages
@@ -1276,6 +1282,7 @@ and 733 of 963 tasks as reactive. On 2026-09-27 the tree gave 308 commits, and W
 makes it 92 work packages. **Acceptance:** every figure `wbs.py`
 quotes is re-sourced with its date, not only the two that failed, and
 `build.py --pdf --strict` reports no count drift.
+  - **Done, 2026-12-31.** `build.py --strict` reports no repository count drift.
 
 84.39 [TODO] **Priority: P2 | Depends on: 84.37, 84.38.** The proposal
 (`docs/proposal-docs/FINAL_PROPOSAL_AND_PRESENTATION.md`) needs the new title and a requirements
@@ -1510,7 +1517,7 @@ Plan cards S43 and S44 (checked against the code on 2026-11-15): `MemberSearchFi
   - **Walkthrough, 2026-11-13.** Done also needs the step in the membership walkthrough: the admin verifies the declared fee on the new screen instead of PATCH update-status, and rejects one with a reason; drop the 84.92 gap from the run and its README (plan rule 4).
 Plan cards S10 and S11 (checked against the code on 2026-11-15): a rejection sets `PaymentStatus.Failed` and stores the reason, so no enum value is added; the admin page is `admin/payments-pending`.
 
-84.93 [TODO 2026-11-07] **Priority: P2 | Depends on: none.** There is no way to publish a new constitution version. `GovernanceController` has only GET constitution, GET constitution/history and POST constitution/{id}/vote, and `AdminGovernanceController` has nothing for the constitution. DC-16 needs a new version to supersede the old one by effective date while the old one stays readable. Found by the 78.9 check; blocks Secretary Task 5. **Acceptance:** an admin endpoint and web screen publish a version with its text and effective date; the earlier version is kept and shows in history; the public page shows the version in force by effective date; tests cover a future effective date and two versions on the same date.
+84.93 [TODO 2026-11-07] **Priority: P2 | Depends on: none.** There is no way to publish a new constitution version. `GovernanceController` has only GET constitution, GET constitution/history and POST constitution/{id}/vote, and `AdminGovernanceController` has nothing for the constitution. DC-16 needs a new version to supersede the old one by effective date while the old one stays readable. Found by the 78.9 check; blocks Secretary Task 5. **Acceptance:** an admin endpoint and web screen publish a version with its text and effective date; the earlier version is kept and shows in history; the public page shows the version in force by effective date; tests cover a future effective date and two versions on the same date. **Noted 2026-12-31:** 84.109 added the routes that open an amendment and answer its tally and the quorum; the admin screens for them belong here.
 
 84.94 [TODO 2026-11-07] **Priority: P3 | Depends on: none.** There is no arrears or defaulter report. The Treasurer cannot list members behind on their subscription without working it out from the ledger by hand. Found by the 78.9 check against Treasurer Task 3; the session should still run first, since how the Treasurer works the answer out is the finding. Decide with the owner whether to build it before or after the sessions. **Acceptance:** an admin report lists members with unpaid dues and the amount owed, with CSV export like the ledger; tests cover a member with no dues, a part payment and a waived due.
   - **Card note, 2026-11-20.** Dues have no waived state and no part payment. Card S91 asks the owner and, by default, leaves both out.
@@ -1519,7 +1526,7 @@ Plan cards S10 and S11 (checked against the code on 2026-11-15): a rejection set
   - **Walkthrough, 2026-11-13.** Done also needs the step in the membership walkthrough: the approvals queue shot shows the applied date and days waiting, and a check reads them from the list (plan rule 4).
   - **Card note, 2026-11-20.** `MemberSummaryDto.AppliedDate` is already sent; neither client shows it, and the 30-day rule is only in the docs. Card S90 adds `ApprovalReviewDays` to the workflow settings, default 30.
 
-84.96 [TODO 2026-11-07] **Priority: P2 | Depends on: none.** Book drift: chapter 3's DC-15 row and the paragraph after it (`docs/book/03-requirements.md`, the Authority-class discussion) say the platform publishes the election documents, records eligibility "and does nothing else". The code has a full election engine with phases, sealed ballots, counts and declarations, and §8.8, where the election boundary is stated as a security position, already says so. Found by the 78.9 check. The paragraph carries the RQ3 argument, so the owner decides how the claim is restated; do not rewrite it unasked. **Acceptance:** chapter 3 agrees with §8.8 and with §12.6, where RQ3 is answered; `build.py --pdf --strict` clean.
+84.96 [DONE 2026-12-31] **Priority: P2 | Depends on: none.** Book drift: chapter 3's DC-15 row and the paragraph after it (`docs/book/03-requirements.md`, the Authority-class discussion) say the platform publishes the election documents, records eligibility "and does nothing else". The code has a full election engine with phases, sealed ballots, counts and declarations, and §8.8, where the election boundary is stated as a security position, already says so. Found by the 78.9 check. The paragraph carries the RQ3 argument, so the owner decides how the claim is restated; do not rewrite it unasked. **Acceptance:** chapter 3 agrees with §8.8 and with §12.6, where RQ3 is answered; `build.py --pdf --strict` clean. **Done 2026-12-31:** the owner approved this wording: the platform runs the ballot mechanics the Commission directs; authority over conduct and result stays with the Commission. Applied in §1.7, §1.10, §2.7, §2.12, §3.3.6, the Won't list, the Authority class and the paragraph after the DC table in §3.7, Figure 5.4, §8.8, §12.6, §12.7 and §12.8. The DC-15 row is unchanged. Strict build clean; 75 Word pages.
 
 84.97 [TODO 2026-11-07] **Priority: P2 | Depends on: none.** Terminating a member is a status change through `PUT api/admin/members/{id}`. The audit middleware writes only a generic "User X performed PUT ..." activity row, so the record shows who and when but not the old and new status or a reason, and the form asks for no reason. A member who disputes a removal cannot be answered from the platform. Found by the 78.9 check against President Task 4. **Acceptance:** a change to Terminated or Resigned requires a reason; an audit row records the admin, the old and new status and the reason; the admin member page shows that history; backend and web tests cover a missing reason and the audit row.
   - **Walkthrough, 2026-11-13.** Done also needs the step in the membership walkthrough: the admin terminates the new member at the end, a missing reason is refused, and the history row is shown (plan rule 4).
@@ -1546,6 +1553,8 @@ Plan cards S10 and S11 (checked against the code on 2026-11-15): a rejection set
 84.107 [DONE 2026-12-14] **Priority: P1 | Depends on: none.** The vulnerable-packages step of `ci-local.py --only backend` failed: Microsoft.Bcl.Cryptography 10.0.13 has a High advisory (GHSA-jhxf-6qff-p2jg, fixed in 10.0.16). It came in through the `System.Security.Cryptography.Pkcs` pin in GHCAA.Infrastructure and reached API and Tests transitively. **Acceptance:** no vulnerable packages; locked restore passes; ci-local backend 7/7. **Closed 2026-12-14.** The Pkcs pin moved from 10.0.13 to 10.0.16, which also brings Bcl.Cryptography and System.Formats.Asn1 to 10.0.16. The three `packages.lock.json` files were regenerated with `dotnet restore --force-evaluate`; only those three packages changed. `dotnet list package --vulnerable --include-transitive` reports none in all five projects.
 
 84.108 [DONE 2026-12-14] **Priority: P2 | Depends on: none.** Format-verify on Windows reported 13 errors in `DependencyInjection.cs` that asked for CRLF in an LF file. With no `.editorconfig`, `dotnet format` used the OS newline, so Windows and the Linux runner disagreed, and the repo held 328 CRLF, 338 LF and 1 mixed .cs file. ci-local hid the errors with a note. **Acceptance:** one line ending for C# on every machine; format-verify passes on Windows with no excuse; a test fails if the pin is removed. **Closed 2026-12-14** (owner chose both the LF conversion and the ci-local change). 408 .cs files converted from CRLF to LF; `git diff --ignore-cr-at-eol` shows no other change. New `.editorconfig` sets `[*.cs] end_of_line = lf`; `.gitattributes` adds `*.cs text eol=lf`. ci-local no longer excuses Windows line endings. `guard.py` diffs with `--ignore-cr-at-eol`, so a line-ending change does not count as added lines. Tests: `CSharpLineEndingTests` in `scripts/test_ci_local.py` (16 OK) and a guard test for the flag. `ci-local.py --only backend` 7/7, full Release suite passed.
+
+84.109 [DONE 2026-12-31] **Priority: P2 | Depends on: none.** The dissertation review found rules the code did not keep and quality targets with no evidence. Ledger entries could be edited and deleted, verification did not check the amount against a due, a verified payment did not always reach the ledger, status changes left no history, arrears did not stop an amendment vote, and nothing counted a quorum. Sign-in allowed 10 tries a minute against a target of 5 (NFR-S3), no test guarded the layer rule (NFR-M1), ten Must requirements had no tagged test (NFR-F1), the design trace was checked one way only (NFR-F2), and no backup had been restored (NFR-R2). **Acceptance:** each rule is enforced on the server with a tagged test; web and mobile follow the changed routes; a dump restores with equal row counts; the book describes what the code now does. **Closed 2026-12-31.** Route changes are in `API_CONTRACT_REGISTRY.md` under that date, the drill result in `RECOVERY_RUNBOOK.md`. Two limits remain: the daily production backup needs a schedule set by the owner, and office holders have no screen to open an amendment or to read its tally and the quorum (84.93). Members can see and vote on an open amendment on web and mobile. The contract check had stopped running because three files named the build folder `net11` instead of `net11.0` (`ci-local.py`, `diff_swagger.py` and the standard CI workflow); the name is corrected and `docs/api/swagger.json` holds the new routes.
 
 The items 84.65 to 84.69 are the owner's answers of 2026-11-03 to the product questions from the spec review. Priorities are proposals.
 
@@ -1720,7 +1729,7 @@ changing it does nothing.
 | Job posting | `JobHubController.cs:102`, `:110` | always on, AdminOnly |
 | News article | `NewsController.cs:137`, `:146` | always on, AdminOnly |
 | Election nomination | `ElectionsController.cs:90` | always on, AdminOnly |
-| Manual payment verification | `FinancialsController.cs:80-84` (`PATCH update-status/{id}`) | always on, AdminOnly |
+| Manual payment verification | `FinancialsController.cs` (`POST {id}/verify`, `POST {id}/reject`) | always on, AdminOnly |
 | Member import batch | `MemberImportController.cs` | AdminOnly |
 
 Out of scope: family-link requests (the recipient decides, not an approver role) and constitution

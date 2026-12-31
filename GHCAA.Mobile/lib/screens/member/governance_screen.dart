@@ -21,6 +21,21 @@ final activeConstitutionProvider = FutureProvider<Map<String, dynamic>?>((ref) a
   }
 });
 
+/// Proposals whose voting is open now. A failed load only leaves the vote section out.
+final openAmendmentsProvider = FutureProvider<List<Map<String, dynamic>>>((ref) async {
+  try {
+    final now = DateTime.now();
+    final rows = await ref.read(governanceApiProvider).getAmendments();
+    return rows.cast<Map<String, dynamic>>().where((a) {
+      final opens = AppUtils.parseUtc(a['votingOpensOn'] as String?);
+      final closes = AppUtils.parseUtc(a['votingClosesOn'] as String?);
+      return opens != null && closes != null && !now.isBefore(opens) && now.isBefore(closes);
+    }).toList();
+  } catch (e) {
+    return const [];
+  }
+});
+
 class GovernanceScreen extends ConsumerWidget {
   const GovernanceScreen({super.key});
 
@@ -203,21 +218,26 @@ class GovernanceScreen extends ConsumerWidget {
   }
 
   Widget _buildConstitutionView(BuildContext context, AsyncValue<Map<String, dynamic>?> consti, WidgetRef ref) {
+    final open = ref.watch(openAmendmentsProvider).asData?.value ?? const <Map<String, dynamic>>[];
+    final amendments = [for (final a in open) _buildAmendment(context, ref, a)];
+
     return consti.when(
       data: (data) {
         if (data == null) {
           return Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
+            child: ListView(
+              shrinkWrap: true,
+              padding: const EdgeInsets.all(24),
               children: [
                 Icon(Icons.gavel_rounded, size: 64, color: AppTheme.royalGold.withValues(alpha: 0.2)),
                 const SizedBox(height: 16),
-                const Text('CONSTITUTION NOT PUBLISHED', style: TextStyle(fontWeight: FontWeight.w900, color: AppTheme.textMuted, letterSpacing: 2)),
+                const Text('CONSTITUTION NOT PUBLISHED', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w900, color: AppTheme.textMuted, letterSpacing: 2)),
                 const SizedBox(height: 8),
                 const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 40),
                   child: Text('The official association by-laws are currently being digitized.', textAlign: TextAlign.center, style: TextStyle(color: AppTheme.textMuted, fontSize: 12)),
                 ),
+                ...amendments,
               ],
             ),
           );
@@ -238,12 +258,12 @@ class GovernanceScreen extends ConsumerWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text('By-Laws Version $version', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: AppTheme.royalGold, fontFamily: 'Outfit')),
+                      Expanded(child: Text('By-Laws Version $version', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: AppTheme.royalGold, fontFamily: 'Outfit'))),
                       const Icon(Icons.verified_user_rounded, color: AppTheme.royalGold),
                     ],
                   ),
                   const SizedBox(height: 8),
-                  Text('Effective from ${effective.day}/${effective.month}/${effective.year}', style: const TextStyle(color: AppTheme.textMuted, fontSize: 12, fontFamily: 'Outfit')),
+                  Text('Effective from ${AppUtils.formatDate(effective)}', style: const TextStyle(color: AppTheme.textMuted, fontSize: 12, fontFamily: 'Outfit')),
                 ],
               ),
             ),
@@ -253,7 +273,7 @@ class GovernanceScreen extends ConsumerWidget {
             Text(changes, style: const TextStyle(fontSize: 14, color: Colors.white70, height: 1.6, fontFamily: 'Outfit')),
             const SizedBox(height: 32),
             ElevatedButton.icon(
-              onPressed: () => _viewFullConstitution(context, data['content'] ?? ''),
+              onPressed: () => _viewText(context, 'Digital Constitution', data['content'] ?? ''),
               icon: const Icon(Icons.description_rounded),
               label: const Text('READ FULL CONSTITUTION'),
               style: ElevatedButton.styleFrom(
@@ -262,35 +282,7 @@ class GovernanceScreen extends ConsumerWidget {
                 side: const BorderSide(color: AppTheme.royalGold, width: 1),
               ),
             ),
-            const SizedBox(height: 40),
-            const Divider(),
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 20),
-              child: Text('DEMOCRATIC PARTICIPATION', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, letterSpacing: 1, color: AppTheme.royalGold, fontFamily: 'Outfit')),
-            ),
-            const Text('An amendment is being proposed for this version. Cast your vote as a verified member.', style: TextStyle(color: AppTheme.textMuted, fontSize: 13, height: 1.5)),
-            const SizedBox(height: 24),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () => _vote(context, ref, data['id'], true),
-                    icon: const Icon(Icons.thumb_up_alt_rounded, color: Colors.green),
-                    label: const Text('SUPPORT', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1)),
-                    style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16), side: BorderSide(color: Colors.green.withValues(alpha: 0.3))),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () => _vote(context, ref, data['id'], false),
-                    icon: const Icon(Icons.thumb_down_alt_rounded, color: Colors.red),
-                    label: const Text('OPPOSE', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1)),
-                    style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16), side: BorderSide(color: Colors.red.withValues(alpha: 0.3))),
-                  ),
-                ),
-              ],
-            ),
+            ...amendments,
           ],
         );
       },
@@ -299,7 +291,59 @@ class GovernanceScreen extends ConsumerWidget {
     );
   }
 
-  void _viewFullConstitution(BuildContext context, String content) {
+  Widget _buildAmendment(BuildContext context, WidgetRef ref, Map<String, dynamic> amendment) {
+    final id = amendment['id'] as int;
+    final closes = AppUtils.parseUtc(amendment['votingClosesOn'] as String?);
+    final summary = (amendment['changeSummary'] ?? '').toString();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 40),
+        const Divider(),
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 20),
+          child: Text('DEMOCRATIC PARTICIPATION', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, letterSpacing: 1, color: AppTheme.royalGold, fontFamily: 'Outfit')),
+        ),
+        Text(
+          'Proposed version ${amendment['version']}. Voting closes on ${AppUtils.formatDate(closes)} at ${AppUtils.formatTime(closes)}.',
+          style: const TextStyle(color: AppTheme.textMuted, fontSize: 13, height: 1.5),
+        ),
+        if (summary.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Text(summary, style: const TextStyle(fontSize: 14, color: Colors.white70, height: 1.6, fontFamily: 'Outfit')),
+        ],
+        TextButton.icon(
+          onPressed: () => _viewText(context, 'Proposed Text', (amendment['content'] ?? '').toString()),
+          icon: const Icon(Icons.description_rounded),
+          label: const Text('READ THE PROPOSED TEXT'),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () => _vote(context, ref, id, true),
+                icon: const Icon(Icons.thumb_up_alt_rounded, color: Colors.green),
+                label: const Text('SUPPORT', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1)),
+                style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16), side: BorderSide(color: Colors.green.withValues(alpha: 0.3))),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () => _vote(context, ref, id, false),
+                icon: const Icon(Icons.thumb_down_alt_rounded, color: Colors.red),
+                label: const Text('OPPOSE', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1)),
+                style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 16), side: BorderSide(color: Colors.red.withValues(alpha: 0.3))),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  void _viewText(BuildContext context, String title, String content) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -314,7 +358,7 @@ class GovernanceScreen extends ConsumerWidget {
           child: ListView(
             controller: scrollController,
             children: [
-              const Text('Digital Constitution', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
+              Text(title, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold)),
               const SizedBox(height: 20),
               Text(content, style: const TextStyle(fontSize: 16, height: 1.5)),
             ],
@@ -325,12 +369,12 @@ class GovernanceScreen extends ConsumerWidget {
   }
 
   void _vote(BuildContext context, WidgetRef ref, int id, bool isFor) async {
-    final success = await ref.read(governanceApiProvider).voteOnAmendment(id, isFor);
+    final refusal = await ref.read(governanceApiProvider).voteOnAmendment(id, isFor);
     if (context.mounted) {
        ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(success ? 'Your vote has been securely recorded.' : 'Voting failed. You may have already voted.'),
-          backgroundColor: success ? Colors.green : Colors.red,
+          content: Text(refusal ?? 'Your vote has been recorded.'),
+          backgroundColor: refusal == null ? Colors.green : Colors.red,
         ),
       );
     }

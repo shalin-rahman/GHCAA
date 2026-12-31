@@ -1,4 +1,5 @@
 using FluentAssertions;
+using GHCAA.Application.DTOs;
 using GHCAA.Application.Interfaces;
 using GHCAA.Domain;
 using GHCAA.Domain.Models;
@@ -466,6 +467,18 @@ namespace GHCAA.Tests.Services
             result!.Version.Should().Be("v5.0");
         }
 
+        [Category("FR-36")]
+        [Test]
+        public async Task ActivateConstitution_IsRefusedWhileVotingIsOpen()
+        {
+            var proposal = OpenProposal();
+            _context.Constitutions.Add(proposal);
+            await _context.SaveChangesAsync();
+
+            await FluentActions.Awaiting(() => _service.ActivateConstitutionAsync(proposal.Id))
+                .Should().ThrowAsync<InvalidOperationException>().WithMessage("*still open*");
+        }
+
         [Category("FR-33")]
         [Category("DC-16")]
         [Test]
@@ -519,14 +532,7 @@ namespace GHCAA.Tests.Services
             var member = CreateMinimalMember("Associate Voter");
             member.MembershipType = Enums.MembershipType.Associate;
             _context.Members.Add(member);
-            var constitution = new Constitution
-            {
-                Version = "v5.0",
-                Content = "current",
-                ChangeSummary = "test",
-                EffectiveDate = DateTime.UtcNow,
-                IsActive = true
-            };
+            var constitution = OpenProposal();
             _context.Constitutions.Add(constitution);
             await _context.SaveChangesAsync();
 
@@ -534,7 +540,7 @@ namespace GHCAA.Tests.Services
             var result = await _service.VoteOnConstitutionAsync(constitution.Id, member.Id, isFor: true, comments: null);
 
             // Assert
-            result.Should().BeFalse();
+            result.Should().Be(AmendmentVoteOutcome.NotEligible);
             (await _context.AmendmentVotes.AnyAsync(v => v.MemberId == member.Id)).Should().BeFalse();
         }
 
@@ -549,13 +555,13 @@ namespace GHCAA.Tests.Services
             var member = CreateMinimalMember($"{type} Voter");
             member.MembershipType = type;
             _context.Members.Add(member);
-            var constitution = new Constitution { Version = "v5.0", Content = "current", ChangeSummary = "test", EffectiveDate = DateTime.UtcNow, IsActive = true };
+            var constitution = OpenProposal();
             _context.Constitutions.Add(constitution);
             await _context.SaveChangesAsync();
 
             var result = await _service.VoteOnConstitutionAsync(constitution.Id, member.Id, isFor: true, comments: null);
 
-            result.Should().BeFalse();
+            result.Should().Be(AmendmentVoteOutcome.NotEligible);
             MembershipRules.IsVotingMember(type).Should().BeFalse();
             (await _context.AmendmentVotes.AnyAsync(v => v.MemberId == member.Id)).Should().BeFalse();
         }
@@ -569,14 +575,7 @@ namespace GHCAA.Tests.Services
             var member = CreateMinimalMember("General Voter");
             member.MembershipType = Enums.MembershipType.General;
             _context.Members.Add(member);
-            var constitution = new Constitution
-            {
-                Version = "v5.0",
-                Content = "current",
-                ChangeSummary = "test",
-                EffectiveDate = DateTime.UtcNow,
-                IsActive = true
-            };
+            var constitution = OpenProposal();
             _context.Constitutions.Add(constitution);
             await _context.SaveChangesAsync();
 
@@ -584,11 +583,12 @@ namespace GHCAA.Tests.Services
             var result = await _service.VoteOnConstitutionAsync(constitution.Id, member.Id, isFor: true, comments: "Agreed");
 
             // Assert
-            result.Should().BeTrue();
+            result.Should().Be(AmendmentVoteOutcome.Recorded);
             var vote = await _context.AmendmentVotes.FirstOrDefaultAsync(v => v.MemberId == member.Id);
             vote.Should().NotBeNull();
             vote!.ConstitutionId.Should().Be(constitution.Id);
             vote.IsFor.Should().BeTrue();
+            vote.EligibilityBasis.Should().Contain("General").And.Contain("Active");
         }
 
         [Category("FR-36")]
@@ -598,14 +598,7 @@ namespace GHCAA.Tests.Services
             var member = CreateMinimalMember("Racing Voter");
             member.MembershipType = Enums.MembershipType.General;
             _context.Members.Add(member);
-            var constitution = new Constitution
-            {
-                Version = "v6.0",
-                Content = "current",
-                ChangeSummary = "test",
-                EffectiveDate = DateTime.UtcNow,
-                IsActive = true
-            };
+            var constitution = OpenProposal();
             _context.Constitutions.Add(constitution);
             await _context.SaveChangesAsync();
 
@@ -622,9 +615,183 @@ namespace GHCAA.Tests.Services
 
             var result = await service.VoteOnConstitutionAsync(constitution.Id, member.Id, isFor: true, comments: null);
 
-            result.Should().BeFalse();
+            result.Should().Be(AmendmentVoteOutcome.AlreadyVoted);
             racer.Fired.Should().BeTrue();
             (await _context.AmendmentVotes.CountAsync(v => v.MemberId == member.Id)).Should().Be(1);
+        }
+
+        private static Constitution OpenProposal(string version = "v7.0") => new()
+        {
+            Version = version,
+            Content = "proposed",
+            ChangeSummary = "test",
+            EffectiveDate = DateTime.UtcNow.AddDays(5),
+            IsActive = false,
+            ProposalRoute = Enums.AmendmentRoute.ExecutiveCommittee,
+            CirculatedOn = DateTime.UtcNow.AddDays(-20),
+            VotingOpensOn = DateTime.UtcNow.AddDays(-1),
+            VotingClosesOn = DateTime.UtcNow.AddDays(5)
+        };
+
+        private static OpenAmendmentRequest ValidOpening() => new()
+        {
+            Version = "v8.0",
+            Content = "proposed",
+            ChangeSummary = "Raises the quorum",
+            Route = Enums.AmendmentRoute.MemberPetition,
+            CirculatedOn = DateTime.UtcNow.AddDays(-15),
+            VotingOpensOn = DateTime.UtcNow.AddHours(-1),
+            VotingClosesOn = DateTime.UtcNow.AddDays(7)
+        };
+
+        [Category("FR-36")]
+        [Test]
+        public async Task OpenAmendment_ReadsADateWithoutATimeAsABangladeshDay()
+        {
+            var today = AssociationTime.FromUtc(DateTime.UtcNow).Date;
+            var request = ValidOpening();
+            request.CirculatedOn = DateTime.SpecifyKind(today.AddDays(-14), DateTimeKind.Unspecified);
+            request.VotingOpensOn = DateTime.SpecifyKind(today, DateTimeKind.Unspecified);
+            request.VotingClosesOn = DateTime.SpecifyKind(today, DateTimeKind.Unspecified);
+
+            var opened = await _service.OpenAmendmentAsync(request);
+
+            opened.VotingOpensOn.Should().Be(today.AddHours(-6));
+            opened.VotingClosesOn.Should().Be(today.AddHours(18).AddSeconds(-1));
+        }
+
+        [Category("FR-36")]
+        [TestCase(-30, -10)]
+        [TestCase(1, 5)]
+        public async Task Vote_OutsideTheWindow_IsRefused(int opensIn, int closesIn)
+        {
+            var member = CreateMinimalMember("Late Voter");
+            var proposal = OpenProposal();
+            proposal.VotingOpensOn = DateTime.UtcNow.AddDays(opensIn);
+            proposal.VotingClosesOn = DateTime.UtcNow.AddDays(closesIn);
+            _context.AddRange(member, proposal);
+            await _context.SaveChangesAsync();
+
+            (await _service.VoteOnConstitutionAsync(proposal.Id, member.Id, true, null)).Should().Be(AmendmentVoteOutcome.NotOpen);
+        }
+
+        [Category("FR-36")]
+        [Test]
+        public async Task Vote_ByAMemberInArrears_IsRefused()
+        {
+            var member = CreateMinimalMember("Owing Voter");
+            var proposal = OpenProposal();
+            _context.AddRange(member, proposal);
+            await _context.SaveChangesAsync();
+            _context.MembershipDues.Add(new MembershipDue { MemberId = member.Id, Year = 2020, Amount = 500, DueDate = new DateTime(2020, 3, 31) });
+            await _context.SaveChangesAsync();
+
+            (await _service.VoteOnConstitutionAsync(proposal.Id, member.Id, true, null)).Should().Be(AmendmentVoteOutcome.InArrears);
+            (await _context.AmendmentVotes.AnyAsync(v => v.MemberId == member.Id)).Should().BeFalse();
+        }
+
+        [Category("FR-36")]
+        [Test]
+        public async Task Vote_Twice_IsRefused_AndUnknownProposalIsNotFound()
+        {
+            var member = CreateMinimalMember("Repeat Voter");
+            var proposal = OpenProposal();
+            _context.AddRange(member, proposal);
+            await _context.SaveChangesAsync();
+
+            await _service.VoteOnConstitutionAsync(proposal.Id, member.Id, true, null);
+
+            (await _service.VoteOnConstitutionAsync(proposal.Id, member.Id, false, null)).Should().Be(AmendmentVoteOutcome.AlreadyVoted);
+            (await _service.VoteOnConstitutionAsync(999999, member.Id, true, null)).Should().Be(AmendmentVoteOutcome.NotFound);
+        }
+
+        [Category("FR-35")]
+        [Category("DC-13")]
+        [Test]
+        public async Task OpenAmendment_RecordsRouteAndDates_AndStaysOutOfTheHistory()
+        {
+            var opened = await _service.OpenAmendmentAsync(ValidOpening());
+
+            opened.Route.Should().Be(Enums.AmendmentRoute.MemberPetition);
+            (await _service.GetAmendmentsAsync()).Should().ContainSingle(a => a.Id == opened.Id);
+            var saved = await _context.Constitutions.FindAsync(opened.Id);
+            saved!.IsActive.Should().BeFalse();
+            saved.CirculatedOn.Should().NotBeNull();
+        }
+
+        [Category("FR-35")]
+        [Category("DC-13")]
+        [Test]
+        public async Task OpenAmendment_RefusesEachBrokenRule()
+        {
+            var tooSoon = ValidOpening();
+            tooSoon.CirculatedOn = DateTime.UtcNow.AddDays(-13);
+            var notYetCirculated = ValidOpening();
+            notYetCirculated.CirculatedOn = DateTime.UtcNow.AddDays(1);
+            notYetCirculated.VotingOpensOn = DateTime.UtcNow.AddDays(20);
+            notYetCirculated.VotingClosesOn = DateTime.UtcNow.AddDays(30);
+            var closesFirst = ValidOpening();
+            closesFirst.VotingClosesOn = closesFirst.VotingOpensOn!.Value.AddMinutes(-1);
+
+            foreach (var request in new[] { tooSoon, notYetCirculated, closesFirst })
+                await FluentActions.Awaiting(() => _service.OpenAmendmentAsync(request)).Should().ThrowAsync<InvalidOperationException>();
+
+            await _service.OpenAmendmentAsync(ValidOpening());
+            await FluentActions.Awaiting(() => _service.OpenAmendmentAsync(ValidOpening())).Should().ThrowAsync<InvalidOperationException>("the version already exists");
+        }
+
+        [Category("FR-37")]
+        [Category("DC-13")]
+        [TestCase(2, 1, true)]
+        [TestCase(1, 1, false)]
+        [TestCase(0, 0, false)]
+        public async Task Tally_ReportsTwoThirds_WithoutPublishingTheAmendment(int votesFor, int votesAgainst, bool met)
+        {
+            var proposal = OpenProposal();
+            _context.Add(proposal);
+            await _context.SaveChangesAsync();
+            var voters = new List<Member>();
+            for (var i = 0; i < votesFor + votesAgainst; i++)
+                voters.Add(await AddSavedMemberAsync($"Tally {i}", $"970000000{i}"));
+            for (var i = 0; i < voters.Count; i++)
+                (await _service.VoteOnConstitutionAsync(proposal.Id, voters[i].Id, i < votesFor, null)).Should().Be(AmendmentVoteOutcome.Recorded);
+
+            var tally = await _service.GetAmendmentTallyAsync(proposal.Id);
+
+            tally!.VotesFor.Should().Be(votesFor);
+            tally.VotesAgainst.Should().Be(votesAgainst);
+            tally.TwoThirdsMet.Should().Be(met);
+            tally.VotingClosed.Should().BeFalse();
+            tally.EligibleVoters.Should().BeGreaterThanOrEqualTo(voters.Count);
+            (await _context.Constitutions.FindAsync(proposal.Id))!.IsActive.Should().BeFalse();
+        }
+
+        [Category("FR-37")]
+        [Category("DC-13")]
+        [Test]
+        public async Task Tally_OfAnUnknownProposal_IsNull()
+        {
+            (await _service.GetAmendmentTallyAsync(999999)).Should().BeNull();
+        }
+
+        [Category("DC-11")]
+        [Test]
+        public async Task Quorum_IsHalfOfTheElectedMembers_RoundedUp_WithoutAdvisors()
+        {
+            var period = await _service.CreatePeriodAsync("Quorum Period", DateTime.UtcNow.AddDays(-1), null);
+            var members = new List<Member>();
+            for (var i = 0; i < 4; i++)
+                members.Add(await AddSavedMemberAsync($"Quorum {i}", $"980000000{i}"));
+            members[3].MembershipType = Enums.MembershipType.Advisory;
+            _context.ECMembers.AddRange(members.Select(m => new ECMember { ECPeriodId = period.Id, MemberId = m.Id, Position = EcPositionIds.President }));
+            await _context.SaveChangesAsync();
+
+            var quorum = await _service.GetQuorumAsync(period.Id);
+
+            quorum!.ElectedMembers.Should().Be(3);
+            quorum.AdvisoryExcluded.Should().Be(1);
+            quorum.Required.Should().Be(2);
+            (await _service.GetQuorumAsync(999999)).Should().BeNull();
         }
 
         private sealed class CompetingVoteInterceptor : Microsoft.EntityFrameworkCore.Diagnostics.SaveChangesInterceptor

@@ -240,6 +240,15 @@ public sealed class ElectionsController(
             }, statusCode: StatusCodes.Status409Conflict);
     }
 
+    /// <summary>FR-38: the frozen roll, for the Commission to publish and hear challenges on.</summary>
+    [HttpGet("{id:int}/voter-roll")]
+    [Authorize(Policy = Policies.ElectionStaff)]
+    [GHCAA.API.Filters.RequireElectionPermission(ElectionPermission.ManageVoterRoll)]
+    [ProducesResponseType<IReadOnlyList<VoterRollEntryDto>>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetVoterRoll(int id, CancellationToken ct)
+        => await service.GetVoterRollAsync(id, ct) is { } roll ? Ok(roll) : NotFound();
+
     /// <summary>84.52: the seats a member can be nominated for, which the ballot leaves out before CandidateList.</summary>
     [HttpGet("{id:int}/seats")]
     [ProducesResponseType<IReadOnlyList<ElectionSeatViewDto>>(StatusCodes.Status200OK)]

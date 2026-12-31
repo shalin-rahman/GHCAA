@@ -25,7 +25,7 @@
   --muted: #444;
   --body: 11pt;
   --lead: 1.15;
-  --table: 9pt;
+  --table: 11pt;
 }
 
 * { box-sizing: border-box; }
@@ -85,7 +85,7 @@ h2 {
 }
 
 h3 {
-  font-size: 10.5pt;
+  font-size: 11pt;
   font-style: italic;
   font-weight: bold;
   margin-top: 0.7em;
@@ -93,7 +93,7 @@ h3 {
 }
 
 h4 {
-  font-size: 10.5pt;
+  font-size: 11pt;
   font-style: italic;
   font-weight: normal;
   margin-top: 0.7em;
@@ -484,4 +484,6 @@ figure.fig .shot img { width: 100mm; }
 #tbl-3-2 td, #tbl-3-2 th, #tbl-4-2 td, #tbl-4-2 th { overflow-wrap: anywhere; }
 #tbl-3-2 th, #tbl-4-2 th,
 #tbl-3-2 td:nth-child(-n+3), #tbl-4-2 td:nth-child(-n+4) { overflow-wrap: normal; }
-#tbl-3-2 td code, #tbl-4-2 td code { white-space: normal; overflow-wrap: anywhere; }
+#tbl-2-2 td, #tbl-2-2 th, #tbl-8-1 td, #tbl-8-1 th { overflow-wrap: anywhere; }
+#tbl-2-2 th, #tbl-8-1 th { overflow-wrap: normal; }
+#tbl-3-2 td code, #tbl-4-2 td code, #tbl-8-1 td code { white-space: normal; overflow-wrap: anywhere; }

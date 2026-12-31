@@ -1,15 +1,5 @@
 # References
 
-Citations follow the IEEE numeric style. Numbers are assigned once for the whole book in order of
-first appearance, so that a marker means the same thing in every chapter; the list below is
-therefore the running bibliography and includes entries first cited after Part I. Standards are
-cited by designation and year of the edition consulted. Where an online source is cited, the access
-date is given.
-
-Online sources carry the date they were accessed. Where a standard cited here has since been
-revised, the entry names the superseding edition and §3.4 or §4.5 states which edition the work was
-carried out against; no conformance claim is transferred across editions.
-
 [1] R. C. Martin, *Clean Architecture: A Craftsman's Guide to Software Structure and Design*.
 Boston, MA, USA: Prentice Hall, 2017.
 
@@ -29,7 +19,7 @@ no. 3, pp. 45–77, 2007.
 [6] *Systems and Software Engineering — Systems and Software Quality Requirements and Evaluation
 (SQuaRE) — System and Software Quality Models*, ISO/IEC 25010:2011. Superseded by ISO/IEC
 25010:2023 [59]; the 2011 edition is the one this dissertation's requirement classification was built
-against, as §3.4 states.
+against, as Section 3.4, on the non-functional requirements, states.
 
 [7] OWASP Foundation, *OWASP Application Security Verification Standard*, version 4.0.3, 2021.
 [Online]. Available: https://owasp.org/www-project-application-security-verification-standard/.
@@ -69,18 +59,14 @@ USA: O'Reilly Media, 2021.
 [18] N. Dragoni *et al.*, "Microservices: Yesterday, today, and tomorrow," in *Present and Ulterior
 Software Engineering*, Cham, Switzerland: Springer, 2017, pp. 195–216.
 
-
-IEEE Std 1016-2009.
-
 [19] *Systems and Software Engineering — Life Cycle Processes — Requirements Engineering*,
 ISO/IEC/IEEE 29148:2018.
-
 
 [20] R. B. Grady, *Practical Software Metrics for Project Management and Process Improvement*.
 Englewood Cliffs, NJ, USA: Prentice Hall, 1992.
 
 [21] *Web Content Accessibility Guidelines (WCAG) 2.1*, W3C Recommendation, 5 June 2018. [Online].
-Available: https://www.w3.org/TR/WCAG21/
+Available: https://www.w3.org/TR/2018/REC-WCAG21-20180605/. Accessed: 31 Dec. 2026.
 
 [22] OWASP Foundation, "OWASP Top Ten 2021." [Online]. Available: https://owasp.org/Top10/.
 Accessed: 1 Sep. 2026. Superseded by the 2025 edition [61].
@@ -100,8 +86,6 @@ Switzerland: Springer, 2015, pp. 35–53.
 [27] S. Park, M. Specter, N. Narula, and R. L. Rivest, "Going from bad to worse: From internet
 voting to blockchain voting," *Journal of Cybersecurity*, vol. 7, no. 1, art. tyaa025, 2021.
 
-Prentice Hall, 2000.
-
 [28] C. Wohlin *et al.*, *Experimentation in Software Engineering*. Berlin, Germany: Springer, 2012.
 
 [29] J. Brooke, "SUS: A 'quick and dirty' usability scale," in *Usability Evaluation in Industry*,
@@ -117,17 +101,8 @@ Engineering Institute, Carnegie Mellon Univ., Tech. Rep. CMU/SEI-2000-TR-004, 20
 [33] E. Evans, *Domain-Driven Design: Tackling Complexity in the Heart of Software*. Boston, MA,
 USA: Addison-Wesley, 2003.
 
-Berkeley, CA, USA: New Riders, 2014.
-
-Guide)*, 6th ed. Newtown Square, PA, USA: PMI, 2017.
-
-
 [34] A. Cavoukian, "Privacy by design: The 7 foundational principles," Information and Privacy
 Commissioner of Ontario, 2009, revised 2011.
-
-828-2012.
-
-
 
 [35] M. Cohn, *User Stories Applied: For Agile Software Development*. Boston, MA, USA:
 Addison-Wesley, 2004.
@@ -168,15 +143,8 @@ no. 4, pp. 308–320, 1976.
 [48] P. Oman and J. Hagemeister, "Metrics for assessing a software system's maintainability," in
 *Proc. Conf. on Software Maintenance*, 1992, pp. 337–344.
 
-
-2007.
-
 [49] J. Humble and D. Farley, *Continuous Delivery: Reliable Software Releases through Build, Test,
 and Deployment Automation*. Boston, MA, USA: Addison-Wesley, 2010.
-
-USA: Pragmatic Bookshelf, 2018.
-
-Revolution Press, 2016.
 
 [50] E. Ostrom, *Governing the Commons: The Evolution of Institutions for Collective Action*.
 Cambridge, U.K.: Cambridge Univ. Press, 1990.
@@ -190,8 +158,6 @@ Justice*, vol. 30, pp. 283–357, 2003.
 [53] P. Dunleavy, H. Margetts, S. Bastow, and J. Tinkler, "New public management is dead — long
 live digital-era governance," *Journal of Public Administration Research and Theory*, vol. 16, no.
 3, pp. 467–494, 2006.
-
-Basic Books, 2013.
 
 [54] Hivebrite, "Hivebrite plans." [Online]. Available: https://hivebrite.io/pricing/. Accessed:
 1 Sep. 2026.
@@ -218,6 +184,7 @@ https://www.paidmembershipspro.com/pricing/. Accessed: 1 Sep. 2026.
 Accessed: 1 Sep. 2026.
 
 [62] GitHub, "Spec Kit," version 1.0.9.dev0. [Online]. Available: https://github.com/github/spec-kit.
+Accessed: 31 Dec. 2026.
 
 ---
 
@@ -226,14 +193,10 @@ Accessed: 1 Sep. 2026.
 These are primary sources rather than literature, and are cited in the text by article and section
 rather than by reference number.
 
-- Constitution of the Govt. Haraganga College Alumni Association, version 4.2, ratified and effective
-  1 July 2026, Articles I–XII.
-- Election Regulations of the Association.
-- Election Operational Manual.
-- Code of Conduct for Candidates and Members.
-- Manual Balloting Procedure.
-- Election Forms Set.
-- Ballot Box Sealing and Poll Integrity Certificate.
-- Vote Counting Authorisation.
+They are the Constitution of the Govt. Haraganga College Alumni Association (version 4.2, ratified and
+effective 1 July 2026, Articles I–XII), the Election Regulations, the Election Operational Manual, the
+Code of Conduct for Candidates and Members, the Manual Balloting Procedure, the Election Forms Set, the
+Ballot Box Sealing and Poll Integrity Certificate, and the Vote Counting Authorisation.
 
-All are held with the Association's records and in the constitution store of the platform described in §5.5.
+All are held with the Association's records and in the constitution store of the platform. Section 5.5, the business rules
+catalogue, names the article behind each rule.

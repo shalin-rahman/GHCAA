@@ -23,4 +23,8 @@ export class LedgerService {
     addRecord(record: Partial<FinancialRecord>): Observable<FinancialRecord> {
         return this.http.post<FinancialRecord>(this.apiUrl, record);
     }
+
+    reverseRecord(id: number, reason: string): Observable<FinancialRecord> {
+        return this.http.post<FinancialRecord>(`${this.apiUrl}/${id}/reverse`, { reason });
+    }
 }

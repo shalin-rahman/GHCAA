@@ -1,4 +1,5 @@
 ﻿using GHCAA.API.Extensions;
+using GHCAA.Application.DTOs;
 using GHCAA.Application.Interfaces;
 using GHCAA.Domain;
 using Microsoft.AspNetCore.Authorization;
@@ -65,6 +66,10 @@ namespace GHCAA.API.Controllers
             return Ok(history);
         }
 
+        [HttpGet("amendments")]
+        public async Task<IActionResult> GetAmendments(CancellationToken cancellationToken)
+            => Ok(await _governanceService.GetAmendmentsAsync(cancellationToken));
+
         [HttpPost("constitution/{id:int}/vote")]
         public async Task<IActionResult> VoteOnAmendment(int id, [FromBody] bool isFor, [FromQuery] string? comments, CancellationToken cancellationToken)
         {
@@ -72,8 +77,16 @@ namespace GHCAA.API.Controllers
             if (string.IsNullOrEmpty(memberIdClaim) || !int.TryParse(memberIdClaim, out var memberId))
                 return Unauthorized();
 
-            var success = await _governanceService.VoteOnConstitutionAsync(id, memberId, isFor, comments, cancellationToken);
-            return success ? Ok(new { Message = "Vote recorded." }) : Problem(detail: "Could not record vote. Ensure the version is active and you haven't voted yet.", statusCode: StatusCodes.Status400BadRequest);
+            var outcome = await _governanceService.VoteOnConstitutionAsync(id, memberId, isFor, comments, cancellationToken);
+            return outcome switch
+            {
+                AmendmentVoteOutcome.Recorded => Ok(new { Message = "Vote recorded." }),
+                AmendmentVoteOutcome.NotFound => NotFound(),
+                AmendmentVoteOutcome.NotOpen => Problem(detail: "Voting on this amendment is not open.", statusCode: StatusCodes.Status409Conflict),
+                AmendmentVoteOutcome.AlreadyVoted => Problem(detail: "You have already voted on this amendment.", statusCode: StatusCodes.Status409Conflict),
+                AmendmentVoteOutcome.InArrears => Problem(detail: "Pay your overdue membership dues first, then vote.", statusCode: StatusCodes.Status403Forbidden),
+                _ => Problem(detail: "Only active Founding, Executive and General members can vote on an amendment.", statusCode: StatusCodes.Status403Forbidden)
+            };
         }
     }
 }

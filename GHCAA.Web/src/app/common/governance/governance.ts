@@ -1,14 +1,14 @@
 import { Component, inject, signal, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CommonModule } from '@angular/common';
-import { AppDatePipe } from '../../core/pipes/app-date.pipe';
 import { RouterLink } from '@angular/router';
 import { NetworkingService, MemberSummary } from '../../core/services/networking.service';
-import { ConstitutionService, Constitution } from '../../core/services/constitution.service';
+import { ConstitutionService, AmendmentProposal } from '../../core/services/constitution.service';
 import { forkJoin, of, catchError } from 'rxjs';
 import { getPositionLabel, getECRecordForPeriod } from '../../core/constants/app.constants';
 import { EcPositionService, EcPosition } from '../../core/services/ec-position.service';
-import { formatPeriodRange } from '../../core/utils/date.util';
+import { formatPeriodRange, utcToLocal } from '../../core/utils/date.util';
+import { AmendmentVote } from './amendment-vote/amendment-vote';
 import { LoadingPanelComponent } from '../loading-panel/loading-panel';
 import { PageHeaderComponent } from '../page-header/page-header.component';
 import { ImgFallbackDirective } from '../directives/img-fallback.directive';
@@ -19,7 +19,7 @@ import { BatchPipe, hasBatchLabel } from '../../core/pipes/batch.pipe';
     // ... (rest of metadata)
     selector: 'app-governance',
     standalone: true,
-    imports: [CommonModule, AppDatePipe, FormsModule, RouterLink, LoadingPanelComponent, PageHeaderComponent, ImgFallbackDirective, LazyImgDirective, BatchPipe],
+    imports: [CommonModule, AmendmentVote, FormsModule, RouterLink, LoadingPanelComponent, PageHeaderComponent, ImgFallbackDirective, LazyImgDirective, BatchPipe],
     templateUrl: './governance.html',
     styleUrl: './governance.scss'
 })
@@ -36,56 +36,27 @@ export class Governance implements OnInit {
     selectedPeriodId = signal<number | null>(null);
     loading = signal(true);
 
-    /* --- 36.9: amendment ratification ------------------------------------ */
+    /* --- 36.9: amendment voting ------------------------------------ */
 
-    /** The active version members ratify. Null while loading, or when none is published. */
-    constitution = signal<Constitution | null>(null);
-    /** Optional remarks submitted alongside the vote; the endpoint stores them verbatim. */
-    voteComments = signal('');
-    /** The choice being submitted, so the pressed button can show its own busy state. */
-    pendingChoice = signal<boolean | null>(null);
-    voteOutcome = signal<'none' | 'recorded' | 'rejected'>('none');
-    voteMessage = signal('');
+    /** Proposals whose voting is open now. */
+    openAmendments = signal<AmendmentProposal[]>([]);
 
     ngOnInit() {
         this.loadPeriods();
         this.loadCommittee();
 
-        // 404 here is the documented "no active version" state, so it stays silent and the
-        // ratification card simply does not render.
-        this.constitutionService.getCurrent().subscribe({
-            next: c => this.constitution.set(c),
-            error: () => this.constitution.set(null)
+        // The committee list is the main content, so a failure here only leaves the vote cards out.
+        this.constitutionService.getAmendments().subscribe({
+            next: list => this.openAmendments.set(list.filter(a => this.isOpenForVoting(a))),
+            error: () => this.openAmendments.set([])
         });
     }
 
-    /**
-     * Casts the member's ratification vote. One vote per member per version is enforced by a
-     * unique index server-side, and non-voting membership tiers are rejected there too, so a
-     * refusal is reported in place rather than pre-empted in the UI.
-     */
-    castVote(isFor: boolean) {
-        const version = this.constitution();
-        if (!version || this.pendingChoice() !== null || this.voteOutcome() === 'recorded') return;
-
-        this.pendingChoice.set(isFor);
-        const comments = this.voteComments().trim();
-
-        this.constitutionService.vote(version.id, isFor, comments || undefined).subscribe({
-            next: res => {
-                this.pendingChoice.set(null);
-                this.voteOutcome.set('recorded');
-                this.voteMessage.set(res?.message || 'Your vote has been recorded.');
-            },
-            error: () => {
-                this.pendingChoice.set(null);
-                this.voteOutcome.set('rejected');
-                this.voteMessage.set(
-                    'Your vote could not be recorded. You may have already voted on this version, ' +
-                    'or your membership tier does not carry voting rights.'
-                );
-            }
-        });
+    private isOpenForVoting(a: AmendmentProposal): boolean {
+        const opens = utcToLocal(a.votingOpensOn);
+        const closes = utcToLocal(a.votingClosesOn);
+        const now = new Date();
+        return !!opens && !!closes && opens <= now && now < closes;
     }
 
     loadPeriods() {

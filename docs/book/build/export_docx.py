@@ -21,6 +21,7 @@ import argparse
 import base64
 import io
 import json
+import math
 import os
 import re
 import shutil
@@ -33,8 +34,10 @@ import build
 import devtools
 import printer
 
+from PIL import Image, ImageChops, ImageFont
 from docx import Document
 from docx.enum.section import WD_SECTION
+from docx.enum.style import WD_STYLE_TYPE
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
@@ -63,6 +66,7 @@ _INLINE = re.compile(
 
 def add_inline(paragraph, text):
     """Append text to a paragraph as styled runs, using the book's inline markup."""
+    text = text.replace("<br>", "\n")
     pos = 0
     for m in _INLINE.finditer(text):
         if m.start() > pos:
@@ -115,6 +119,9 @@ def add_page_number(footer):
 
 
 def number_section(section, style, start):
+    # A new section starts as a copy of the last one, numbering included.
+    for old in section._sectPr.findall(qn("w:pgNumType")):
+        section._sectPr.remove(old)
     node = OxmlElement("w:pgNumType")
     node.set(qn("w:fmt"), style)
     node.set(qn("w:start"), str(start))
@@ -135,7 +142,7 @@ def add_toc_field(document):
     fld_begin.set(qn("w:fldCharType"), "begin")
     instr = OxmlElement("w:instrText")
     instr.set(qn("xml:space"), "preserve")
-    instr.text = 'TOC \\o "1-3" \\h \\z \\u'
+    instr.text = 'TOC \\o "1-2" \\h \\z \\u'
     fld_sep = OxmlElement("w:fldChar")
     fld_sep.set(qn("w:fldCharType"), "separate")
     fld_placeholder = OxmlElement("w:t")
@@ -163,24 +170,154 @@ def compact_cell(cell):
     paragraph.paragraph_format.space_after = Pt(0)
     paragraph.alignment = WD_ALIGN_PARAGRAPH.LEFT
     for run in paragraph.runs:
-        run.font.size = Pt(9)
+        run.font.size = Pt(BODY_PT)
+
+
+CELL_PAD = 3.0   # left and right cell margins together, in mm
+SOFT_BREAK = "\u200b"
+
+
+_FACES = {}
+
+
+def face(bold):
+    """The body face at a size where one unit is 1/100 em, or None where it is not installed."""
+    if bold not in _FACES:
+        try:
+            _FACES[bold] = ImageFont.truetype("timesbd.ttf" if bold else "times.ttf", 100)
+        except OSError:
+            _FACES[bold] = None
+    return _FACES[bold]
+
+
+def text_width(text, bold=False):
+    """Width in mm of text set in the 11pt body face, near enough where the face is missing."""
+    font = face(bold)
+    ems = font.getlength(text) / 100.0 if font else 0.48 * len(text)
+    return ems * BODY_PT * 0.3528
+
+
+def soft_breaks(text):
+    """Let Word break a long path, package or test name at a separator, not mid-word."""
+    def split(match):
+        word = re.sub(r"(?<=\w)([/._])(?=\w)", r"\1" + SOFT_BREAK, match.group(0))
+        if "_" in word:
+            word = re.sub(r"(?<=[a-z])(?=[A-Z])", SOFT_BREAK, word)
+        return word
+    return re.sub(r"\S{18,}", split, text)
+
+
+def pad_code(match):
+    # Code is set in a wider face than the body, so each piece is padded to its Consolas width.
+    def pad(piece):
+        short = 0.55 * len(piece) * BODY_PT * 0.3528 - text_width(piece)
+        return piece + "." * max(0, math.ceil(short / text_width(".")))
+    return SOFT_BREAK.join(pad(p) for p in soft_breaks(match.group(1)).split(SOFT_BREAK))
+
+
+def lines_needed(text, width, bold=False):
+    """Lines a cell takes at a column width; a word too long for it is broken."""
+    if "\n" in text:
+        return sum(lines_needed(part, width, bold) for part in text.split("\n"))
+    room = width - CELL_PAD
+    lines, used = 1, 0.0
+    for word in text.replace(SOFT_BREAK, " ").split():
+        size = text_width(word, bold)
+        gap = text_width(" ") if used else 0.0
+        if used + gap + size <= room:
+            used += gap + size
+            continue
+        if used:
+            lines += 1
+        lines += int(size // room) if size > room else 0
+        used = size % room if size > room else size
+    return lines
+
+
+ID_CODE = re.compile(r"[A-Z]{2,3}(-[A-Z][a-z]?)?-?\d+[a-z]?")
+WIDEST_ID = "NFR-Po1"
+
+
+def tighten(widths, cols, total):
+    """Hold a column to its longest cell on one line and give what is left to the wrapped ones.
+
+    Columns of requirement ids and the like all take one width, so their borders line up
+    from table to table."""
+    need = [CELL_PAD + 0.8 + max(text_width(part.replace(SOFT_BREAK, ""), n == 0)
+                                 for n, c in enumerate(col) for part in c.split("\n")) for col in cols]
+    fixed = [min(w, n) for w, n in zip(widths, need)]
+    codes = [part for c in cols[0][1:] if c for part in c.split("\n")]
+    if codes and all(ID_CODE.fullmatch(c) for c in codes):
+        fixed[0] = max(need[0], CELL_PAD + 0.8 + text_width(WIDEST_ID))
+    spare = total - sum(fixed)
+    short = [max(0.0, n - w) for w, n in zip(fixed, need)]
+    if not sum(short):
+        short = [0.0] + fixed[1:] if len(fixed) > 1 else [1.0]
+    return [w + spare * s / sum(short) for w, s in zip(fixed, short)]
+
+
+def column_widths(rows, count, total=180.0):
+    """The widths that make the table shortest while keeping ordinary words whole."""
+    plain = [[soft_breaks(re.sub(r"`([^`]*)`", pad_code, c).replace("*", "").replace("<br>", "\n"))
+              for c in r] for r in rows]
+    cols = [[r[i] if i < len(r) else "" for r in plain] for i in range(count)]
+    longest = [CELL_PAD + 0.8 + max(text_width(w, n == 0) for n, c in enumerate(col)
+                                    for w in (c.replace(SOFT_BREAK, " ").split() or [""]))
+               for col in cols]
+    # Long identifiers stay whole only where the other columns still have room.
+    low = [min(52.0, w) for w in longest]
+    if sum(low) > 0.8 * total:
+        low = [min(34.0, w) for w in longest]
+    if sum(low) >= total:
+        return [w * total / sum(low) for w in low]
+    widths = [l + (total - sum(low)) / count for l in low]
+
+    # The small share of plain text length gives the search a slope to follow when a
+    # move is too small to save a whole line.
+    length = [sum(text_width(c, n == 0) for n, c in enumerate(col)) for col in cols]
+
+    def column_lines(i, width):
+        return ([lines_needed(c, width, n == 0) for n, c in enumerate(cols[i])]
+                + [0.05 * length[i] / (width - CELL_PAD)])
+
+    def cost(lines):
+        rows = list(zip(*lines))
+        return sum(max(row) for row in rows[:-1]) + sum(rows[-1])
+
+    lines = [column_lines(i, w) for i, w in enumerate(widths)]
+    best = cost(lines)
+    improved = True
+    while improved:
+        improved = False
+        for step in (24.0, 12.0, 6.0, 3.0, 1.5):
+            for give in range(count):
+                for take in range(count):
+                    if give == take or widths[give] - step < low[give]:
+                        continue
+                    trial = list(lines)
+                    trial[give] = column_lines(give, widths[give] - step)
+                    trial[take] = column_lines(take, widths[take] + step)
+                    if cost(trial) < best - 1e-6:
+                        best, lines, improved = cost(trial), trial, True
+                        widths[give] -= step
+                        widths[take] += step
+    return tighten(widths, cols, total)
 
 
 def fit_columns(table, rows, total=180.0):
-    """Share the text width between columns: the longest word first, then by content."""
-    plain = [[re.sub(r"[`*]", "", c) for c in r] for r in rows]
-    cols = [[r[i] for r in plain if i < len(r)] for i in range(len(table.columns))]
-    low = [min(40.0, 5.5 + 1.5 * max(len(w) for c in col for w in (c.split() or [""])))
-           for col in cols]
-    if sum(low) > total:
-        low = [w * total / sum(low) for w in low]
-    want = [max(l, 5.5 + 1.35 * max(len(c) for c in col)) for l, col in zip(low, cols)]
-    extra = [(w - l) ** 0.7 for w, l in zip(want, low)]
-    if sum(extra) == 0:
-        extra = [1.0] * len(low)
-    spare = total - sum(low)
-    widths = [l + spare * e / sum(extra) for l, e in zip(low, extra)]
+    widths = column_widths(rows, len(table.columns), total)
     table.autofit = False
+    margins = OxmlElement("w:tblCellMar")
+    for side in ("left", "right"):
+        edge = OxmlElement("w:" + side)
+        edge.set(qn("w:w"), str(int(CELL_PAD / 2 / 25.4 * 1440)))
+        edge.set(qn("w:type"), "dxa")
+        margins.append(edge)
+    look = table._tbl.tblPr.find(qn("w:tblLook"))
+    if look is not None:
+        look.addprevious(margins)
+    else:
+        table._tbl.tblPr.append(margins)
     for column, width in zip(table.columns, widths):
         column.width = Mm(width)
     for index, row in enumerate(table.rows):
@@ -190,6 +327,15 @@ def fit_columns(table, rows, total=180.0):
             props.append(OxmlElement("w:tblHeader"))
         for cell, width in zip(row.cells, widths):
             cell.width = Mm(width)
+
+
+def hold_ends(table):
+    """Keep a page break out of a table's first three rows and its last two."""
+    last = len(table.rows) - 1
+    for index, row in enumerate(table.rows):
+        if index < last and (index <= 1 or index == last - 1):
+            for cell in row.cells:
+                cell.paragraphs[0].paragraph_format.keep_with_next = True
 
 
 def add_table(document, rows):
@@ -206,15 +352,89 @@ def add_table(document, rows):
             for run in cell.paragraphs[0].runs:
                 run.bold = True
             compact_cell(cell)
+            cell.paragraphs[0].paragraph_format.keep_with_next = True
     for source_row in body:
         row = table.add_row().cells
         for cell, text in zip(row, source_row):
-            add_inline(cell.paragraphs[0], text)
+            add_inline(cell.paragraphs[0], soft_breaks(text))
             compact_cell(cell)
     fit_columns(table, ([head] if head else []) + body)
+    hold_ends(table)
     gap = document.add_paragraph().paragraph_format
     gap.space_after = Pt(0)
     gap.line_spacing = Pt(5)
+
+
+def add_numbered_list(document, items):
+    """A numbered list of its own; the List Number style alone would carry on from the last one."""
+    numbering = document.part.numbering_part.element
+    style = document.styles["List Number"].element.pPr.numPr.numId.val
+    num = numbering.add_num(numbering.num_having_numId(style).abstractNumId.val)
+    num.add_lvlOverride(ilvl=0).add_startOverride(1)
+    for item in items:
+        paragraph = document.add_paragraph(style="List Number")
+        props = paragraph._p.get_or_add_pPr().get_or_add_numPr()
+        props.get_or_add_ilvl().val = 0
+        props.get_or_add_numId().val = num.numId
+        add_inline(paragraph, item)
+
+
+def trim_white(path):
+    """Cut the empty edges off a diagram image; returns the share of its width kept."""
+    with Image.open(path) as source:
+        image = source.convert("RGB")
+    box = ImageChops.difference(image, Image.new("RGB", image.size, "white")).getbbox()
+    if not box:
+        return 1.0
+    pad = 6
+    box = (max(0, box[0] - pad), max(0, box[1] - pad),
+           min(image.width, box[2] + pad), min(image.height, box[3] + pad))
+    image.crop(box).save(path)
+    return (box[2] - box[0]) / float(image.width)
+
+
+REFERENCE_ENTRY = re.compile(r"\[\d+\] ")
+
+
+def set_reference(paragraph):
+    """A hanging indent, ragged right so that a long address does not stretch the line above it."""
+    paragraph.runs[0].text = paragraph.runs[0].text.replace("] ", "]\t", 1)
+    paragraph.alignment = WD_ALIGN_PARAGRAPH.LEFT
+    layout = paragraph.paragraph_format
+    layout.left_indent = Mm(9)
+    layout.first_line_indent = Mm(-9)
+    layout.keep_together = True
+
+
+def leave_out_of_contents(heading):
+    """The chapter's figure pages have their own lists, so the contents field passes them by."""
+    heading.style = "Figures Heading"
+
+
+def bookmark_name(what, num):
+    return "%s_%s" % (what.lower(), str(num).replace(".", "_"))
+
+
+def add_bookmark(paragraph, name, number):
+    for tag, place in (("w:bookmarkStart", 0), ("w:bookmarkEnd", None)):
+        node = OxmlElement(tag)
+        node.set(qn("w:id"), str(number))
+        if place == 0:
+            node.set(qn("w:name"), name)
+        paragraph._p.append(node)
+
+
+def refer_to_pages(table, what):
+    """Swap the PDF page numbers of a list for fields that Word fills in."""
+    for row in table.rows[1:]:
+        num, paragraph = row.cells[0].text.strip(), row.cells[2].paragraphs[0]
+        paragraph.clear()
+        field = OxmlElement("w:fldSimple")
+        field.set(qn("w:instr"), "PAGEREF %s" % bookmark_name(what, num))
+        run = OxmlElement("w:r")
+        run.append(OxmlElement("w:t"))
+        field.append(run)
+        paragraph._p.append(field)
 
 
 class DocxBuilder(object):
@@ -237,11 +457,20 @@ class DocxBuilder(object):
         self.diagram_index += 1
         path = os.path.join(self.diagrams_dir, "diagram-%03d.png" % self.diagram_index)
         if os.path.exists(path):
-            self.doc.add_picture(path, width=Inches(7.05 if landscape else 6.85))
-            self.doc.paragraphs[-1].alignment = WD_ALIGN_PARAGRAPH.CENTER
+            full = Inches(7.05 if landscape else 6.85)
+            share = trim_white(path)
+            self.doc.add_picture(path, width=int(full * share))
+            self.place_picture()
         else:
             p = self.doc.add_paragraph()
             p.add_run("[diagram %d could not be captured]" % self.diagram_index).italic = True
+
+    def place_picture(self):
+        """Centre the picture and hold it to its caption, without the text line spacing."""
+        paragraph = self.doc.paragraphs[-1]
+        paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        paragraph.paragraph_format.line_spacing = 1.0
+        paragraph.paragraph_format.keep_with_next = True
 
     def note(self, text):
         if not text:
@@ -260,7 +489,7 @@ class DocxBuilder(object):
         if shape.height > Mm(110):
             shape.width = int(shape.width * Mm(110) / shape.height)
             shape.height = Mm(110)
-        self.doc.paragraphs[-1].alignment = WD_ALIGN_PARAGRAPH.CENTER
+        self.place_picture()
 
     def figure(self, num, caption, note, landscape, image=None):
         if image:
@@ -268,8 +497,10 @@ class DocxBuilder(object):
         else:
             self.diagram_picture(landscape)
         self.note(note)
+        self.doc.paragraphs[-1].paragraph_format.keep_with_next = True
         cap = self.doc.add_paragraph()
         cap.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        add_bookmark(cap, bookmark_name("Figure", num), 1000 + self.figures)
         label = cap.add_run("Fig. %s. " % num)
         label.bold = True
         label.font.size = Pt(9)
@@ -285,6 +516,7 @@ class DocxBuilder(object):
         # run stays "Table %s" and only the font-variant changes.
         cap = self.doc.add_paragraph()
         cap.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        add_bookmark(cap, bookmark_name("Table", num), 2000 + self.tables)
         label = cap.add_run("Table %s " % num)
         label.bold = True
         label.font.size = Pt(9)
@@ -295,6 +527,8 @@ class DocxBuilder(object):
             if run.font.size is None:
                 run.font.size = Pt(9)
         self.note(note)
+        for paragraph in self.doc.paragraphs[-2 if note else -1:]:
+            paragraph.paragraph_format.keep_with_next = True
         add_table(self.doc, rows)
         self.tables += 1
 
@@ -421,9 +655,11 @@ class DocxBuilder(object):
                     if self.front:
                         number_section(self.doc.add_section(WD_SECTION.NEW_PAGE), "decimal", 1)
                         self.front = False
+                        new_page = False
                     else:
-                        self.doc.add_page_break()
+                        new_page = True
                     h = self.doc.add_heading(level=min(level, 9))
+                    h.paragraph_format.page_break_before = new_page
                     h.alignment = WD_ALIGN_PARAGRAPH.CENTER
                     add_inline(h, text)
                     for run in h.runs:
@@ -437,12 +673,13 @@ class DocxBuilder(object):
                     # (.part-title + h1 { break-before: avoid }).
                     prev = blocks[i - 1] if i > 0 else (None, None)
                     after_part = prev[0] == "h" and build.is_part(prev[1][1])
-                    if not after_part:
-                        self.doc.add_page_break()
 
                 h = self.doc.add_heading(level=min(level, 9))
+                if key in ("figures", "figures and tables"):
+                    leave_out_of_contents(h)
                 if level == 1:
                     h.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                    h.paragraph_format.page_break_before = not after_part
                 add_inline(h, text)
                 if level == 1:
                     for run in h.runs:
@@ -452,14 +689,23 @@ class DocxBuilder(object):
 
             if kind == "p":
                 p = self.doc.add_paragraph()
-                add_inline(p, payload)
                 if self.on_signature_page:
+                    payload = payload.replace(":** ", ":**\t", 1)
+                add_inline(p, payload)
+                if REFERENCE_ENTRY.match(payload):
+                    set_reference(p)
+                if self.on_signature_page:
+                    p.paragraph_format.left_indent = Mm(66)
+                    p.paragraph_format.first_line_indent = Mm(-66)
                     p.alignment = WD_ALIGN_PARAGRAPH.LEFT
                     p.paragraph_format.space_after = Pt(24)
                     for run in p.runs:
                         run.font.size = Pt(13)
             elif kind == "table":
                 add_table(self.doc, payload)
+                head = parse_table_rows(payload)[0] or []
+                if self.front and head[1:] == ["Title", "Page"]:
+                    refer_to_pages(self.doc.tables[-1], head[0])
             elif kind == "fence":
                 lang, src = payload
                 if lang == "mermaid":
@@ -477,8 +723,7 @@ class DocxBuilder(object):
                 for item in payload:
                     add_inline(self.doc.add_paragraph(style="List Bullet"), item)
             elif kind == "ol":
-                for item in payload:
-                    add_inline(self.doc.add_paragraph(style="List Number"), item)
+                add_numbered_list(self.doc, payload)
             # "hr": no docx equivalent worth the XML; the following heading
             # already carries the section break visually.
             i += 1
@@ -503,6 +748,10 @@ def capture_diagrams(html_path, out_dir, timeout=300):
             if not page.wait_for("document.body && document.body.dataset.diagrams",
                                   seconds=timeout):
                 raise RuntimeError("the diagrams never finished drawing")
+            state = page.evaluate("document.body.dataset.diagrams")
+            if state != "rendered":
+                raise RuntimeError("the diagrams did not all render (state: %s): %s" % (
+                    state, page.evaluate("document.body.dataset.diagramErrors")))
             count = int(page.evaluate("document.querySelectorAll('.diagram').length") or 0)
             for idx in range(count):
                 box_json = page.evaluate(
@@ -541,7 +790,7 @@ def new_document():
     normal.font.name = "Times New Roman"
     normal.font.size = Pt(BODY_PT)
     normal.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
-    normal.paragraph_format.line_spacing = 1.0
+    normal.paragraph_format.line_spacing = 1.15
     normal.paragraph_format.space_after = Pt(4)
 
     # (size, bold, italic, space_before, space_after) per ieee-print.css:
@@ -550,14 +799,19 @@ def new_document():
         0: (25, True, False, None, None),
         1: (14, True, False, Pt(0), Pt(10)),
         2: (BODY_PT, True, False, Pt(9), Pt(3)),
-        3: (10.5, True, True, Pt(7), Pt(2.5)),
-        4: (10.5, False, True, Pt(6), Pt(2.5)),
+        3: (11, True, True, Pt(7), Pt(2.5)),
+        4: (11, False, True, Pt(6), Pt(2.5)),
     }
     for level, (size, bold, italic, space_before, space_after) in heading_rules.items():
         style_name = "Title" if level == 0 else "Heading %d" % level
         if style_name in document.styles:
             style = document.styles[style_name]
             style.font.name = "Times New Roman"
+            # The template's headings carry theme fonts and a blue that win over the name.
+            fonts = style.element.rPr.rFonts
+            for name in [n for n in fonts.attrib if n.endswith("Theme")]:
+                del fonts.attrib[name]
+            style.font.color.rgb = RGBColor(0, 0, 0)
             style.font.size = Pt(size)
             style.font.bold = bold
             style.font.italic = italic
@@ -565,6 +819,13 @@ def new_document():
                 style.paragraph_format.space_before = space_before
             if space_after is not None:
                 style.paragraph_format.space_after = space_after
+
+    # Looks like a section heading, but at body level, which the contents field skips.
+    figures = document.styles.add_style("Figures Heading", WD_STYLE_TYPE.PARAGRAPH)
+    figures.base_style = document.styles["Heading 2"]
+    level = OxmlElement("w:outlineLvl")
+    level.set(qn("w:val"), "9")
+    figures.element.get_or_add_pPr().append(level)
 
     if "Intense Quote" in document.styles:
         quote = document.styles["Intense Quote"]

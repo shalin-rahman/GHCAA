@@ -7,7 +7,7 @@ import {
     ElectionCountStepResult, ElectionResultDto, ElectionRulesUnlockDto, ElectionSummaryDto,
     ElectionSeatViewDto, NominationDto, NominationPhotoResultDto, NominationViewDto, SaveCandidateRequest, ScrutinyDto,
     DecideRecountRequest, ElectionRecountDto, RecordRecountRequest, RecountFigureDto, ScrutinyCheckDto, ScrutinyCheckItem, UpdateElectionFormDetailsRequest,
-    ElectionDocumentVerifyDto, ElectionFormPrintRowDto, ElectionFormPrintVerifyDto, ElectionPrintMode, PublicCandidateSeatDto
+    ElectionDocumentVerifyDto, VoterRollEntryDto, ElectionFormPrintRowDto, ElectionFormPrintVerifyDto, ElectionPrintMode, PublicCandidateSeatDto
 } from '../models/election.models';
 
 @Injectable({ providedIn: 'root' })
@@ -136,6 +136,10 @@ export class ElectionsService {
 
     unfreezeVoterRoll(id: number, reason: string): Observable<{ removed: number }> {
         return this.http.post<{ removed: number }>(API_ENDPOINTS.ELECTIONS.UNFREEZE_VOTER_ROLL(id), { reason });
+    }
+
+    getVoterRoll(id: number): Observable<VoterRollEntryDto[]> {
+        return this.http.get<VoterRollEntryDto[]>(API_ENDPOINTS.ELECTIONS.VOTER_ROLL(id));
     }
 
     getNominations(id: number): Observable<NominationViewDto[]> {

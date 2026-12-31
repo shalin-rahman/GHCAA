@@ -28,14 +28,10 @@ state that only the author knows how to finish.
 | `12-results.md` | Part IV, Chapter 12 — Results |
 | `13-conclusion.md` | Part IV, Chapter 13 — Conclusion |
 | `99-references.md` | IEEE numbered bibliography and the Association's governing documents |
+| `99-appendices.md` | Appendix A, the requirements, rules and supporting tables; Appendix B, the traceability matrix; Appendix C, the data dictionary |
 
-Chapters 7-13 (Part III construction/validation and Part IV evaluation/closure) are drafted, not
-blank: each one exists on disk and several carry hundreds of lines of finished prose. What they still
-carry is open `*[` placeholders — a figure not yet drawn, a table not yet filled, a section left for a
-later pass — and `build.py --strict` fails on each one until it is closed. See
-`docs/DOCUMENTATION_BOOK_OUTLINE.md` for the structure each chapter is being filled against. Nothing in
-the written chapters points at a figure, table or section number inside a placeholder that does not
-exist yet.
+Every chapter is written and no `*[` placeholder is open. The appendices are printed after the References and
+are not part of the page count. Their tables carry no caption number and are cited as "Appendix A.12".
 
 The bound order is fixed by the `CHAPTERS` list at the top of `build/build.py`. Adding a chapter means
 adding its filename there; the builder does not glob the directory, so a stray draft cannot wander
@@ -48,7 +44,10 @@ into the book by accident.
 | `python docs/book/build/build.py` | builds the HTML and runs every source check |
 | `python docs/book/build/build.py --pdf` | the same, then measures A4 fit, prints the PDF with page numbers, and fills the Page columns from it |
 | `python docs/book/build/export_docx.py` | builds a Word file, `GHCAA-Documentation-Book.docx`, from the same chapter sources |
-| `python docs/book/build/export_presentation.py` | writes `docs/presentation`: the FR/NFR list and the SRS as print PDFs, and Figures 6.7 and 6.8 as .mmd files for the slides |
+| `powershell -File docs/book/build/word_pdf.ps1 <book.docx> <book.pdf>` | opens the Word file in Word, fills the contents and page numbers, saves it and its PDF, and prints the page each chapter starts on. Needs Word |
+| `python docs/book/build/traceability.py --check` | compares the traceability matrix in Appendix B with the test tags in the tree |
+| `python -m pytest -q docs/book/build` | runs the tests of these scripts. `test_appendices.py` guards the appendix tables and `test_table_widths.py` the column widths of the Word file |
+| `python docs/book/build/export_presentation.py` | writes `docs/presentation`: the FR/NFR list, taken from Appendix A, and the SRS as print PDFs |
 | `python docs/book/build/renumber.py --apply` | renumbers figures and tables into bound order and rebuilds the contents and the front-matter lists |
 | `python docs/book/build/prose.py refs` | checks every section reference: none broken, and each names what is at the destination. Prints the destination title beside every reference, which is how a reference that resolves to the wrong section is caught |
 | `python docs/book/build/prose.py prose 03` | lists the sentences in a chapter likely to need a second reading. A filter for a human pass, not a gate |
@@ -63,9 +62,8 @@ HTML in headless Chrome/Edge and screenshots each diagram rather than converting
 never there. Its one added dependency is `python-docx`; it does not use pandoc or LibreOffice, and
 none of `build.py`'s other outputs change because of it.
 
-One optional package: `pypdf` (or `PyMuPDF`) lets the build read page numbers back out of the printed
-PDF and fill the Page columns of the contents and the two lists. Without it everything else still
-works and the report says the columns were left empty — it never guesses a page number.
+`PyMuPDF` is needed for the PDF. It reads page numbers back out of the printed copy to fill the contents and
+the two lists, and it stamps the page numbers. Without it the build reports a defect.
 
 ### What the PDF carries
 
@@ -74,7 +72,7 @@ works and the report says the columns were left empty — it never guesses a pag
   pages, so the PDF is printed without one and `build/folio_stamp.py` writes the numbers in
   afterwards. This needs `PyMuPDF`; without it the build reports a defect
 - background graphics, so table rules and shaded cells print as designed
-- one A4 landscape page for the figure that needs it, the rest portrait
+- A4 portrait throughout; an A4 landscape page is available for a figure that cannot fit
 - page numbers in the Table of Contents, read back from the
   printed copy and re-verified after the reprint
 
@@ -89,10 +87,9 @@ works and the report says the columns were left empty — it never guesses a pag
 
 - the same page numbering as the PDF, as Word page-number fields in three sections
 
-What it does not carry: the PDF's page breaks, or page numbers in the front-matter lists. A Word
-document paginates by the reader's fonts and page size, so those would not stay true after the first
-edit. The PDF remains the deliverable for submission;
-the docx is for a reader or reviewer who wants to comment or track changes in Word.
+The Word file is the reference for length and layout. The book is 70 to 75 pages from Chapter 1 to the
+References, counted in Word at 11pt and 1.15 spacing. The Chrome PDF paginates differently, so its page count is
+not the one to quote. The PDF handed in is the one saved from Word.
 
 The front pages follow `sample_book/Project Report Template.docx`: its order, headings and title-page
 wording. A grey cover is added before the title page. The declaration, abbreviations, glossary,
@@ -118,10 +115,10 @@ A clean run reports:
 
 ```
   layout    : single-column
-  figures   : 37 captioned, 34 diagrams
-  tables    : 33 captioned
-  measured  : 95 figures and tables laid out
-  pdf       : ...GHCAA-Documentation-Book.pdf (76 pages)
+  figures   : 36 captioned, 33 diagrams
+  tables    : 28 captioned
+  measured  : 98 figures and tables laid out
+  pages     : Chapter 1 to References, limit 75
   status    : clean, ready to deliver
 ```
 
@@ -161,7 +158,7 @@ wider than anything the screen preview can show, so its scale has to be calculat
 - portrait figures fit 174 x 224 mm (the A4 text block, less room for the caption)
 - landscape figures fit 257 x 148 mm
 - a diagram smaller than its box is left at its natural size, never enlarged, to hold the
-  page budget set in the outline (under 100 pages, Chapter 1 to References)
+  page budget set in the outline (70 to 75 Word pages, Chapter 1 to References)
 
 `--audit` then reports any figure or table that still does not work on paper, in five kinds:
 
@@ -195,8 +192,9 @@ while most of the page height goes unused. The fixes, in the order to try them:
    tables. Splitting is not a compromise; a diagram nobody can read conveys nothing.
 5. **Set it as a table.** Some artefacts are tabular in the first place — the CRC card set is now
    Table 5.2 for exactly this reason.
-6. **Only then, `{landscape}`.** It buys 257mm of width and costs a page of its own. It is the right
-   answer for a genuinely wide diagram, such as the high-level architecture of Figure 6.1.
+6. **Only then, `{landscape}`.** It buys 257mm of width and costs a page of its own. Word gives
+   a landscape figure no more width than a portrait one, so its labels print smaller there than the
+   build reports. No figure uses it now; Figure 6.1 was reshaped to fit portrait.
 
 Close the PDF before building. A viewer holding `GHCAA-Documentation-Book.pdf` open locks the file;
 the build now stops and says so, because the older behaviour was worse — it fell back to the
@@ -213,12 +211,13 @@ a mention of that label would be ambiguous.
 | Check | What fails it |
 |---|---|
 | outline drift | a section in a chapter and not in the outline, or the reverse, or the two in a different order, or a chapter retitled in one alone |
+| wrapped numbers | a sentence number at the start of a line, such as "2025.", which Markdown turns into a list |
 | tone | a word or opener the house style rules out (the list is `BANNED` in `lint.py`) |
+| section signs | `§9.4` in running text, "Section 9.4" in brackets or a table, a space after the sign, or a repeated sign where `§§` is due |
 | numbering | a figure or table number used twice, or a chapter's numbering with a gap in it |
 | forward references | an artefact printed before the body has named it, which IEEE does not allow |
-| abstract length | the stated word count no longer matching the abstract |
 | citations | a `[n]` marker with no entry in `99-references.md` |
-| uncited references | an entry nothing cites yet; expected while Part III and IV are unwritten, a defect for a finished copy |
+| uncited references | an entry nothing cites yet; a defect for a finished copy |
 | placeholders | every `*[` paragraph still open, counted per file; listed line by line under `--no-placeholders` |
 | drifted captions | a caption with no artefact under it that is not in the allowed set |
 
@@ -233,11 +232,6 @@ section to a chapter and add its bullet to the outline; renumber, retitle, reord
 in the outline and do the same in the chapter. This is not a convention to remember — `lint.py`
 compares them on every build and `--strict` fails on any disagreement, in either direction,
 including a difference in order alone.
-
-Every chapter now has prose under its headings. Chapters 9, 10, 12 and 13 were written on 2026-11-16
-without figures or measured numbers: each missing value is a `*[` placeholder that names what is
-needed and its source, so `--no-placeholders` counts exactly what is left to fill. Fill one by
-replacing its placeholder; do not delete the heading.
 
 ## Diagrams
 
@@ -262,7 +256,7 @@ Two Mermaid traps worth knowing, both of which have already cost a figure here:
 - A heading of the form `### Figure 3.1 — Caption text` or `### Table 3.1 — Caption text` becomes a
   caption. The builder attaches it to the Mermaid block or table that follows, placing it below a
   figure and above a table, and will absorb one intervening lead-in paragraph as a note.
-- A figure caption ending `{landscape}` (e.g. `### Figure 6.1 — High-level architecture {landscape}`)
+- A figure caption ending `{landscape}` (e.g. `### Figure 3.1 — Caption text {landscape}`)
   is set on its own A4 landscape page. See "Fitting A4" above for when that is the right call.
 - A paragraph beginning `*[` is treated as an author placeholder and rendered highlighted, so that
   nothing provisional can reach a printed copy unnoticed. `*[` anywhere else in a line, including
@@ -272,10 +266,9 @@ Two Mermaid traps worth knowing, both of which have already cost a figure here:
 - Tables longer than fourteen rows are allowed to break across pages; shorter ones are kept whole.
 - Blockquotes are used for user stories and acceptance criteria.
 
-## House style — binding on every remaining chapter
+## House style
 
-Chapters 4 onward must match Part I on all three counts below. This is not preference; it is what
-keeps a 300-page document reading as one document.
+Every chapter follows the three rules below.
 
 **IEEE conventions.** Numeric citation markers in square brackets, resolved against the single
 book-wide list in `99-references.md` — numbers are assigned in order of first appearance across the
@@ -283,13 +276,14 @@ whole book and are never renumbered to suit one chapter, so append new entries a
 cited by designation and year of the edition consulted. Figures numbered per chapter with the caption
 below; tables numbered per chapter with the caption above; every figure and table named in the body
 before it appears, and listed in the front matter. Both of those last two are enforced by the build,
-not left to attention. Cross-references by section number (§9.4), never by page or by "the section
-above". The section sign belongs in a cross-reference and nowhere else: the contents list
+not left to attention. Cross-references by section number, never by page or by "the section
+above". Running text spells the word out, "Section 9.4" and "Sections 9.4 and 9.5". The section sign is
+for brackets, footnotes and tables, "(§9.4)" and "(§§9.4 and 9.5)", with no space after it. The contents list
 carries the bare number, which is the convention a reader expects there.
 
 **Tone.** Plain declarative English, British spelling, first person singular where the author is the
 one who did the thing. Vary sentence length. State what was done and what happened; do not editorialise
-about how significant it was. Prefer a concrete figure from the repository over a general claim — 276
+about how significant it was. Prefer a concrete figure from the repository over a general claim — 443
 endpoints, not "a comprehensive API". Name the limits explicitly: where something was not measured,
 not tested, or not achieved, say so in the sentence rather than in a hedge. No bullet lists standing in
 for argument, no three-adjective build-ups, and none of the vocabulary in `lint.py:BANNED`. Nothing in
@@ -303,17 +297,15 @@ a log file, a test run, a commit range — so an examiner can check it. Figures 
 states what the code does, and where the two disagree the code is right.
 
 **Keeping the numbers true.** Repository figures quoted in the text go stale as the code moves. These
-were re-taken on 14 October 2026 against the tree: 79 `DbSet` properties (78 domain entity sets plus
-`DataProtectionKeys`, a framework table added per `docs/adr/0007-data-protection-keys-in-database.md`),
-66 of them with a Fluent API configuration class, 41 enumerations in `Enums.cs` and 42 in
-`GHCAA.Domain` in all, 367 endpoint attributes across 48 controllers, 60 interfaces declared in 58
-files under `GHCAA.Application/Interfaces`, 52 classes in `GHCAA.Infrastructure/Services` that
-implement them, 28 migrations under `GHCAA.Infrastructure/Data/Migrations/PgSql` (the squashed
-`20260907193705_InitialBaseline.cs` and 27 since), and 3,992 lines of `styles.scss`. Chapter 6 quotes
-this set. Chapter 5's analysis-time count of seventy-two `DbSet` properties is a figure for that
-stage and is left as it is. The test totals (1,365 of 1,365 backend tests and 740 of 740 web tests in 108 files, all passing) were taken from the
-`scripts/ci-local.py` run of the same day. Re-take them all before submission with the commands in
-`docs/PROJECT_MAP.md` and the two test suites, and correct the sentences that carry them.
+were re-taken on 30 and 31 December 2026 against the tree: 93 `DbSet` properties, 81 Fluent API configuration
+classes, 49 enumerations in `GHCAA.Domain`, 443 endpoint attributes (189 GET, 188 POST, 30 PUT, 31 DELETE, 5 PATCH)
+in 50 controller files that hold 51 classes, 64 interfaces under `GHCAA.Application/Interfaces`, 60 classes
+named `*Service` in `GHCAA.Infrastructure/Services`, the baseline and 44 later migrations under
+`GHCAA.Infrastructure/Data/Migrations/PgSql`, 123 web files with a component and 3,994 lines of `styles.scss`. The test
+suites hold 2,065 backend test methods with 499 case rows, 143 web spec files, 32 end-to-end and visual files, and
+84 mobile test files with 465 cases. Chapters 11 and 12 keep the 432 endpoints of 21 December 2026 where the
+function-point sum uses them, with that date. `lint.py` compares the structure counts with the tree on every
+build. Re-take the rest before submission with the commands in `docs/PROJECT_MAP.md` and the test suites.
 
 The Chapter 11 effort figures (tasks, commit-days, critical path, line counts and the effort
 estimates) come from one run of `python docs/book/build/wbs.py`, taken on 3 November 2026. The
@@ -325,29 +317,27 @@ together.
 Every author placeholder is closed. The build reports none, and
 `python docs/book/build/build.py --pdf --strict --no-placeholders` passes.
 
-Two gates, because they are reached at different times:
+The gates:
 
 | Gate | Adds |
 |---|---|
 | `--strict` | fails on any defect: lint finding, drifted caption, A4 problem. Run after every edit |
 | `--strict --no-placeholders` | also fails while any `*[` placeholder is open. Passes now |
-| `--strict --final` | also fails while any reference in the list is uncited. Not reachable until Part III and IV are written |
-
-Seventeen references are numbered but not yet cited. That is by design: numbering is book-wide and
-assigned in order of first appearance, so entries first cited in Part III already sit in the list.
+| `--strict --final` | also fails while any reference in the list is uncited |
 
 Two standards in use have been revised since the work was done: ISO/IEC 25010:2011 by the 2023
 edition, which renames usability and portability and adds safety, and OWASP ASVS 4.0.3 by 5.0.0. Both
 are cited by the edition the work was carried out against, with the successor named and the
-consequence stated in §3.4 and §4.5. Do not restate a conformance claim under a newer edition, and do
-not reclassify the NFR taxonomy to the 2023 model — the identifiers run through the whole book.
+consequence stated in Section 2.8, on security baselines, and Section 4.5, on the evaluation strategy. Do not
+restate a conformance claim under a newer edition, and do not reclassify the NFR taxonomy to the
+2023 model, because the identifiers run through the whole book.
 
 Participants and officers are identified by office, never by name. They are identifiable members of a
-small association who agreed verbally; §4.9 gives the reasoning.
+small association who agreed verbally; Section 4.8 gives the reasoning.
 
 `docs/materials/` holds the Pressman slide sets and a precedence-diagram exercise used while writing.
 It is git-ignored, being third-party copyrighted teaching material. Cite Pressman and Maxim's 8th
-edition, reference [54]; nothing is quoted from the slides.
+edition, reference [44]; nothing is quoted from the slides.
 
-Then run `python docs/book/build/build.py --pdf --strict --no-placeholders` and hand over the PDF it
-writes.
+Then run `python docs/book/build/build.py --pdf --strict --no-placeholders`, export the Word file, save its PDF with
+`word_pdf.ps1` last, because the build writes the same PDF path, and hand over the Word file and that PDF.

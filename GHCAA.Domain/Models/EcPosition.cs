@@ -27,10 +27,14 @@ namespace GHCAA.Domain.Models
     }
 
     // Ids of the positions seeded with the schema. They equal the old ECPosition enum values, so
-    // rows saved before 95.2 point at the same position. Only seeding, defaults and tests use them;
+    // rows saved before 95.2 point at the same position. Only seeding, defaults, the reserved seats and tests use them;
     // everything else reads the table.
     public static class EcPositionIds
     {
+        // Constitution Article IV reserves these three for Founding Members, with exceptions that
+        // an election official judges.
+        public static readonly int[] ReservedForFounding = [President, GeneralSecretary, Treasurer];
+
         public const int President = 1;
         public const int VicePresident = 2;
         public const int GeneralSecretary = 3;

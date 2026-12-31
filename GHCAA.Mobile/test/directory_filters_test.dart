@@ -84,7 +84,7 @@ void main() {
       expect((items[6].child as Text).data, 'Active');
     });
 
-    testWidgets('a member card shows the category label for an ordinal', (tester) async {
+    testWidgets('FR-48: a member card shows the category label for an ordinal', (tester) async {
       await pumpDirectory(tester);
       expect(find.text('ACTIVE'), findsOneWidget);
     });

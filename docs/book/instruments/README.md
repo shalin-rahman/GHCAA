@@ -11,7 +11,7 @@ have run. A file here that carries an answer is a defect.
 
 | File | Used with | Feeds |
 | --- | --- | --- |
-| `consent-and-briefing.md` | Every participant, before anything else | §4.9 |
+| `consent-and-briefing.md` | Every participant, before anything else | §4.8 |
 | `task-script-member.md` | Ordinary members | NFR-U2 completion criterion, §12.6 |
 | `task-script-treasurer.md` | The Treasurer | §12.6, §12.7 |
 | `task-script-secretary.md` | The General Secretary | §12.6, §12.7 |

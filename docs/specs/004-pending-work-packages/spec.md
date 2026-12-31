@@ -282,7 +282,7 @@ deleting rows. The requirements, section map and task list are in spec 025
 export and import spec). Themes, fee configs and payment settings MUST get
 unique keys first (62.56g, spec 025 FR-18).
 
-### 63.x, 64.x, 65.5, and 67.x dissertation evidence 2026-11-03: 65.5 is [DONE 2026-10-09, not needed]. 63.1 to 63.7 and 64.1 to 64.7 are done. 63.8, 63.18, 63.34, 64.9, 67.3 and 67.4 are [TODO], and 64.8, 67.2, 67.5 and 67.7 are partial or in progress.
+### 63.x, 64.x, 65.5, and 67.x dissertation evidence 2026-11-03: 65.5 is [DONE 2026-10-09, not needed]. 63.1 to 63.7 and 64.1 to 64.7 are done. 63.8, 63.18, 63.34, 64.9, 67.3 and 67.4 are [TODO], and 64.8, 67.2, 67.5 and 67.7 are partial or in progress. Since 2026-12-31, 63.18, 63.34, 64.8, 67.2, 67.4, 67.5 and 67.7 are done.
 
 The documentation book MUST keep outline, chapters, figures, tables, front
 matter, references, risk calculations, and implementation evidence synchronized.

@@ -2,355 +2,163 @@
 
 # Chapter 7 — Implementation
 
-**What this chapter owns.** How the artefact was built: the mechanisms that were difficult, the
-alternatives weighed while writing them, and what the code does that the design did not anticipate.
+This chapter tells how the system was built: the mechanisms that were difficult, the alternatives weighed while writing them, and what the code does that the design did not anticipate.
 
-**What it must not repeat.** Why the architecture is shaped this way, which is Chapter 6. Threats and
-controls, which are Chapter 8. How anything was tested, which is Chapter 9. Any measured result,
-which is Chapter 12. No section here is a walk through the source tree, and no listing appears unless
-the surrounding argument fails without it.
+The reasons for the architecture are in Chapter 6, threats and controls in Chapter 8, testing in Chapter 9 and measured results in Chapter 12.
 
-Unless a paragraph says otherwise, the counts in this chapter were taken against the working tree on
-16 September 2026, with the commands named beside each figure.
+Unless a paragraph says otherwise, the counts in this chapter were taken from the source tree on 31 December 2026.
 
 ## 7.1 Development Environment, Toolchain and Reproducibility
 
-The backend targets `net11.0` (`dotnet --version` reports SDK 11.0.101) with nullable reference types
-turned on in `GHCAA.Domain`, `GHCAA.Application` and `GHCAA.Infrastructure` (`<Nullable>enable</Nullable>`
-in each `.csproj`). No `global.json` pins that SDK version to the solution, so a contributor with a
-newer .NET 11 patch installed builds against whatever is on their machine rather than a version the
-repository states explicitly, a reproducibility gap that costs nothing today because only one
-developer has built this solution, but would need closing before a second one does.
+The backend targets `net11.0` and was built with SDK 11.0.101. NuGet lock files fix the package versions, but no `global.json` fixes the SDK version. A contributor with a newer .NET 11 patch would build with that patch. This costs nothing while one developer builds the system, but it should be closed before a second one joins.
 
-The web client is Angular 21.2.22 with TypeScript 5.9.2 (`GHCAA.Web/package.json`). Its `npm run build`
-script is a chain rather than a single compiler invocation: `sync:docs`, `gen:org-config`,
-`gen:site-content`, `apply-brand`, `type-check`, then `ng build`, in that order. The middle three steps
-generate files `ng build` then reads as ordinary source (`apply-brand` is the institution-profile
-rewrite described in §7.14) so a build run without `npm run build` (an `ng build` invoked directly, say)
-silently skips them and builds against whatever those generators last produced. There is no ESLint
-configuration in the project (`package.json` carries no `lint` script and no `eslint` dependency); the
-only static check the build chain runs is `type-check`, the TypeScript compiler in no-emit mode, so a
-style or dead-code problem that type-checks cleanly reaches `ng build` unflagged.
+The web client uses Angular 21.2 and TypeScript 5.9. Its `npm run build` script runs five steps in order: `gen:org-config`, `gen:site-content`, `apply-brand`, `type-check` and `ng build`. The first three write files that `ng build` then reads as ordinary source. Running `ng build` on its own skips them and uses whatever they last produced.
 
-The mobile client targets Dart SDK `>=3.3.0 <4.0.0` (`GHCAA.Mobile/pubspec.yaml`) and is linted through
-`analysis_options.yaml`, which includes `package:flutter_lints/flutter.yaml` rather than a custom rule
-set.
+The mobile client targets Dart SDK `>=3.3.0 <4.0.0` and is checked with the standard `flutter_lints` rule set.
 
-Continuous integration runs from four GitHub Actions workflows in `.github/workflows/`. `ghcaa-ci-standard.yml` runs on pushes and pull requests against `dev`, `main` and `master`. `ghcaa-ci-preprod.yml` runs on the same events against `preprod`. `mobile_deployment.yml` builds the Flutter app and store artefacts. `neon_workflow.yml` creates and removes a Neon Postgres branch for each pull request, so PR builds do not share one database.
+Continuous integration runs on GitHub Actions. Four of the eight workflows build, test or deploy the system. `ghcaa-ci-standard.yml` runs on pushes and pull requests to `dev`, `main` and `master`, and `ghcaa-ci-preprod.yml` does the same for `preprod`. `mobile_deployment.yml` builds the Flutter app. `neon_workflow.yml` gives each pull request its own temporary PostgreSQL branch, so pull requests do not share a database. The other four scan the code for security faults, score the repository's supply-chain practice, check links and label pull requests.
 
 ## 7.2 Solution and Module Structure
 
-The solution (`GHCAA.sln`) has nine projects, not only the classic four layers. `GHCAA.Domain`, `GHCAA.Application`, `GHCAA.Infrastructure` and `GHCAA.API` make up the layered backend of Chapter 6. `GHCAA.Export` and `GHCAA.Tools` sit beside them as small projects with one purpose each. `GHCAA.Export` is one file (119 lines) and `GHCAA.Tools` is three (107 lines). Each stays separate because it shares no reason to change with the layer it would otherwise join. `GHCAA.Web` (Angular) and `GHCAA.Mobile` (Flutter) are the two clients, and `GHCAA.Tests` holds the
-backend test suite; the clients carry their own test trees under their own roots rather than in
-`GHCAA.Tests`.
+The repository has nine main folders. `GHCAA.Domain`, `GHCAA.Application`, `GHCAA.Infrastructure` and `GHCAA.API` form the layered backend of Chapter 6. `GHCAA.Export` is a small helper project and `GHCAA.Tools` is a folder of scripts, both kept separate because they change for different reasons from the layers. `GHCAA.Web` (Angular) and `GHCAA.Mobile` (Flutter) are the two clients. `GHCAA.Tests` holds the backend tests, and each client keeps its own tests.
 
-Table 7.1 gives file and line counts by project (`.cs` files only for the backend projects, counted
-with `find` and `wc -l` on 23 December 2026, excluding `bin/` and `obj/`):
+Table 7.1 gives the size of each folder. Backend rows count `.cs` files only, without build output.
 
 ### Table 7.1 — Size metrics by layer: files and lines of code
 
-| Project | Files | Lines |
+| Folder | Files | Lines |
 |---|---|---|
-| GHCAA.Domain | 71 | 3,253 |
-| GHCAA.Application | 124 | 4,566 |
-| GHCAA.Infrastructure (excluding EF migrations) | 152 | 25,041 |
-| GHCAA.Infrastructure — EF migrations (`Data/Migrations`) | 88 | 348,900 |
-| GHCAA.API | 80 | 9,597 |
+| GHCAA.Domain | 71 | 3,338 |
+| GHCAA.Application | 126 | 4,710 |
+| GHCAA.Infrastructure (excluding EF migrations) | 154 | 25,815 |
+| GHCAA.Infrastructure — EF migrations (`Data/Migrations`) | 90 | 356,277 |
+| GHCAA.API | 80 | 9,799 |
 | GHCAA.Export | 1 | 119 |
 | GHCAA.Tools | 3 | 107 |
-| GHCAA.Tests | 173 | 39,066 |
-| GHCAA.Web (`src/**/*.ts`) | 349 | 42,306 |
-| GHCAA.Mobile (`lib/**/*.dart`) | 176 | 35,766 |
+| GHCAA.Tests | 176 | 40,796 |
+| GHCAA.Web (`src/**/*.ts`) | 357 | 43,143 |
+| GHCAA.Mobile (`lib/**/*.dart`) | 177 | 35,903 |
 
-The migrations row is split out because it is not hand-written code. The 88 files are EF Core's generated
-model-building code: the squashed baseline of §5.6 and §6.3.2 (`20260907193705_InitialBaseline.Designer.cs`)
-is 75,201 lines on its own, and each later migration carries its own `.Designer.cs`. Reading the project's size from the combined
-figure without separating that row would overstate the hand-written backend by an order of magnitude.
+The migrations have their own row because EF Core generates them. One generated file, the designer file of the baseline migration, is 75,201 lines long. Counting migrations as hand-written code would overstate the backend about nine times.
 
 ## 7.3 Coding Standards, Conventions and Static Enforcement
 
-Static enforcement differs by layer rather than following one house rule uniformly. The backend project files turn on `<Nullable>enable</Nullable>` in `GHCAA.Domain`, `GHCAA.Application` and `GHCAA.Infrastructure`. That turns a null-reference mistake into a compiler warning and not a runtime `NullReferenceException`. None of the four backend projects sets `TreatWarningsAsErrors` or uses a general-purpose Roslyn analyzer package. The only analyzer in the solution is `NUnit.Analyzers` in `GHCAA.Tests.csproj`, and it checks test-writing mistakes, such as a missing `await` on an assertion, not production code. A
-warning can therefore be introduced and merged without failing a build.
+Each part of the system enforces its standards differently. All four backend layers turn on nullable reference types, so a possible null-reference mistake becomes a compiler warning. None of them sets `TreatWarningsAsErrors`, so a warning can still be merged. The only analyzer package is `NUnit.Analyzers`, which checks test code and not production code. C# formatting is enforced: both backend workflows run `dotnet format --verify-no-changes`.
 
-`GHCAA.Web/.editorconfig` sets formatting conventions (two-space indent, UTF-8, single quotes in
-TypeScript) that editors and `ng build`'s formatter honour, but nothing in CI lints against them.
-The only enforcement for the web client is the `type-check` step described in §7.1, which
-catches a type error, not a style one. `GHCAA.Mobile/analysis_options.yaml` is the one place a rule set
-is enforced at build time, through `flutter analyze` against `package:flutter_lints/flutter.yaml`,
-with no project-specific rule added to that default set.
+The web client has formatting settings in `.editorconfig`, but it has no ESLint configuration and nothing in continuous integration checks its style. Its one static check is `type-check`, so dead code or poor style that compiles is not reported. The mobile client is the only part checked against a general lint rule set, through `flutter analyze`, with no project rules added.
 
 ## 7.4 Implementation of the Domain and Persistence Layers
 
-`ApplicationDbContext` declares 93 `public DbSet<...>` properties (`grep -c "public DbSet<" GHCAA.Infrastructure/Data/ApplicationDbContext.cs`),
-92 of them domain models and the 93rd `DataProtectionKeys`. That framework table lets ASP.NET Core's data-protection keys survive a Render redeploy. Before it was added, each redeploy regenerated the keys and silently invalidated every session and every value encrypted with the previous key. The schema's migration history is a single file. The prior 31-migration
-history was squashed into `20260907193705_InitialBaseline.cs` on 8 September 2026. §7.12 discusses this as
-the change that closed the build time-out problem the old history had started causing.
+`ApplicationDbContext` declares 93 tables as `DbSet` properties. Ninety-two hold domain entities. The other, `DataProtectionKeys`, keeps ASP.NET Core's encryption keys across a redeploy. Before it was added, each redeploy created new keys, which ended every session and made every value encrypted with the old key unreadable.
 
-Persistence is EF Core against PostgreSQL in production and SQLite in the test and local-development
-path, a split Chapter 6 sets out the reasoning for. The domain layer (`GHCAA.Domain`, 71 files, 3,253 lines) has no EF Core reference. Entities are plain classes. Every EF-specific concern lives in `GHCAA.Infrastructure`: fluent configuration, converters such as the ISO-8601 `DateTime` converter that §5.3 and §6.4 describe, and the `IsActive` global query filter on `AlumniEvent`. A domain type can therefore be read without reading how it is stored.
+Persistence is EF Core on PostgreSQL. The backend tests use SQLite, for the reasons given in Chapter 6. The domain layer has no EF Core reference, and its entities are plain classes. Table mapping, value converters and query filters, such as the one that hides inactive events, all live in `GHCAA.Infrastructure`. A domain class can therefore be read without knowing how it is stored.
+
+The early migrations, 31 of them, were merged into one baseline, `20260907193705_InitialBaseline`, on 8 September 2026. Forty-four later migrations follow it. Section 7.12, on configuration management, gives the cost of that step.
 
 ## 7.5 Implementation of the Application and Business Services
 
-`GHCAA.Application` defines the interfaces the API layer depends on and `GHCAA.Infrastructure` implements them, the direction Chapter 6 states as a rule. A count on 23 December 2026 finds 62 interfaces in `Interfaces/` and 59 with an implementing class, close enough to confirm the interface-per-service convention without claiming an exact mapping.
+`GHCAA.Application` defines the interfaces and `GHCAA.Infrastructure` implements most of them, which is the direction Chapter 6 sets as a rule. There are 64 interfaces, and each has an implementing class.
 
-Two conventions recur. A method that performs more than one write opens its own transaction, because one business operation may span several saves that must succeed or fail together (the challenges in §7.13). A service that calls an external system, such as mail, the real-time hub or a payment provider, does so through its own interface, which let the fix in §7.13 move those calls out of the transaction.
+Two conventions recur. A method that performs several writes that must succeed or fail together opens its own transaction. A service that calls an external system, such as mail or the real-time hub, does so through an interface. Section 7.13, on implementation challenges, shows why both matter.
 
-`CommunicationService` resolves a template, fills in member and organisation values, picks the channel and writes one log row per attempted delivery, recording the recipient, channel, scope, status and time. A missing number or a provider refusal is logged as unavailable and an exception as failed. The member history query takes the member from the caller's authenticated claims, so a client cannot ask for another member's history.
+**Communication.** `CommunicationService` fills a template with member and organisation values, chooses the channel and writes a log row for each attempted delivery. A member's history query takes the member from the signed-in user's claims, so a client cannot ask for another member's history.
 
-The election workflow is a persisted service that enforces phase changes, a frozen voter roll, officer permissions, candidate rules, a secret ballot and one vote per voter. Election rules are frozen while an election is waiting, polling or counting, and a change is refused with a 409. A SuperAdmin can lift the freeze for a short, audited period with a stated reason. An emergency revoke of an official is the one change allowed during the freeze, and it needs a second official's approval with no SuperAdmin bypass. A user who holds election records cannot be hard deleted.
+**Elections.** The election service enforces the phase order, a frozen voter roll, officer permissions, candidate rules, a secret ballot and one vote per voter. The rules are frozen while an election is waiting, polling or counting, and a change is refused with a 409. A SuperAdmin can lift the freeze for a short, audited period with a stated reason. Revoking an official in an emergency is allowed during the freeze, but it needs a second official's approval, and a SuperAdmin cannot bypass that. A user who holds election records cannot be hard deleted.
 
-The scholarship programme follows the same fund, call, application and award shape. A reviewer scoring an application never sees the applicant, because the review query is built without that join. An award writes a ledger entry through the idempotency guard of §7.8, so a retried disbursement cannot pay twice.
-
-The oral-history archive groups transcripts, recordings and scans into collections, and its public page reuses the document layout of the profile packs in §7.14.
+**Scholarships and archive.** The data sent to a scholarship reviewer leaves out the applicant's identity. Paying an award writes one ledger entry, and an award already marked as paid returns without writing another, so a repeated request cannot pay twice. The oral-history archive groups transcripts, recordings and scans into collections. Both were built beyond the requirements of Appendix A (§1.7, on scope and assumptions).
 
 ## 7.6 Implementation of the API Layer
 
-`GHCAA.API/Controllers` holds 50 controllers with 436 endpoint attributes (`grep -rhoE '\[(HttpGet|HttpPost|HttpPut|HttpDelete|HttpPatch)' GHCAA.API/Controllers --include=*.cs | wc -l`, run on 30 December 2026). The project as a whole has 9,597 lines in 80 files, and the controllers account for 7,209 of them. That is about 17 lines per endpoint, counting routing attributes, `[Authorize]` and `[RequireStepUp]`, model binding and the call into the service. Controllers are thin by design, because their job is to translate requests and responses and to check authorisation, not to hold business logic. `ArchiveController`, `ScholarshipsController` and
-`CredentialVerificationController` (the archive, scholarship and credential-check modules) follow the same shape as the
-rest of the layer: routing and authorisation only, with the archive lookup, blind-review scoring and
-short-code verification itself left to their respective application services. Two real-time
-hubs live in the same project rather than a separate one (`Hubs/ChatHub.cs`, `Hubs/NotificationHub.cs`),
-covered in §7.7, on the clients and real-time features.
+`GHCAA.API/Controllers` holds 50 controllers with 443 endpoints in 7,398 lines, about 17 lines for each endpoint. Controllers are thin by design. They translate requests and responses and check authorisation, and the services hold the business logic. The archive, scholarship and credential controllers follow the same shape.
 
-`RequireStepUpAttribute` (§7.8) and the `SecurityStampMiddleware` check (also §7.8) are both applied at
-this layer rather than in `GHCAA.Application`, because both depend on the HTTP claims principal and the
-response status code convention, neither of which the application layer has a reason to know about.
+Step-up checks and the security-stamp check, both described in Section 7.8 on security, are applied in this layer. Both need the signed-in user's claims and the HTTP status code, which the application layer does not know about.
 
 ## 7.7 Web Client, Mobile Client and Real-Time Features
 
-`GHCAA.Web/src` is 349 TypeScript files and 42,306 lines (re-counted 23 December 2026), of which 127
-declarations are `standalone: true`, Angular's module-free component style. It is used throughout and
-not mixed with `NgModule`-declared components. The public `/legacy` and `/scholarships` pages
-(the archive and scholarship modules) and their `ArchiveService`/`ScholarshipService` HTTP clients account for
-part of that growth. `styles.scss` is 3,960 lines, the shared token and utility layer that §8.5's
-theme audit and the design-system skill both work against. Component-scoped styles sit alongside it
-and do not replace it. This is also the source of the scoping bugs recorded in §7.13 and of the
-`:host-context()` pattern they led to.
+The web client has 357 TypeScript files. It uses Angular's standalone components throughout and has no `NgModule`. One global stylesheet of 3,960 lines holds the shared design tokens and utility classes, and component styles sit beside it. The `apply-brand` step rewrites `index.html`, the sitemap and the favicons before the build. The first page therefore already shows the institution's branding, before the API has answered.
 
-The build chain in §7.1 is what makes the client's institution-profile awareness (§7.14) a compile-time
-concern rather than a runtime one: `apply-brand` rewrites `index.html`, the sitemap and the favicon set
-before `ng build` runs, so the shipped bundle already carries the active profile's branding rather than
-fetching it after first paint.
+The mobile client has 177 Dart files. It manages state with `flutter_riverpod` and routes with `go_router`. The access and refresh tokens are stored through one class, `StorageService`, which wraps `flutter_secure_storage`. That kept one of the fixes in Section 7.13, on implementation challenges, to a single file.
 
-`GHCAA.Mobile/lib` is 176 files and 35,766 lines. State is managed with `flutter_riverpod` and routing with
-`go_router` (`pubspec.yaml`). The JWT and refresh token are stored on the device through a single
-`StorageService` (`GHCAA.Mobile/lib/core/storage/storage_service.dart`) wrapping `flutter_secure_storage`,
-rather than each screen touching the platform storage plugin directly. The wrapper made the
-fix in §7.13 a one-file change, not a search-and-fix across every caller. `tool/apply_profile.dart`
-is the mobile equivalent of the web client's `apply-brand` script (§7.14): it rewrites the Android manifest
-label, the iOS display name and the launcher-icon/splash-screen generation inputs from the active profile
-before a platform build runs.
-
-Real-time delivery is SignalR, wired in `GHCAA.API/Extensions/ServiceExtensions.cs` and `Program.cs`
-through two hubs: `ChatHub` and `NotificationHub` (`GHCAA.API/Hubs/`). `RealTimeService`
-(`GHCAA.API/Services/RealTimeService.cs`) is the single point application services call through to reach
-either hub (`MemberService`'s admin alert on a new registration (§7.8, §7.13) is one caller among
-several) rather than a controller or service pushing to a hub context directly, which keeps the
-transport detail (SignalR specifically, as opposed to a different push mechanism) behind one interface.
+Real-time delivery uses SignalR with two hubs, `ChatHub` and `NotificationHub`. Services reach them through one interface, implemented by `RealTimeService`. Changing the push technology would not change the services that send messages.
 
 ## 7.8 Security Implementation
 
-This section covers three mechanisms. Their threat model is in §8.3, on authentication and session security.
+This section covers three mechanisms. Their threat model is in Section 8.3, on authentication and session security.
 
-**Instant session revocation.** A token is normally valid until it expires, so a disabled account would keep working for the rest of its lifetime. `SecurityStampMiddleware` reads a stamp claim from the token, compares it with the value stored for the user and returns 401 when they differ. The stamp is rotated on revocation, on account changes and at approval steps that change a member's standing. The cost is one database read per authenticated request, which was accepted in preference to a short-lived token with a window of exposure. No unit test instantiates the middleware; it is exercised through the authentication controller tests and the mobile session test.
+**Session revocation.** A token normally stays valid until it expires, so a disabled account would keep working until then. `SecurityStampMiddleware` compares a stamp in the token with the one stored for the user and returns 401 when they differ. The stamp changes on revocation, on account changes and at approval steps that change a member's standing. The stored value is kept in memory for 30 seconds, so the cost is at most one database read per user in that time. A save that changes the stamp clears the stored copy. Unit tests cover the middleware.
 
-**Refresh-token reuse detection.** Rotating a refresh token on every use does not by itself reveal theft, because either holder may redeem first. `TokenService` treats a token that matches an already revoked row as a replay, revokes every refresh token of that user and rotates the stamp, which also kills the access tokens already issued. Tests cover the replay, rotation and revoke-all paths.
+**Refresh-token reuse.** Replacing a refresh token on every use does not by itself reveal theft, because either holder may use it first. `TokenService` treats a token that has already been revoked as a replay. It then revokes every refresh token of that user and changes the stamp, which also ends the access tokens already issued. Tests cover the replay, rotation and revoke-all paths.
 
-**Step-up re-authentication.** A session valid for browsing should not be trusted to delete a user, change a role or alter a financial record without asking again. `RequireStepUpAttribute` checks a claim set when the user last re-confirmed their identity and returns 403 `STEP_UP_REQUIRED` when it is missing or expired. It guards 15 actions on six controllers. The time limit was cut from 30 days to 30 minutes after the security review of 29 August 2026. Unit tests cover the filter and two of the actions it protects.
+**Step-up re-authentication.** A session that is good enough for browsing should not be enough to delete a user, change a role or alter a financial record. `RequireStepUpAttribute` checks when the user last confirmed their identity and returns 403 `STEP_UP_REQUIRED` if that is missing or too old. It guards 75 actions in twelve controllers. The time limit was cut from 30 days to 30 minutes after the security review of 29 August 2026. Unit tests cover the filter and check that destructive actions carry it.
 
 ## 7.9 Document Generation
 
-One service, `IDCardService`, generates every printable member artefact: an ID card, a membership certificate and a PDF of each. It holds no state beyond the member record and the organisation configuration, so there is no card record to keep in step with the member. Each artefact comes as an inline image for preview on the web and mobile clients, or as a PDF for download.
+One service, `IDCardService`, produces the member ID card and the membership certificate, as an image for preview or a PDF for download. It draws each from the member record and the organisation settings.
 
-Each generated card or certificate first issues a credential. The service creates a 10-character code, retries on collision, stores an `IssuedCredential` row (member, type, code, time) and builds the verification URL from that code. An earlier card pointed its QR code at the membership number, which never expired, could not be revoked without renumbering the member and could be guessed from any other document. A new card now issues a new credential, so an old printout and a fresh one point at separate rows that can be revoked independently.
+An earlier card pointed its QR code at the membership number. That link never expired, could be guessed, and could not be revoked without renumbering the member. Each card or certificate now issues its own credential: a random 10-character code stored with the member, type, issue time and validity period. An old printout and a new one point at separate rows, so one can be revoked without the other.
 
-The verification endpoint is anonymous, since a person checking a printed card has no account. It rejects a code of the wrong length before touching the database, then returns only validity, name, tier, issue date and status. An unknown code gets a 404 and a revoked or expired one gets `Valid: false`, so a failed lookup tells the caller nothing more. An admin can revoke one credential, with a required reason. The page layout shared by the artefacts is not yet factored into one template.
+The verification page is public, because a person checking a printed card has no account. It is rate limited and rejects a code of the wrong length before reading the database. For a known code it returns only the validity, name, tier, issue date and status. An unknown code gets a 404. An administrator can revoke or reissue a credential and must give a reason. The page layout shared by the two documents is not yet a single template.
 
 ## 7.10 Constitution Publication Pipeline
 
-The application always serves the latest ratified constitution, and no page or stored link may pin a version. Publishing a new version is one command, a documentation-side Python script that reads the ratified PDF, extracts the text in the form the Angular reader parses, rewrites the seed file as a single active record and repoints the one fallback PDF path in the client.
+The application always serves the latest ratified constitution, and no page or stored link may fix a version. A new version is published with one command. A Python script reads the ratified PDF, extracts the text for the web reader, rewrites the seed file as one active record and updates the fallback PDF path, which is the only place in the client that names a version.
 
-Editing the seed file does not make a version live, because `EnsureCreated` does nothing on an existing database. `ConstitutionSeeder.SyncAsync` runs at every boot (the seeding strategy of §6.5.6). It matches by version, refreshes changed text, and marks versions no longer seeded as superseded without deleting them, because the version history panel and the amendment votes still point at them. An entry that only ever held placeholder text is removed outright.
+Editing the seed file does not change an existing database. `ConstitutionSeeder` therefore runs at every start, as part of the seeding strategy of Section 6.5.5. It matches records by version, updates changed text and marks older versions as superseded. It does not delete them, because the version history and the amendment votes still refer to them.
 
-The reader, the landing-page link, the version banner and the history panel all follow the active row. The fallback PDF path is the only version-bearing string left in application code.
-
-The publishing notes record three traps in the source PDFs. The cover page can carry a stale version label, so only the closing colophon is authoritative. The Google Docs export wraps styled runs in zero-width spaces that the script must interpret and not strip. A paragraph that crosses a page arrives as two blocks and must be rejoined. The v4.2 source also holds one defect of its own, a leftover editing instruction in Article V, Section C, item 6, which is transcribed as published because the script copies the ratified text and does not correct it.
+The source PDFs held three traps. The cover can carry an old version label, so the script trusts only the closing page. The Google Docs export puts zero-width spaces around styled text. A paragraph that crosses a page arrives in two pieces and must be rejoined. Version 4.2 also contains a leftover editing instruction in Article V, Section C, item 6. It is published as it stands, because the script copies the ratified text and does not correct it.
 
 ## 7.11 Third-Party Libraries: selection criteria
 
-Twenty-six distinct NuGet package references appear across `GHCAA.API`, `GHCAA.Application`,
-`GHCAA.Infrastructure` and `GHCAA.Export` (`grep -rh "PackageReference" ... | sort -u`, run against
-this tree). The web client's `package.json` lists 13 runtime dependencies; the mobile client's
-`pubspec.yaml` lists roughly 51 dependency entries once dev-only and transitive-only lines are
-included in the count. Most of these were adopted without a recorded comparison of alternatives. They are `QuestPDF` (2026.2.3) for PDF generation, `QRCoder` (1.8.0) for the verification codes of §7.9, `MailKit` (4.18.1) for outbound email, `ClosedXML` (0.105.1) for spreadsheet export, and `Dapper` (2.1.72) beside EF Core for the few read paths that suit a raw query better than LINQ. This chapter does not invent a reason for choices the repository does not document.
+The backend layers and the export tool use 25 NuGet packages, not counting the test project. The web client lists 14 runtime dependencies, and the mobile client lists 39 with 7 more for development. Most were adopted without a recorded comparison of alternatives, and this chapter does not invent one. Table 7.2 lists a selection.
 
-One removal is worth describing honestly; ADR-02 in §6.10 records the reason. `GHCAA.Infrastructure/DependencyInjection.cs` originally switched across three EF Core
-providers (SQLite, MySQL, PostgreSQL), but only the PostgreSQL migration tree
-(`Data/Migrations/PgSql/`) was ever complete, and nothing in the codebase actually called the MySQL
-path. The decision removed `Pomelo.EntityFrameworkCore.MySql` and its supporting classes
-(`MySqlApplicationDbContext`, `MySqlDesignTimeDbContextFactory`) entirely rather than leave a
-provider branch with no working migrations and no caller, and kept SQLite only as a fast,
-migration-free path for the test harness, not a deployment target. It is the one case in this
-repository where "why this library and not another" has a written answer rather than an inferred
-one.
+One decision does have a written reason, recorded as ADR-02 in Section 6.10. The backend once supported SQLite, MySQL and PostgreSQL, but only PostgreSQL ever had a complete set of migrations, and nothing used MySQL. The MySQL package and its classes were removed. SQLite was kept only as a fast database for tests.
 
 ## 7.12 Software Configuration Management
 
-As of 21 December 2026 the repository has nine local branches. They are `dev`, `preprod`,
-`release-1`, `release-2`, `release-3_b4_generic_N_refactor`, `release-4_white_paper`,
-`prepod-election-refactoring`, `preprod_ui` and `backup/2026-10-01-column-repair`. `dev-mobile` and
-`mobile_app` exist only on the remote. `dev` is named as the integration
-branch, but `preprod` (the branch this chapter was written from) is ahead of it and `dev` holds nothing that `preprod` lacks. Work lands on
-`preprod`, which deploys to the staging environment described in §10. The
-`release-N` branches are not conventional long-lived release trains. Their names
-(`release-3_b4_generic_N_refactor`, `release-4_white_paper`) read as snapshots taken before a
-specific piece of work, not as a version-numbered release policy. No tag-based release
-identification scheme is in force, and no change log file exists at
-the repository root.
+The repository has nine local branches. `dev` is named as the integration branch, but work lands on `preprod`, which deploys to the staging environment described in Chapter 10. `preprod` is ahead of `dev`, and `dev` holds nothing that `preprod` lacks. The `release` branches are snapshots taken before a large piece of work and do not follow a release policy. There are no version tags and no change log.
 
-Four GitHub Actions workflows enforce change control mechanically rather than by review policy
-alone: `ghcaa-ci-standard.yml` (dev/main/master), `ghcaa-ci-preprod.yml` (preprod), a mobile build
-workflow (`mobile_deployment.yml`) and a per-pull-request Postgres branch provisioner
-(`neon_workflow.yml`) that gives every PR its own disposable database rather than a shared one.
-A work tracker is the change-control ledger for this project (every planned or completed
-piece of work is an item with a status, not a separate issue tracker); §11 covers its structure and
-the effort model built on it, and this section does not repeat that.
+Change control is partly automatic. The workflows of Section 7.1 build and test each change on the main branches. Planned and completed work is kept in one tracker, where each item has a status. Chapter 11 covers the tracker and the effort model built on it.
 
-The single squashed `InitialBaseline` migration of §7.4 is also a configuration-management decision. It replaced a history of 31 incremental migrations with one file. The cost is that each past schema change can no longer be replayed step by step. The gain is a much smaller migration chain that applies faster. §6.3.2 gives the reasoning in more depth. Here it is enough to say the choice was deliberate and not a side effect of losing history.
+Merging the early migrations into one baseline, described in Section 7.4 on persistence, was also a configuration decision. The long history had begun to cause build time-outs. The cost is that the earlier schema changes can no longer be replayed one by one. The gain is a shorter chain that applies faster.
 
 ## 7.13 Notable Implementation Challenges and Their Resolution
 
-**Registration could commit a member row without ever sending the OTP that made the account usable.**
-`MemberService.RegisterAsync` (`GHCAA.Infrastructure/Services/MemberService.cs`, line 78) writes the
-new member, an initial payment record and a set of uploaded files across several `SaveChangesAsync`
-calls before the registration is complete. The hypothesis was that either of the two side effects that follow could throw partway through: sending the OTP (`_otp.GenerateAndSendOtpAsync`, line 290) or alerting admins over SignalR (`_realTimeService.SendAdminAlertAsync("NEW_REGISTRATION", ...)`, line 299). A mail provider outage or a disconnected hub would do it. Depending on where the write sat, the member row could be committed with no OTP ever sent, leaving an account nobody could verify. The evidence was in `MemberServiceTests.cs`:
-`RegisterAsync_WhenOtpSendFails_ShouldStillCommitRegistration` (line 352) and
-`RegisterAsync_WhenAdminAlertFails_ShouldStillCommitRegistration` (line 367) exist specifically to
-pin the resolution. The fix wraps the whole registration in one explicit transaction (`_db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken)`, line 80, committed at line 271). Both notification calls move to after the commit, outside the transaction. A failure in either one can no longer roll back a registration that already succeeded, and it can no longer leave a half-written member row. The database write and the two best-effort notifications no longer share a failure path. `docs/TODO.md` item 83.1 records this as done on 16
-September 2026; the file shows as modified in the current working tree, and this section describes
-that in-progress state, not a settled historical fact.
+**A slow email could undo a registration.** `MemberService.RegisterAsync` writes the member, the first payment and the uploaded files in one Serializable transaction. It also used to send the one-time password and alert the administrators inside that transaction. Both are calls to outside systems. A slow one held the transaction open, which made conflicts more likely and could pass PostgreSQL's limit for idle transactions. The commit then failed, and the registration was lost. The fix moved both calls to after the commit. Each now logs its own failure, so the member stays registered and can ask for the password again. Two tests, one for each call, make it fail and check that the registration is still saved.
 
-**A locked file on Windows could abort a mobile logout before it reached the sign-in screen.**
-`StorageService` (`GHCAA.Mobile/lib/core/storage/storage_service.dart`) wraps every
-`flutter_secure_storage` call the mobile app makes, including `clearAll()` (line 159), the method
-the logout flow on `dashboard_screen.dart` calls before navigating away. On Windows, the secure storage backend keeps its values in a DPAPI-encrypted file that the OS can briefly hold open. Deleting a key while that lock is held throws. `clearAll()` deleted each key directly, so one exception during logout skipped every delete after it. The navigation that should have followed never ran. The user stayed on the dashboard, behind what looked like a frozen tap. The fix is `_safeDelete` (line 117), a private helper that wraps every delete in its own
-try/catch, used at every call site in the file (the JWT key at line 69, the refresh token at line
-108, `clearAll()`'s two credential keys at lines 181-182). One locked file can now fail its own
-delete without blocking the ones after it or the navigation that follows. Because `StorageService`
-is the single wrapper every caller in the app already went through, the fix was contained to this
-one file rather than needing a change everywhere secure storage is used.
+**A locked file on Windows could stop a mobile logout.** On Windows, `flutter_secure_storage` keeps its values in an encrypted file that the operating system can hold open for a moment. Deleting a key at that moment throws an exception. `clearAll()` deleted the keys one after another, so one exception skipped the remaining deletes and the move to the sign-in screen. The user stayed on the dashboard and the button seemed to do nothing. The fix is a small helper, `_safeDelete`, that catches the failure of each delete separately.
 
 ## 7.14 Institution Profile Packs and White-Label Configuration
 
-Every string, seed row and asset described elsewhere in this chapter names Govt. Haraganga College
-by default, because the system was built for one association and had no reason to be otherwise until
-a second association asked what it would take to run the same codebase for a second one. The constraint
-that shaped the answer was not technical but organisational: the live deployment could not be
-touched. `ORG_PROFILE` was unset on every environment the system ran in when the work began, and any
-change whose correctness depended on someone remembering to set it first was rejected on that basis
-alone, not because it was hard to build.
+The system was built for one association, so its text, seed data and images name Govt. Haraganga College by default. A second association then asked what running the same code would take. The college's test deployment could not be disturbed. `ORG_PROFILE` was unset on every environment when the work began, so any change that relied on someone setting it first was rejected.
 
-The mechanism is a profile pack: a folder under `profiles/<name>/` (`profiles/ghc/`,
-`profiles/default/`) holding `org-config.json`, an institution's own seed data, static page text and
-image assets. `IInstitutionProfileProvider` reads the `ORG_PROFILE` environment variable at boot,
-resolves it to a folder, and falls back file by file to `profiles/default/` for anything the named
-profile does not supply. This extends, and does not replace, the defaulting rule that the `Path.Combine`-based seed resolution already used. The first version kept the hardcoded
-values as the fallback, so an unset `ORG_PROFILE` behaved exactly as before. Task 62.6b removed that
-code. `OrgConfigService.BuildDefaults()` now returns the pack's `org-config.json` in every case, and
-an unset `ORG_PROFILE` stops the application at boot with a message naming the variable, because a
-silent fall back to the neutral sample pack would rebrand a live association. The constraint is now
-met by failing loudly rather than by preserving the old path. `OrgConfigGoldenSnapshotTests` compares
-the `profiles/ghc/` output with a snapshot taken on 4 September 2026, while the values were still
-hardcoded, so a dropped locale or renamed key in the pack fails the build. The same pack also
-supplies the ASP.NET Core data-protection application name, the Angular boot-time branding fallback
-and the Flutter mobile application identifier. Each protects something that breaks if it
-changes under a live deployment: session cookies, first paint before the API responds, and the
-published app's store listing.
+**The profile pack.** A pack is a folder, `profiles/<name>/`, that holds an institution's settings, seed data, page text and images. The application reads `ORG_PROFILE` at start and opens that folder. Any file the pack lacks comes from `profiles/default/`. In the first version an unset `ORG_PROFILE` kept the old built-in values. Those values were later removed, and an unset variable now stops the application with a message that names it. Falling back silently to the sample pack would have rebranded the college's site. A test compares the college's pack with a snapshot taken on 4 September 2026, while the values were still in the code, so a lost or renamed setting fails the build. The pack also supplies the name that protects session cookies and the mobile application identifier, because changing either would break an existing deployment.
 
-Seed data required a second decision. A classification
-grades every seed file as structural (every institution needs the same rows),
-shared-shape (every institution needs a row here, but not this one's) or historical (an empty table
-is the only correct starting state for a new institution). Moving the third class out of
-`Data/Seed/` and into `profiles/ghc/demo-data/` exposed two latent defects that had never been
-visible, because the data being moved had always been present in the fallback path
-both defects shared. First, `ApplicationDbContext.LoadSeed` decided whether it was safe to read a profile pack by checking if the EF Core design-time tooling assembly was loaded into the process. That is also true for an ordinary test run, because the API project references that package for its migration tooling. Second, the project file that copies seed fixtures into the test build output had never listed the `Data/Seed/Visual/` subfolder. Between
-them, every affected integration test had silently read the pre-migration seed file instead
-of the intended fixtures for as long as either defect existed. Nobody noticed, because the fixture and
-the real data it stood in for satisfied the same foreign keys. Replacing the assembly-scan
-check with the framework's own `EF.IsDesignTime` flag and adding the missing copy rule fixed both.
-The full backend suite (2,343 tests on 21 December 2026) is the evidence that nothing else depended on the accidental
-behaviour.
+**Seed data.** Each seed file was graded as needed by every institution, needed in the same shape but with different content, or belonging to this college only. Moving the third group into the college's pack exposed two old faults. The code that decided whether to read a pack mistook a test run for a migration run, and the test project did not copy one folder of test data. The affected tests had been reading the real seed file in place of the test data, and nobody noticed because both satisfied the same foreign keys. Both faults were fixed, and the full backend suite passed afterwards (2,343 tests on 21 December 2026).
 
-Two build-time generators keep the web and mobile clients tied to the same pack, not to a
-second, hand-copied one. `GHCAA.Web/scripts/apply-brand.mjs` rewrites `index.html`, the sitemap and
-the favicon set from the active profile before `ng build` runs, and
-`GHCAA.Mobile/tool/apply_profile.dart` does the equivalent for the Android manifest label, the iOS
-display name, and the launcher-icon/splash-screen generation inputs. Both are idempotent against the
-GHC profile, so running them changes nothing observable in the current build. This was verified
-by diffing their output against the committed files. A brand lint script
-scans the three client codebases for the literal strings this work package removed and reports any
-that return. It is warn-only for now. It cannot fail a build until an acceptance test proves that a
-`default`-profile build is clean.
+**The clients.** Two scripts apply the same pack to the clients before a build: `apply-brand.mjs` for the web and `apply_profile.dart` for the Android and iOS names, icons and splash screens. Running them with the college's pack changes nothing in the committed files. A third script searches the clients for college names that have returned to the code. It only warns, and no workflow runs it yet.
 
-A later piece of work added the second layer the framework needed to be useful outside the GHC
-deployment. `profiles/default/demo-data/` holds a
-minimal but fully relational sample dataset (members, users, an EC history, news items, gallery
-entries, financials and membership dues). It exercises every foreign-key path in the schema
-and imports no real alumni record. `InstitutionDataSeeder`, called from `DatabaseBootstrapperExtensions`, loads the active
-profile's pack into any empty table on every boot. With `ORG_PROFILE=default`, a clean `dotnet run` in
-development reaches a usable state without any manual SQL. A companion `profiles/default/constitution.json`
-provides a placeholder constitution for the same reason: the `ConstitutionSeeder` would abort
-otherwise, because it enforces the always-latest invariant regardless of profile.
+**The sample pack.** `profiles/default/` holds a small, complete set of invented data with members, committee history, news, finances and a placeholder constitution. `InstitutionDataSeeder` loads a pack into empty tables only. With `ORG_PROFILE=default`, a new development copy starts in a usable state without manual SQL. Tests check the seed files of both packs: every field name must match the entity it loads into, and no file path may be a leftover placeholder.
 
-One path-resolution defect surfaced during this work: `ResolveProfilePackPath` had been matching
-file names by exact string, so a file stored as `ec_history.json` would not be found when the pack
-referenced it as `ec-history.json` (or vice versa). The fix normalises both the stored name and the
-lookup key to canonical low-dash delimiters before comparing, with a secondary hyphen-normalised pass, so the resolver
-is now format-agnostic. The change is covered by the `SeedDataIntegrityTests` suite, which was
-extended in the same work package to validate both the `ghc` and `default` profile packs: every
-referenced file must exist, every JSON document must parse, and every foreign-key reference within
-the pack must resolve against the schema; run for both profiles on every CI execution.
-
-What this work package does not close is recorded here and not hidden. 631 real alumni records, with their password hashes and payment history, are written as literal values into eight already-committed EF Core migrations. They are not only in the seed files this section describes moving. A second institution's database would therefore still not start empty until that separate problem is resolved. The onboarding notes state this plainly to whoever deploys
-the system next, rather than letting a profile pack's existence imply a safety the migration chain
-does not yet provide.
+**What remains open.** The baseline migration still contains 631 real alumni records, with their password hashes and payment history. A second institution's database would therefore not start empty, whatever its profile pack holds. The onboarding notes say so to whoever deploys the system next.
 
 ## 7.15 Summary
 
-The nine projects described in this chapter split cleanly by responsibility (domain, application
-interfaces, infrastructure implementations, API, two client front ends, and three small
-single-purpose helpers) but the enforcement of that split is uneven. Nullable reference types are
-on in the three backend layers that matter most for correctness; nothing stops a warning from being
-ignored, and no analyzer beyond `NUnit.Analyzers` runs across the solution. The web client checks
-types but not lint rules; the mobile client is the only place `flutter analyze` runs against a real
-rule set at build time. A pair of closed work-package items left a durable mark on
-how the code is written rather than just what it does: the transaction-and-notification-ordering
-fix in `MemberService.RegisterAsync` (§7.13) and the per-call error isolation added to
-`StorageService` (§7.13) both replaced an implicit assumption (that a secondary side effect cannot
-fail in a way that matters) with an explicit one. The institution-profile-pack mechanism (§7.14)
-and the security middleware (§7.8) are the two areas of this codebase with the most deliberate
-design behind them, both driven by a constraint that could not be worked around: a live deployment
-that could not be touched, and an authentication surface that had to survive a stolen token. Chapter
-6 covers the architecture these choices sit inside; Chapter 9 covers how the resulting system was
-verified.
+The nine folders divide the system by responsibility, but its standards are enforced unevenly. C# formatting is checked on every change and compiler warnings are not. The web client is checked for types and not for style. The mobile client is checked against a standard rule set. The two problems in Section 7.13 had the same cause: code that assumed a secondary step could not fail. Two parts took the most design effort, the profile packs and the session controls. The first had to leave an existing deployment untouched, and the second had to survive a stolen token. Chapter 6 covers the architecture behind these choices, and Chapter 9 covers how the system was verified.
 
 ## Figures and Tables
 
-Table 7.2 lists a representative sample of the dependencies named across §7.9 and §7.11; the full
-backend package list is in the four `.csproj` files under
-`GHCAA.API`, `GHCAA.Application`, `GHCAA.Infrastructure` and `GHCAA.Export`, the full web list in
-`GHCAA.Web/package.json`, and the full mobile list in `GHCAA.Mobile/pubspec.yaml`. "Alternative
-considered" is left blank except where a repository record documents one.
+The last column of Table 7.2 is filled only where the repository records an alternative.
 
 ### Table 7.2 — Selected third-party dependencies
 
 | Library | Version | Purpose | Alternative considered |
 |---|---|---|---|
 | QuestPDF | 2026.2.3 | ID card, certificate and financial document PDFs (§7.9) | None recorded |
-| QRCoder | 1.8.0 | Verification QR codes embedded in ID cards and certificates (§7.9) | None recorded |
-| Npgsql.EntityFrameworkCore.PostgreSQL | 9.0.4 | Production database provider | Pomelo MySQL provider — removed, ADR-02 |
-| Microsoft.EntityFrameworkCore.Sqlite | 9.0.20 | Test/dev database provider only | — |
+| QRCoder | 1.8.0 | Verification QR codes on ID cards and certificates (§7.9) | None recorded |
+| Npgsql.EntityFrameworkCore.PostgreSQL | 11.0.0 | Production database provider | Pomelo MySQL provider — removed, ADR-02 |
+| Microsoft.EntityFrameworkCore.Sqlite | 11.0.1 | Test database provider only | — |
 | MailKit | 4.18.1 | Outbound email (OTP, notifications) | None recorded |
 | ClosedXML | 0.105.1 | Spreadsheet export | None recorded |
+| Dapper | 2.1.72 | Raw queries in the export tool only | None recorded |
 | @microsoft/signalr | ^10.0.0 | Web client hub connections (§7.7) | None recorded |
-| flutter_secure_storage | ^10.3.2 | Mobile token/credential storage (§7.13) | None recorded |
+| flutter_secure_storage | ^10.3.2 | Mobile token storage (§7.13) | None recorded |

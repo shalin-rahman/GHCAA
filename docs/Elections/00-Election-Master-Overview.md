@@ -131,6 +131,10 @@ safeguard applies.
 14. **A nomination cannot be accepted without the candidate's own written consent.** The
     consent time is stored and shown to the official deciding. Accepting without it is refused with
     a 409 and the code `consent-missing`; rejecting still works.
+    For President, General Secretary and Treasurer the official also has to tick the founding-member
+    item of the checklist, unless the candidate is a Founding Member. Accepting without it is
+    refused with the code `founding-check-missing`. The tick records that the Commission checked the
+    rule in Article IV of the Constitution, including its transition clause.
 
 ### Stage D — Withdrawal and the candidate list
 

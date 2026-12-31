@@ -44,6 +44,10 @@ namespace GHCAA.Application.Interfaces
         Task<IEnumerable<Constitution>> GetConstitutionHistoryAsync(CancellationToken cancellationToken = default);
         Task<bool> CreateConstitutionVersionAsync(string version, string content, string changeSummary, CancellationToken cancellationToken = default);
         Task<bool> ActivateConstitutionAsync(int id, CancellationToken cancellationToken = default);
-        Task<bool> VoteOnConstitutionAsync(int constitutionId, int memberId, bool isFor, string? comments, CancellationToken cancellationToken = default);
+        Task<AmendmentVoteOutcome> VoteOnConstitutionAsync(int constitutionId, int memberId, bool isFor, string? comments, CancellationToken cancellationToken = default);
+        Task<AmendmentProposalDto> OpenAmendmentAsync(OpenAmendmentRequest request, CancellationToken cancellationToken = default);
+        Task<IReadOnlyList<AmendmentProposalDto>> GetAmendmentsAsync(CancellationToken cancellationToken = default);
+        Task<AmendmentTallyDto?> GetAmendmentTallyAsync(int id, CancellationToken cancellationToken = default);
+        Task<QuorumDto?> GetQuorumAsync(int periodId, CancellationToken cancellationToken = default);
     }
 }

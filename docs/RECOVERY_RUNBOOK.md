@@ -49,15 +49,43 @@ this needs a human decision about the migration itself, not another automated re
 
 ## Scenario 2 — data loss (a table, or the whole database, is gone or corrupted)
 
-**What this repo documents, plainly:** `RENDER_DEPLOYMENT.md` names the database as **Neon Postgres**
-and describes how to provision it, connect to it, and branch it per pull request
-(`.github/workflows/neon_workflow.yml`). Preprod moved from Render Postgres to Neon on 2026-07-27. The repo
-does not document any backup schedule, point-in-time recovery process or restore procedure for the
-Neon database. (`docs/deploy_conn_Info.txt`, gitignored, still holds the old Render Postgres
-connection string, which nothing uses.) **No backup/restore capability for this platform's database is
-documented anywhere in this repo.** Treat that as the current true state, not an oversight to explain
-around — an operator facing real data loss should check the Neon console and Neon's own plan-level
-documentation directly, rather than assume a capability this repo has never described.
+The database is Neon Postgres (see `RENDER_DEPLOYMENT.md`). `scripts/db_backup.py` takes a dump of it
+and tests that the dump restores. **No daily run is scheduled yet**, so the newest dump is only as
+fresh as the last time someone ran the script. Setting the schedule is the owner's step. Neon may also
+keep its own history, depending on the plan; check the Neon console.
+
+### Take a backup
+
+Set `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER` and `PGPASSWORD` to the direct address of the Neon
+database, not the pooled one, then run:
+
+    python scripts/db_backup.py backup --out D:/ghcaa-backups --keep 30
+
+It writes a dump and a file of row counts, and keeps the newest 30. A dump holds personal data, so keep
+the folder outside the repo on an encrypted disk. For a daily backup, run the same command from Windows
+Task Scheduler or cron.
+
+### Test a backup
+
+    python scripts/db_backup.py drill D:/ghcaa-backups/<file>.dump
+
+It restores the dump into a scratch database on this machine, compares the row count of every table and
+drops the scratch database. Do this once a quarter and add a row here.
+
+| Date | Source | Tables | Rows | Restore time | Result |
+|---|---|---|---|---|---|
+| 31-12-2026 | Local development database | 95 | 7,811 | 1.9 s | Passed |
+
+### Restore after a real loss
+
+1. Stop the API so nothing writes during the restore.
+2. Run `drill` on the newest dump to be sure it is good.
+3. Create a new, empty Neon database. Do not restore over the damaged one; it may still hold rows worth
+   keeping.
+4. Run `pg_restore --no-owner --no-privileges --exit-on-error -d <new database> <file>.dump`.
+5. Point the connection string on Render at the new database and start the API. Startup applies any
+   migration newer than the dump.
+6. Tell members what was lost between the dump and the failure.
 
 What can be recovered without a database backup:
 
@@ -72,17 +100,13 @@ What can be recovered without a database backup:
   (`ProtectedSuperAdminSeeder`, see `docs/adr/0003-protected-super-admin-list.md`), not from a
   database row.
 
-What cannot be recovered without a database backup, because nothing in this repo produces one:
+What cannot be recovered without a dump:
 
 - Every member record, financial ledger entry, governance vote, gallery upload row, forum post, and
   anything else a person entered through the running application since the schema was last empty.
 
-If a real backup/restore capability exists on the Neon account (a paid-tier feature, a
-manually configured export, anything set up outside this repo), record it here and in
-`RENDER_DEPLOYMENT.md` as soon as it exists, with the actual steps to invoke it. Until then, the
-honest operator action on real data loss is: rebuild the empty schema per Scenario 1, accept that
-application data since the last point this repo can prove was backed up is gone, and raise getting an
-actual backup policy in place as its own item in `docs/TODO.md`.
+If there is no usable dump, rebuild the empty schema as in Scenario 1 (a failed migration), and accept
+that the data entered through the application is gone.
 
 ## Scenario 3 — uploaded files (photos, documents) are gone
 

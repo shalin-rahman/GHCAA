@@ -169,7 +169,7 @@ void main() {
 
   // FR-01. The profile screen shows the server's reason, so it has to reach the caller.
   group('updateProfile', () {
-    test('returns true when the profile saves', () async {
+    test('FR-48: returns true when the profile saves', () async {
       final ok = await container.read(authServiceProvider).updateProfile({'nid': '9876543210'});
       expect(ok, isTrue);
     });

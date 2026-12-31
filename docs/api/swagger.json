@@ -484,6 +484,25 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReactivateMemberRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReactivateMemberRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReactivateMemberRequest"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -1968,6 +1987,83 @@
             }
           }
         },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/admin/governance/amendments": {
+      "post": {
+        "tags": [
+          "AdminGovernance"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenAmendmentRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenAmendmentRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenAmendmentRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/admin/governance/amendments/{id}/tally": {
+      "get": {
+        "tags": [
+          "AdminGovernance"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/admin/governance/periods/{id}/quorum": {
+      "get": {
+        "tags": [
+          "AdminGovernance"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK"
@@ -5227,6 +5323,75 @@
         }
       }
     },
+    "/api/elections/{id}/voter-roll": {
+      "get": {
+        "tags": [
+          "Elections"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/VoterRollEntryDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/VoterRollEntryDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/VoterRollEntryDto"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/elections/{id}/nominations": {
       "get": {
         "tags": [
@@ -7349,8 +7514,8 @@
         }
       }
     },
-    "/api/ledger/{id}": {
-      "put": {
+    "/api/ledger/{id}/reverse": {
+      "post": {
         "tags": [
           "FinancialLedger"
         ],
@@ -7369,42 +7534,21 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/FinancialRecord"
+                "$ref": "#/components/schemas/ReverseLedgerRecordDto"
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/FinancialRecord"
+                "$ref": "#/components/schemas/ReverseLedgerRecordDto"
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/FinancialRecord"
+                "$ref": "#/components/schemas/ReverseLedgerRecordDto"
               }
             }
           }
         },
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        }
-      },
-      "delete": {
-        "tags": [
-          "FinancialLedger"
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int32"
-            }
-          }
-        ],
         "responses": {
           "200": {
             "description": "OK"
@@ -7559,43 +7703,6 @@
             }
           }
         },
-        "responses": {
-          "200": {
-            "description": "OK"
-          }
-        }
-      }
-    },
-    "/api/financials/update-status/{id}": {
-      "patch": {
-        "tags": [
-          "Financials"
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "integer",
-              "format": "int32"
-            }
-          },
-          {
-            "name": "status",
-            "in": "query",
-            "schema": {
-              "$ref": "#/components/schemas/PaymentStatus"
-            }
-          },
-          {
-            "name": "notes",
-            "in": "query",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
         "responses": {
           "200": {
             "description": "OK"
@@ -9101,6 +9208,18 @@
       }
     },
     "/api/governance/constitution/history": {
+      "get": {
+        "tags": [
+          "Governance"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/governance/amendments": {
       "get": {
         "tags": [
           "Governance"
@@ -13808,6 +13927,13 @@
         },
         "additionalProperties": false
       },
+      "AmendmentRoute": {
+        "enum": [
+          "ExecutiveCommittee",
+          "MemberPetition"
+        ],
+        "type": "string"
+      },
       "AppointDto": {
         "type": "object",
         "properties": {
@@ -16780,6 +16906,16 @@
             "type": "integer",
             "format": "int32"
           },
+          "paymentHistoryId": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
+          "reversesRecordId": {
+            "type": "integer",
+            "format": "int32",
+            "nullable": true
+          },
           "updatedAt": {
             "type": "string",
             "format": "date-time",
@@ -17534,6 +17670,50 @@
         },
         "additionalProperties": false
       },
+      "OpenAmendmentRequest": {
+        "required": [
+          "changeSummary",
+          "circulatedOn",
+          "content",
+          "route",
+          "version",
+          "votingClosesOn",
+          "votingOpensOn"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "maxLength": 50,
+            "minLength": 1,
+            "type": "string"
+          },
+          "content": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "changeSummary": {
+            "maxLength": 1000,
+            "minLength": 3,
+            "type": "string"
+          },
+          "route": {
+            "$ref": "#/components/schemas/AmendmentRoute"
+          },
+          "circulatedOn": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "votingOpensOn": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "votingClosesOn": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
       "OpenElectionRulesUnlockRequest": {
         "type": "object",
         "properties": {
@@ -18210,6 +18390,20 @@
         },
         "additionalProperties": false
       },
+      "ReactivateMemberRequest": {
+        "required": [
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "reason": {
+            "maxLength": 500,
+            "minLength": 3,
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
       "RecordConsentRequest": {
         "required": [
           "consentAt"
@@ -18487,6 +18681,20 @@
           "note": {
             "type": "string",
             "nullable": true
+          }
+        },
+        "additionalProperties": false
+      },
+      "ReverseLedgerRecordDto": {
+        "required": [
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "reason": {
+            "maxLength": 400,
+            "minLength": 3,
+            "type": "string"
           }
         },
         "additionalProperties": false
@@ -19822,6 +20030,31 @@
             "minLength": 1,
             "pattern": "^\\d{6}$",
             "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "VoterRollEntryDto": {
+        "type": "object",
+        "properties": {
+          "membershipNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "fullName": {
+            "type": "string",
+            "nullable": true
+          },
+          "isEligible": {
+            "type": "boolean"
+          },
+          "ineligibilityReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "frozenAt": {
+            "type": "string",
+            "format": "date-time"
           }
         },
         "additionalProperties": false

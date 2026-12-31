@@ -46,6 +46,8 @@ export const ELECTION_RULES_UNLOCK = { DEFAULT_MINUTES: 30, MAX_MINUTES: 60, REA
 export const ELECTION_APPOINTMENT_REASON_MAX = 400;
 // Matches Constants.PaymentReview on the API.
 export const PAYMENT_REJECT_REASON = { MIN_VISIBLE: 3, MAX: 500 } as const;
+// Matches LedgerReversalDto on the API.
+export const LEDGER_REVERSAL_REASON = { MIN_VISIBLE: 3, MAX: 400 } as const;
 
 // Same text as Constants.EventCancellation.RefundCaution on the API (84.80).
 export const EVENT_REFUND_CAUTION = 'Any refund depends on approval by the authority. If the refund is not approved, the amount will not be returned.';
@@ -692,10 +694,11 @@ export const API_ENDPOINTS = {
         UPDATES: '/api/networking/updates'
     },
     // Public governance surface. Distinct from ADMIN.GOVERNANCE ('/api/admin/governance') —
-    // all are [AllowAnonymous] on GovernanceController except VOTE, which needs a member login.
+    // all are [AllowAnonymous] on GovernanceController except AMENDMENTS and VOTE, which need a member login.
     GOVERNANCE: {
         CONSTITUTION: '/api/governance/constitution',
         CONSTITUTION_HISTORY: '/api/governance/constitution/history',
+        AMENDMENTS: '/api/governance/amendments',
         CONSTITUTION_VOTE: (id: number) => `/api/governance/constitution/${id}/vote`,
         POSITIONS: '/api/governance/positions'
     },
@@ -737,6 +740,7 @@ export const API_ENDPOINTS = {
         PHASE: (id: number) => `/api/elections/${id}/phase`,
         FREEZE_VOTER_ROLL: (id: number) => `/api/elections/${id}/voter-roll/freeze`,
         UNFREEZE_VOTER_ROLL: (id: number) => `/api/elections/${id}/voter-roll/unfreeze`,
+        VOTER_ROLL: (id: number) => `/api/elections/${id}/voter-roll`,
         COUNT: (id: number) => `/api/elections/${id}/count`,
         DECLARE: (id: number) => `/api/elections/${id}/declare`,
         KEY_DESTROYED: (id: number) => `/api/elections/${id}/key-destroyed`,
@@ -811,6 +815,11 @@ export const API_ENDPOINTS = {
         CONSENT_SAVED: 'Consent time saved.',
         CONSENT_MISSING: 'No consent recorded',
         SCRUTINY_CHECKS_TITLE: 'Scrutiny checklist',
+        SCRUTINY_FAILED: 'Failed to record the scrutiny decision.',
+        SCRUTINY_REFUSALS: {
+            'consent-missing': 'The nominee has not recorded consent yet.',
+            'founding-check-missing': 'This position is reserved for Founding Members. Tick the Founding member item on the checklist if the rule is met.'
+        } as Partial<Record<string, string>>,
         RECOUNTS_TITLE: 'Recount requests',
         RECOUNTS_EMPTY: 'No recount requests.',
         RECOUNT_SEAT_LABEL: 'Position',

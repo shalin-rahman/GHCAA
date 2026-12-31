@@ -125,6 +125,11 @@ class ElectionConstants {
   static const String consentSaved = 'Consent time saved.';
   static const String consentMissing = 'No consent recorded';
   static const String scrutinyChecksTitle = 'Scrutiny checklist';
+  static const Map<String, String> scrutinyRefusals = {
+    'consent-missing': 'The nominee has not recorded consent yet.',
+    'founding-check-missing':
+        'This position is reserved for Founding Members. Tick the Founding member item on the checklist if the rule is met.',
+  };
   static const String recountsTitle = 'Recount requests';
   static const String recountsEmpty = 'No recount requests.';
   static const String recountSeatLabel = 'Position';

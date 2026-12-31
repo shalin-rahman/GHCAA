@@ -17,6 +17,7 @@ import { PaginationComponent } from '../../common/pagination/pagination.componen
 import { PageHeaderComponent } from '../../common/page-header/page-header.component';
 import { SearchBarComponent } from '../../common/search-bar/search-bar.component';
 import { ExportUtil } from '../../core/utils/export.util';
+import { serverErrorMessage } from '../../core/utils/http.util';
 import { validateUploadFile } from '../../core/utils/file-validation.util';
 import { LoadingPanelComponent } from '../../common/loading-panel/loading-panel';
 import { toWireDate, toDisplayDate } from '../../core/utils/date.util';
@@ -541,8 +542,8 @@ export class AdminMembers implements OnInit {
           this.finalizeSave();
         }
       },
-      error: () => {
-        this.notify.error('Update failed.');
+      error: err => {
+        this.notify.error(serverErrorMessage(err, 'Update failed.'));
         this.submitting.set(false);
       }
     });

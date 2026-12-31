@@ -6,6 +6,7 @@ import { FinancialService, PendingPayment } from '../../core/services/financial.
 import { NotificationService } from '../../core/services/notification.service';
 import { ConfirmDialogService } from '../../core/services/confirm-dialog.service';
 import { PAYMENT_REJECT_REASON } from '../../core/constants/app.constants';
+import { visibleLength } from '../../core/utils/text.util';
 import { serverErrorMessage } from '../../core/utils/http.util';
 import { formatCurrencyAmount } from '../../core/utils/currency.util';
 import { OrgConfigService } from '../../core/services/org-config.service';
@@ -14,12 +15,6 @@ import { AppCurrencyPipe } from '../../core/pipes/app-currency.pipe';
 import { LoadingPanelComponent } from '../../common/loading-panel/loading-panel';
 import { PageHeaderComponent } from '../../common/page-header/page-header.component';
 import { ModalHeaderComponent } from '../../common/modal-header/modal-header.component';
-
-// Whitespace and control or format characters do not count. A little stricter than the API, which
-// still counts zero-width characters.
-export function visibleLength(text: string): number {
-  return text.trim().replace(/[\s\p{C}]/gu, '').length;
-}
 
 const PROOF_URL_LIFETIME_MS = 30_000;
 

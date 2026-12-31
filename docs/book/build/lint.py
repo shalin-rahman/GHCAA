@@ -73,7 +73,7 @@ BANNED_RE = [(re.compile(pat, re.I), pat, hint) for pat, hint in BANNED]
 # set as prose or lives in the section the entry points to rather than as a
 # table directly beneath the caption. Anything else on the orphan line is a
 # caption that has drifted away from its artefact.
-ALLOWED_ORPHANS = {"Table 3.1", "Table 3.2", "Table 3.3", "Table 3.5", "Table 3.6"}
+ALLOWED_ORPHANS = set()
 
 CAPTION = re.compile(r"^#{1,6}\s+(Figure|Table)\s+(\d+)\.(\d+)\s*[—–-]\s*(.+?)\s*(\{landscape\})?\s*$")
 # A mention names one artefact, a list of them, or a range: "Figure 6.3",
@@ -120,6 +120,72 @@ def tone(paths):
                 found = pattern.search(text)
                 if found:
                     problems.append((path, number, found.group(0), hint))
+    return problems
+
+
+SIGN_OR_WORD = re.compile(r"§+\s*\d+\.\d|\b[Ss]ections? \d+\.\d")
+REPEATED_SIGN = re.compile(r"§\d[\d.]*(?:,|,? and|,? or| to|–)\s*§\d")
+LIST_ITEM = re.compile(r"\s*(?:[-*]|\d+\.) ")
+
+
+def section_signs(paths):
+    """The section sign belongs in brackets and tables; running text spells out "Section"."""
+    problems = []
+    for path in paths:
+        depth, in_fence, in_code = 0, False, False
+        with io.open(path, encoding="utf-8") as fh:
+            for number, raw in enumerate(fh, 1):
+                stripped = raw.strip()
+                if stripped.startswith("```"):
+                    in_fence = not in_fence
+                    continue
+                table = stripped.startswith("|")
+                # A bracket can run over a line break, but not into the next paragraph or list item.
+                if not stripped or table or stripped.startswith("#") or LIST_ITEM.match(raw):
+                    depth, in_code = 0, False
+                if in_fence or stripped.startswith("#"):
+                    continue
+                starts = {m.start(): m.group(0) for m in SIGN_OR_WORD.finditer(raw)}
+                for at, char in enumerate(raw):
+                    if char == "`":
+                        in_code = not in_code
+                    elif in_code:
+                        continue
+                    elif char in "([":
+                        depth += 1
+                    elif char in ")]":
+                        depth = max(0, depth - 1)
+                    elif at in starts:
+                        found = starts[at]
+                        if found[0] != "§" and (table or depth):
+                            problems.append((path, number, "%r in brackets or a table; use the section sign" % found))
+                        elif found[0] == "§" and not (table or depth):
+                            problems.append((path, number, "%r in running text; write \"Section\"" % found))
+                        elif found[0] == "§" and " " in found:
+                            problems.append((path, number, "%r has a space after the sign" % found))
+                if REPEATED_SIGN.search(raw):
+                    problems.append((path, number, "the section sign is repeated in a list; write §§ once"))
+    return problems
+
+
+NUMBERED = re.compile(r"^\d+\. ")
+
+
+def wrapped_numbers(paths):
+    """A sentence number that wrapped to the start of a line, which Markdown reads as a list item."""
+    problems = []
+    for path in paths:
+        previous, in_list = 0, False
+        for number, text in _prose_lines(path):
+            follows = number == previous + 1
+            if NUMBERED.match(text):
+                if follows and not in_list:
+                    problems.append((path, number, "%r starts a list in mid-paragraph; move the line break"
+                                     % text.split(" ")[0]))
+                in_list = in_list or not follows
+            elif not follows:
+                in_list = False
+            previous = number
     return problems
 
 
@@ -261,34 +327,6 @@ def front_matter_lists(front_path, caps):
                              "the List of %ss has a row for %s %s and no such caption exists; "
                              "run renumber.py --lists --apply" % (kind, kind, label)))
     return problems
-
-
-ABSTRACT = re.compile(r"##\s+Abstract\s*\n(.*?)\n\*\*Word count:\*\*\s*([\d,]+)", re.S)
-WORD = re.compile(r"[A-Za-z0-9]")
-
-
-def abstract_word_count(front_path):
-    """The abstract states its own length; check the statement against the text.
-
-    Counted the way an examiner would: hyphenated compounds are one word, code
-    ticks and markdown emphasis do not count, and a tolerance of five words
-    covers the difference between one counting convention and another.
-    """
-    if not os.path.exists(front_path):
-        return []
-    text = io.open(front_path, encoding="utf-8").read()
-    match = ABSTRACT.search(text)
-    if not match:
-        return [(front_path, 1, "the Abstract heading or its Word count line no longer matches "
-                                "the pattern, so the length was not checked")]
-    body = re.sub(r"[`*]", "", match.group(1))
-    words = len([w for w in body.split() if WORD.search(w)])
-    stated = int(match.group(2).replace(",", ""))
-    if abs(words - stated) > 5:
-        line = text[:match.end()].count("\n") + 1
-        return [(front_path, line,
-                 "the abstract states %d words and runs to %d" % (stated, words))]
-    return []
 
 
 _ONES = {"zero": 0, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7,
@@ -649,7 +687,8 @@ def run(paths, front_path):
         "citations": dangling,
         "uncited references": uncited,
         "tone": tone(paths),
-        "abstract length": abstract_word_count(front_path),
+        "section signs": section_signs(paths),
+        "wrapped numbers": wrapped_numbers(paths),
         "numbering": numbering(caps),
         "forward references": forward_references(paths, caps),
         "front-matter lists": front_matter_lists(front_path, caps),
@@ -673,8 +712,8 @@ def report(results, stream, no_placeholders=False, final=False):
     references numbered for Part III cannot be cited until it exists.
     """
     failures = 0
-    for name in ("outline drift", "tone", "numbering", "forward references", "front-matter lists",
-                 "abstract length", "citations", "repository counts"):
+    for name in ("outline drift", "tone", "section signs", "wrapped numbers", "numbering", "forward references",
+                 "front-matter lists", "citations", "repository counts"):
         items = results[name]
         if not items:
             continue

@@ -69,12 +69,12 @@ namespace GHCAA.Tests.Integration
         [Category("NFR-S3")]
         public async Task LoginRoute_AfterExceedingAuthLimit_Returns429WithRateLimitedCode()
         {
-            // Production env keeps the real Auth policy limit (10/min), so 11 bogus logins
-            // is enough to trip it — no need for the Development 500/min ceiling.
+            // Production env keeps the real sign-in limit of 5 a minute.
             HttpResponseMessage? last = null;
-            for (var i = 0; i < 11; i++)
+            for (var i = 0; i < 6; i++)
             {
                 last = await _client.PostAsJsonAsync("/api/auth/login", new { Username = "no-such-user", Password = "wrong-password" });
+                if (i < 5) last.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
             }
 
             last!.StatusCode.Should().Be(HttpStatusCode.TooManyRequests);

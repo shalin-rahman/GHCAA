@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'api_client.dart';
+import 'api_exception.dart';
 
 final governanceApiProvider = Provider<GovernanceApi>((ref) {
   final dio = ref.read(dioProvider);
@@ -39,17 +40,28 @@ class GovernanceApi {
     return response.data;
   }
  
-  Future<bool> voteOnAmendment(int constitutionId, bool isFor, {String? comments}) async {
+  // Needs a member login. Each row carries votingOpensOn and votingClosesOn in UTC.
+  Future<List<dynamic>> getAmendments() async {
+    final response = await _dio.get('/governance/amendments');
+    return response.data as List<dynamic>;
+  }
+
+  /// Null when the vote is recorded, otherwise the reason to show the member.
+  Future<String?> voteOnAmendment(int proposalId, bool isFor, {String? comments}) async {
+    const fallback = 'Your vote could not be recorded.';
     try {
       await _dio.post(
-        '/governance/constitution/$constitutionId/vote',
+        '/governance/constitution/$proposalId/vote',
         data: isFor,
         queryParameters: comments != null ? {'comments': comments} : null,
       );
-      return true;
+      return null;
+    } on DioException catch (e) {
+      debugPrint('GovernanceApi.voteOnAmendment failed: $e');
+      return ApiException.serverMessage(e.response?.data) ?? fallback;
     } catch (e) {
       debugPrint('GovernanceApi.voteOnAmendment failed: $e');
-      return false;
+      return fallback;
     }
   }
 

@@ -315,7 +315,8 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-              content: Text(serverReason ?? 'Registry Error: Protocol rejected.'),
+              content: Text(serverReason ??
+                  'Your changes were not saved. They are still on this page. Check your connection and try again.'),
               backgroundColor: Colors.redAccent),
         );
       }
@@ -386,6 +387,12 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
                       const Divider(color: Colors.white10),
                       _buildDropdown(
                           'USER STATUS', 'status', LookupGroups.userStatus),
+                      const Divider(color: Colors.white10),
+                      _buildTextField(
+                          'REASON FOR THE CHANGE', 'membershipChangeReason',
+                          maxLines: 2,
+                          helperText:
+                              'Needed when the membership type changes, and when the status moves to or from Inactive (payment) or Terminated.'),
                     ],
                   ],
                 ),
@@ -744,7 +751,10 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
   }
 
   Widget _buildTextField(String label, String key,
-      {bool required = false, TextInputType? keyboardType, int maxLines = 1}) {
+      {bool required = false,
+      TextInputType? keyboardType,
+      int maxLines = 1,
+      String? helperText}) {
     final isNid = key == 'nid';
     return TextFormField(
       initialValue: _data[key]?.toString(),
@@ -763,7 +773,7 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
         enabledBorder: InputBorder.none,
         focusedBorder: InputBorder.none,
         contentPadding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
-        helperText: isNid ? MemberRules.nidMessage : null,
+        helperText: isNid ? MemberRules.nidMessage : helperText,
       ),
       validator: isNid
           ? (v) => isValidNid(v) ? null : MemberRules.nidMessage

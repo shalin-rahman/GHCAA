@@ -7,6 +7,7 @@ namespace GHCAA.Domain
         public enum MemberCategory { None, LifelongPatron, Sponsor, Advisor, Mentor, Recruiter, Active, Volunteer, Contributor, Guest, Student }
         // 95.3: why a committee seat fell vacant. Other needs a note saying what happened.
         public enum VacancyReason { Died, Resigned, Removed, TermEnded, Other }
+        public enum AmendmentRoute { ExecutiveCommittee, MemberPetition }
         public enum BloodGroup { Unknown, APositive, ANegative, BPositive, BNegative, OPositive, ONegative, ABPositive, ABNegative }
         public enum Gender { None, Male, Female, Other }
         public enum Degree { HSC, Bachelor, Masters, PhD, Other }

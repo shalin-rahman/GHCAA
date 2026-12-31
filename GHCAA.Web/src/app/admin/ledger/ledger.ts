@@ -12,17 +12,20 @@ import { SearchBarComponent } from '../../common/search-bar/search-bar.component
 import { ExportUtil } from '../../core/utils/export.util';
 import { fetchAllPages } from '../../core/utils/paging.util';
 import { firstValueFrom } from 'rxjs';
-import { EXPORT_PAGE_SIZE, FINANCIAL_CATEGORY_OPTIONS, LEDGER_CATEGORIES_BY_TYPE, getFinancialCategoryLabel } from '../../core/constants/app.constants';
+import { EXPORT_PAGE_SIZE, LEDGER_REVERSAL_REASON, FINANCIAL_CATEGORY_OPTIONS, LEDGER_CATEGORIES_BY_TYPE, getFinancialCategoryLabel } from '../../core/constants/app.constants';
 import { LoadingPanelComponent } from '../../common/loading-panel/loading-panel';
 import { toWireDate, toDisplayDate, parseDisplayDate } from '../../core/utils/date.util';
 import { OrgConfigService } from '../../core/services/org-config.service';
-import { AppCurrencyPipe } from '../../core/pipes/app-currency.pipe';
+import { AppCurrencyPipe } from '../../core/pipes/app-currency.pipe';
 import { AppDateInputComponent } from '../../common/date-input/date-input.component';
+import { ModalHeaderComponent } from '../../common/modal-header/modal-header.component';
+import { serverErrorMessage } from '../../core/utils/http.util';
+import { visibleLength } from '../../core/utils/text.util';
 
 @Component({
   selector: 'app-ledger',
   standalone: true,
-  imports: [CommonModule, AppDatePipe, FormsModule, ExportButtonsComponent, PaginationComponent, LoadingPanelComponent, PageHeaderComponent, SearchBarComponent, AppCurrencyPipe, AppDateInputComponent],
+  imports: [CommonModule, AppDatePipe, FormsModule, ExportButtonsComponent, PaginationComponent, LoadingPanelComponent, PageHeaderComponent, SearchBarComponent, AppCurrencyPipe, AppDateInputComponent, ModalHeaderComponent],
   templateUrl: './ledger.html',
   styleUrl: './ledger.scss'
 })
@@ -31,7 +34,7 @@ export class Ledger implements OnInit {
   private notify = inject(NotificationService);
   orgConfig = inject(OrgConfigService);
 
-  transactions = signal<any[]>([]);
+  transactions = signal<FinancialRecord[]>([]);
   summary = signal<LedgerSummary | null>(null);
   // 54.3: FinancialLedgerService.GetSummaryAsync already groups every record by
   // RecordType+FinancialCategory server-side — this just filters that existing data to the
@@ -41,6 +44,16 @@ export class Ledger implements OnInit {
   showForm = signal(false);
   submitting = signal(false);
   isExporting = signal(false);
+
+  readonly reasonMax = LEDGER_REVERSAL_REASON.MAX;
+  reversing = signal<FinancialRecord | null>(null);
+  reverseReason = signal('');
+  reverseError = signal('');
+  canReverse = computed(() => visibleLength(this.reverseReason()) >= LEDGER_REVERSAL_REASON.MIN_VISIBLE
+    && this.reverseReason().trim().length <= LEDGER_REVERSAL_REASON.MAX
+    && !this.submitting());
+  // Covers the loaded page. The API refuses a second reversal whichever page it is on.
+  private reversedIds = computed(() => new Set(this.transactions().map(t => t.reversesRecordId)));
 
   // Pagination & Filtering
   currentPage = signal(1);
@@ -153,6 +166,43 @@ export class Ledger implements OnInit {
 
   getCategoryName(id: any): string {
     return getFinancialCategoryLabel(id);
+  }
+
+  signedAmount(record: FinancialRecord): number {
+    return record.recordType === 'Expense' ? -record.amount : record.amount;
+  }
+
+  isReversible(record: FinancialRecord): boolean {
+    return !record.reversesRecordId && !this.reversedIds().has(record.id);
+  }
+
+  openReverse(record: FinancialRecord) {
+    this.reversing.set(record);
+    this.reverseReason.set('');
+    this.reverseError.set('');
+  }
+
+  closeReverse() {
+    if (!this.submitting()) this.reversing.set(null);
+  }
+
+  reverse() {
+    const record = this.reversing();
+    if (!record || !this.canReverse()) return;
+    this.submitting.set(true);
+    this.reverseError.set('');
+    this.ledgerService.reverseRecord(record.id, this.reverseReason().trim()).subscribe({
+      next: () => {
+        this.submitting.set(false);
+        this.reversing.set(null);
+        this.notify.success('Entry reversed. Both entries stay in the ledger.');
+        this.loadData();
+      },
+      error: err => {
+        this.submitting.set(false);
+        this.reverseError.set(serverErrorMessage(err, 'Could not reverse the entry. Please try again.'));
+      }
+    });
   }
 
   addRecord() {

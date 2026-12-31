@@ -89,6 +89,14 @@ void main() {
       expect(ex.statusCode, 400);
     });
 
+    for (final type in [DioExceptionType.connectionError, DioExceptionType.receiveTimeout]) {
+      test('FR-52: a ${type.name} tells the member to check the connection and try again', () {
+        final ex = ApiException.fromDioException(
+            DioException(requestOptions: RequestOptions(path: '/x'), type: type));
+        expect(ex.message, contains('Check your internet connection and try again'));
+      });
+    }
+
     test('keeps the default message when the body has nothing usable', () {
       final ex = ApiException.fromDioException(_errorWith(null, status: 500));
       expect(ex.message, 'An unexpected network error occurred.');

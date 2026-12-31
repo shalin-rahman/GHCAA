@@ -150,8 +150,9 @@ review as a reviewing member, create an award, and disburse it once.
   value from the auth claim. [code+test]
 - **FR-004**: The system shall reject a `record-payment` receipt upload larger than 10 MB or
   of an unsupported document type with a 400 error, before persisting the payment. [code]
-- **FR-005**: The system shall let an Admin update a payment's status via
-  `PATCH /api/financials/update-status/{id}`. [code]
+- **FR-005**: The system shall let an Admin verify or reject a pending payment via
+  `POST /api/financials/{id}/verify` and `POST /api/financials/{id}/reject`, and shall refuse to
+  verify an amount that matches none of the member's open dues. [code+test]
 - **FR-006**: When a payment status transitions to `Completed`, the system shall send the
   owning member a `PaymentStatusUpdated` notification and raise a `NEW_PAYMENT` real-time
   admin alert. [code]
@@ -194,11 +195,10 @@ review as a reviewing member, create an award, and disburse it once.
   `GET /api/ledger/summary`. [code+test]
 - **FR-020**: The system shall require a fresh step-up credential before a SuperAdmin can add
   a ledger record via `POST /api/ledger`. [code+test]
-- **FR-021**: The system shall require a fresh step-up credential before a SuperAdmin can
-  update a ledger record via `PUT /api/ledger/{id}`. [code+test]
-- **FR-022**: The system shall require a fresh step-up credential before a SuperAdmin can
-  soft-delete a ledger record via `DELETE /api/ledger/{id}`, and shall exclude soft-deleted
-  records from ordinary reads unless `includeDeleted=true` is passed. [code+test]
+- **FR-021**: The system shall require a fresh step-up credential and a reason before a
+  SuperAdmin can reverse a ledger record via `POST /api/ledger/{id}/reverse`. [code+test]
+- **FR-022**: The system shall not edit or delete a ledger record. A record can be reversed once,
+  and a reversal cannot itself be reversed. [code+test]
 - **FR-023**: The system shall let a SuperAdmin export ledger records as CSV via
   `GET /api/ledger/export/csv`. [code+test]
 
@@ -366,8 +366,8 @@ review as a reviewing member, create an award, and disburse it once.
 | FR-002 | GET /api/financials/my-history | FinancialService.GetMemberPaymentHistoryAsync | member/payments/payments.ts | financial_portal_screen.dart | FinancialsControllerTests.cs::GetMyPaymentHistory_ReturnsOk |
 | FR-003 | POST /api/financials/record-payment | FinancialService.RecordPaymentAsync | member/payments/payments.ts | financial_portal_screen.dart | FinancialsControllerTests.cs::RecordPayment_ReturnsOk |
 | FR-004 | POST /api/financials/record-payment | IFileValidationService.ValidateFormFile | member/payments/payments.ts | financial_portal_screen.dart | none found |
-| FR-005 | PATCH /api/financials/update-status/{id} | FinancialService.UpdatePaymentStatusAsync | admin/ledger/ledger.ts | none found | none found |
-| FR-006 | side effect of FR-005 | FinancialService.UpdatePaymentStatusAsync | none found | none found | none found |
+| FR-005 | POST /api/financials/{id}/verify, POST /api/financials/{id}/reject | FinancialService.VerifyPaymentAsync, RejectPaymentAsync | admin payments-pending page | none found | FinancialServiceTests.cs |
+| FR-006 | side effect of FR-005 | FinancialService.VerifyPaymentAsync | none found | none found | none found |
 | FR-007 | GET /api/financials/receipt/{paymentId} | FinancialService.GenerateTaxReceiptAsync, GetPaymentOwnerMemberIdAsync | member/payments/payments.ts | financial_portal_screen.dart | FinancialsControllerTests.cs::DownloadReceipt_NonAdminOwnsPayment_ReturnsFile, DownloadReceipt_NonAdminDoesNotOwnPayment_ReturnsForbid, DownloadReceipt_NonAdminPaymentDoesNotExist_ReturnsNotFound |
 | FR-008 | GET /api/financials/my-dues | FinancialService.GetMemberDuesAsync | member/payments/payments.ts | financial_portal_screen.dart | FinancialsControllerTests.cs::GetMyDues_ReturnsOk, GetMyDues_SuperAdmin_ReturnsEmptyList, GetMyDues_SystemAdminWithoutMemberIdClaim_ResolvesMemberIdViaService |
 | FR-009 | POST /api/financials/dues/generate | FinancialService.GenerateAnnualDuesAsync | admin/fee-config/admin-fee-config.ts | fee_config_screen.dart | FinancialsControllerTests.cs::GenerateAnnualDues_ReturnsOk |
@@ -382,8 +382,8 @@ review as a reviewing member, create an award, and disburse it once.
 | FR-018 | GET /api/ledger | FinancialLedgerService.GetRecordsAsync | admin/ledger/ledger.ts | none found | FinancialLedgerControllerTests.cs::GetRecords_ReturnsOk |
 | FR-019 | GET /api/ledger/summary | FinancialLedgerService.GetSummaryAsync | admin/ledger/ledger.ts | none found | FinancialLedgerControllerTests.cs::GetSummary_ReturnsOk |
 | FR-020 | POST /api/ledger | FinancialLedgerService.AddRecordAsync | admin/ledger/ledger.ts | none found | FinancialLedgerControllerTests.cs::AddRecord_ReturnsCreatedAtAction |
-| FR-021 | PUT /api/ledger/{id} | FinancialLedgerService.UpdateRecordAsync | admin/ledger/ledger.ts | none found | FinancialLedgerControllerTests.cs::UpdateRecord_ReturnsOk |
-| FR-022 | DELETE /api/ledger/{id} | FinancialLedgerService.DeleteRecordAsync | admin/ledger/ledger.ts | none found | FinancialLedgerControllerTests.cs::DeleteRecord_ReturnsOk_OnSuccess |
+| FR-021 | POST /api/ledger/{id}/reverse | FinancialLedgerService.ReverseRecordAsync | admin/ledger/ledger.ts | none found | FinancialLedgerControllerTests.cs |
+| FR-022 | no update or delete route | FinancialLedgerService.ReverseRecordAsync | admin/ledger/ledger.ts | none found | FinancialLedgerServiceTests.cs |
 | FR-023 | GET /api/ledger/export/csv | FinancialLedgerService.ExportRecordsAsync | admin/ledger/ledger.ts | none found | FinancialLedgerControllerTests.cs::ExportCsv_ReturnsFile |
 | FR-024 | POST /api/gateways/initiate | IPaymentGatewayFactory.GetGateway, IPaymentGatewayService.InitiatePaymentAsync | common/payment-portal/payment-portal.component.ts, gateways.service.ts | payment_web_page.dart | GatewaysControllerTests.cs::InitiatePayment_ReturnsOk_WhenSuccessful |
 | FR-025 | POST /api/gateways/initiate | GatewaysController.InitiatePayment, claim check | payment-portal.component.ts | payment_web_page.dart | GatewaysControllerTests.cs::InitiatePayment_ReturnsUnauthorized_WhenMembershipPaymentAndAnonymous |
@@ -450,7 +450,7 @@ review as a reviewing member, create an award, and disburse it once.
 - PaymentConfigController.GetAllConfigs and UpdateConfig re-check User.IsInRole("SuperAdmin")
   even though the admin routes are already restricted to SuperAdmin at the policy level, a
   defensive branch that cannot fail in production traffic.
-- FR-005/FR-006 (update-status), FR-010 through FR-013 (fees/config GET/POST/PUT,
+- FR-006 (the receipt mail on completion), FR-010 through FR-013 (fees/config GET/POST/PUT,
   membership-history), FR-014/FR-015 (delete payment, admin member history), and FR-016
   (saved payment methods) have no test evidence found in FinancialsControllerTests.cs or
   elsewhere searched.

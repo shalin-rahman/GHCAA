@@ -1,0 +1,48 @@
+<div class="glass-card amendment-card">
+    <div class="amendment-head">
+        <div>
+            <h3>Vote on an amendment</h3>
+            <p class="amendment-sub">
+                Proposed version {{ amendment.version }}.
+                @if (closesOn; as closes) {
+                Voting closes on {{ closes | appDate }} at {{ closes | date:'shortTime' }}.
+                }
+                Active Founding, Executive and General members can vote once.
+            </p>
+        </div>
+        <span class="version-pill">v{{ amendment.version }}</span>
+    </div>
+
+    @if (amendment.changeSummary) {
+    <p class="amendment-summary"><strong>What changes:</strong> {{ amendment.changeSummary }}</p>
+    }
+
+    <details class="amendment-text">
+        <summary>Read the proposed text</summary>
+        <div class="amendment-body">{{ amendment.content }}</div>
+    </details>
+
+    @if (voteOutcome() === 'recorded') {
+    <p class="vote-result ok" role="status">{{ voteMessage() }}</p>
+    } @else {
+    <div class="form-group">
+        <label [attr.for]="'voteComments-' + amendment.id">Remarks <span class="optional">(optional)</span></label>
+        <textarea [id]="'voteComments-' + amendment.id" rows="3" maxlength="1000" [ngModel]="voteComments()"
+            (ngModelChange)="voteComments.set($event)"
+            placeholder="Any observation you would like recorded with your vote"></textarea>
+    </div>
+
+    <div class="vote-actions">
+        <button type="button" class="btn btn-accent" (click)="castVote(true)" [disabled]="pendingChoice() !== null">
+            {{ pendingChoice() === true ? 'Recording…' : 'Vote in favour' }}
+        </button>
+        <button type="button" class="btn btn-outline" (click)="castVote(false)" [disabled]="pendingChoice() !== null">
+            {{ pendingChoice() === false ? 'Recording…' : 'Vote against' }}
+        </button>
+    </div>
+
+    @if (voteOutcome() === 'rejected') {
+    <p class="vote-result error" role="alert">{{ voteMessage() }}</p>
+    }
+    }
+</div>

@@ -166,7 +166,7 @@ not accepted scope (tracker item 84.20).
 | G5 | Mentor opt-in and a mentor filter in the directory | Networking | Members, admins | Yes. Mentoring is a core alumni service | `MentorshipService.SendRequestAsync` accepts any member as the mentor. `Member` and `ProfessionalRecord` have no mentor flag or topics. `MemberSearchFilterDto` has no mentor filter |
 | G6 | Directory search by location | Networking | Members | Yes | `MemberSearchFilterDto` has no location field. `NetworkingService` shows `ProfessionalRecord.Location` of the current job but never filters on it. `Member` stores no home city or country. Related to item 37.9 (chapters), which would add regions |
 | G7 | Event volunteer sign-up | Events | Members, admins | Yes | `EventTask.AssignedMemberId` is set by an admin. No route lets a member offer to take a task |
-| G8 | Refund handling | Finance | Admins, members | Yes, where paid events or dues can be reversed | `PaymentStatus.Refunded` exists, and `FinancialsController.UpdateStatus` can set it. `FinancialService.UpdatePaymentStatusAsync` (line 160) changes the status and notes only. It makes no gateway refund call and writes no reversing entry |
+| G8 | Refund handling | Finance | Admins, members | Yes, where paid events or dues can be reversed | `PaymentStatus.Refunded` exists, but no route sets it since 2026-12-31. Deleting a payment posts a reversing ledger entry. Nothing makes a gateway refund call |
 
 #### Not proposed
 

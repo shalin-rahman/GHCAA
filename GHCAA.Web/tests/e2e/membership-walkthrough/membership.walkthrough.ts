@@ -319,11 +319,11 @@ test('membership walkthrough', async ({ browser, baseURL }) => {
         await probe(admin.name, ad, 'A reject reason shorter than 3 characters is refused', 'POST', `/financials/${paymentId}/reject`, { Reason: ' a ' }, [400]);
         await rowFor(declinedId.name).getByRole('button', { name: 'Reject' }).click();
         const confirmReject = adminWeb.page.getByTestId('confirm-reject');
-        await adminWeb.page.locator('.rejection-box textarea').fill('ab');
+        await adminWeb.page.locator('.reason-box textarea').fill('ab');
         const blocked = await confirmReject.isDisabled();
         note('check', admin.name, 'Reject stays off under 3 characters', undefined, { ok: blocked });
         if (!blocked) report.bug('The reject button allows a reason under 3 characters.');
-        await adminWeb.page.locator('.rejection-box textarea').fill(reason);
+        await adminWeb.page.locator('.reason-box textarea').fill(reason);
         await adminWeb.shot('Reason for rejecting the payment');
         await Promise.all([
           adminWeb.page.waitForResponse(r => r.url().includes(`/financials/${paymentId}/reject`) && r.request().method() === 'POST', { timeout: 60_000 }),
@@ -411,6 +411,9 @@ test('membership walkthrough', async ({ browser, baseURL }) => {
     const notes = await send('GET', '/notifications', bearer);
     const list: any[] = Array.isArray(notes.body) ? notes.body : field<any[]>(notes.body, 'Items') ?? [];
     note('check', member.name, 'Welcome notification received', `${list.length} notifications.`, { ok: list.some(n => /welcome/i.test(String(field(n, 'Title') ?? ''))) });
+    // FR-19: approval raises the first annual subscription.
+    const dues = (await call<any[]>('GET', '/financials/my-dues', bearer)).body;
+    note('check', member.name, 'First subscription raised at approval', `${dues.length} due, ${field(dues[0], 'Amount') ?? 'no amount'}.`, { ok: dues.length === 1 });
     for (const [route, title] of [['/portal/id-card', 'Digital ID card'], ['/portal/profile', 'Profile'], ['/portal/payments', 'Payments, with the fee received']] as const) {
       await memberWeb.goto(route);
       await memberWeb.shot(title);

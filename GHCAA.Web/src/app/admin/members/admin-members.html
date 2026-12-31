@@ -103,6 +103,9 @@
                         <span class="status-badge" [class]="getStatusClass(member.status)">
                             {{ getStatusLabel(member.status) }}
                         </span>
+                        @if (member.hasArrears) {
+                        <span class="status-badge warning mt-1">Arrears</span>
+                        }
                     </td>
                     <td><span class="font-bold">{{ member | batch: '—' }}</span></td>
                     <td class="actions-cell">
@@ -340,11 +343,11 @@
 
                 @if (isEditing()) {
                 <div class="form-group full bg-primary/5 p-4 rounded-lg border border-primary/10">
-                    <label class="text-accent font-bold">Membership Change Reason</label>
+                    <label class="text-accent font-bold">Reason for the Change</label>
                     <input type="text" [(ngModel)]="selectedMember().membershipChangeReason"
-                        placeholder="Why is this membership type or category being updated? (e.g., Paid via Bank, Long-term Service)"
+                        placeholder="For example: dues cleared, committee decision 12"
                         class="w-full">
-                    <small class="opacity-50 italic">Required only if changing membership tier.</small>
+                    <small class="opacity-50 italic">Needed when the membership type changes, and when the status moves to or from Inactive (payment) or Terminated.</small>
                 </div>
                 }
 

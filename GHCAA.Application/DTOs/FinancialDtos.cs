@@ -48,7 +48,7 @@ namespace GHCAA.Application.DTOs
         public string Reason { get; set; } = null!;
     }
 
-    public enum PaymentReviewOutcome { Done, NotFound, Settled, InvalidReason }
+    public enum PaymentReviewOutcome { Done, NotFound, Settled, InvalidReason, AmountMismatch }
 
     public class PaymentReviewResult
     {

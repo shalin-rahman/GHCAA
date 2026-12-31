@@ -5,7 +5,7 @@ import { NetworkingService } from '../../core/services/networking.service';
 import { ConstitutionService } from '../../core/services/constitution.service';
 import { EcPositionService } from '../../core/services/ec-position.service';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 
 describe('Governance Component', () => {
     let component: Governance;
@@ -21,10 +21,7 @@ describe('Governance Component', () => {
         };
 
         constitutionServiceMock = {
-            getCurrent: vi.fn().mockReturnValue(of({
-                id: 7, version: '4.0', content: '', effectiveDate: '2025-03-12T00:00:00Z',
-                isActive: true, changeSummary: 'Ratified v4.0.'
-            })),
+            getAmendments: vi.fn().mockReturnValue(of([])),
             vote: vi.fn().mockReturnValue(of({ message: 'Vote recorded.' }))
         };
 
@@ -59,22 +56,28 @@ describe('Governance Component', () => {
         expect(networkServiceMock.getPeriods).toHaveBeenCalled();
     });
 
-    it('should load the active constitution for ratification', () => {
-        expect(constitutionServiceMock.getCurrent).toHaveBeenCalled();
-        expect(component.constitution()?.version).toBe('4.0');
+    it('FR-36: shows only the amendments whose voting is open', () => {
+        const at = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().replace('Z', '');
+        const proposal = (id: number, opens?: string, closes?: string) =>
+            ({ id, version: `${id}.0`, content: 'Text', changeSummary: '', votingOpensOn: opens, votingClosesOn: closes });
+        constitutionServiceMock.getAmendments.mockReturnValue(of([
+            proposal(1, at(-3), at(-1)), proposal(2, at(-1), at(1)), proposal(3, at(1), at(3)), proposal(4)
+        ]));
+
+        component.ngOnInit();
+        fixture.detectChanges();
+
+        expect(component.openAmendments().map(a => a.id)).toEqual([2]);
+        expect(fixture.nativeElement.querySelectorAll('app-amendment-vote').length).toBe(1);
     });
 
-    it('should record an amendment vote and report the outcome', () => {
-        component.voteComments.set('  Supported.  ');
-        component.castVote(true);
-        expect(constitutionServiceMock.vote).toHaveBeenCalledWith(7, true, 'Supported.');
-        expect(component.voteOutcome()).toBe('recorded');
-    });
+    it('FR-36: a failed amendment load leaves the committee page working', () => {
+        constitutionServiceMock.getAmendments.mockReturnValue(throwError(() => new Error('down')));
 
-    it('should ignore a second vote once one is recorded', () => {
-        component.castVote(true);
-        component.castVote(false);
-        expect(constitutionServiceMock.vote).toHaveBeenCalledTimes(1);
+        component.ngOnInit();
+
+        expect(component.openAmendments()).toEqual([]);
+        expect(component.loading()).toBe(false);
     });
 
     it('should identify board members correctly', () => {

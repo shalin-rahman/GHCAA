@@ -5,7 +5,7 @@ using Microsoft.VisualStudio.TestPlatform.TestHost;
 namespace GHCAA.Tests.Integration
 {
     // Boots the real GHCAA.API pipeline (Program.cs, unmodified) in Production so the real
-    // rate limits apply (Auth = 10/min, not the Development 500/min). Migrations are only ever
+    // rate limits apply (sign-in = 5/min, not the Development 500/min). Migrations are only ever
     // attributed to the Postgres shim context (see DependencyInjection.cs), so on the Sqlite
     // provider MigrationBootstrapper sees zero migrations and no-ops, leaving no schema at all.
     // ASP_SEED_PROFILE=Visual takes the EnsureCreated() branch instead, which builds the schema

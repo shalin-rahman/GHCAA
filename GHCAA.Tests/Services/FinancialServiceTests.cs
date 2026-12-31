@@ -775,5 +775,135 @@ public class FinancialServiceTests : TestBase
         result.Outcome.Should().Be(PaymentReviewOutcome.Done);
         (await _context.PaymentHistories.SingleAsync(p => p.Id == payment.Id)).Status.Should().Be(Enums.PaymentStatus.Completed);
     }
-}
 
+    [Category("FR-25")]
+    [Category("DC-14")]
+    [Test]
+    public async Task Verify_PostsOneLinkedLedgerRow_EvenWhenRepeated()
+    {
+        var member = await CreateMinimalMemberAsync("LG1");
+        await AddDueAsync(member.Id, 2026, 1000);
+        var payment = await AddPaymentAsync(member.Id, "TRX-LG1", 1000, Enums.PaymentStatus.Pending, DateTime.UtcNow);
+
+        await _service.VerifyPaymentAsync(payment.Id, 42);
+        await _service.VerifyPaymentAsync(payment.Id, 42);
+
+        var row = await _context.FinancialRecords.SingleAsync(r => r.PaymentHistoryId == payment.Id);
+        row.Amount.Should().Be(1000);
+        row.RecordType.Should().Be(Enums.FinancialRecordType.Income);
+        row.CreatedByAdminId.Should().Be(42);
+    }
+
+    [Category("FR-23")]
+    [Test]
+    public async Task Verify_AmountThatMatchesNoOpenDue_IsRefused_AndChangesNothing()
+    {
+        var member = await CreateMinimalMemberAsync("LG2");
+        await AddDueAsync(member.Id, 2025, 1000);
+        await AddDueAsync(member.Id, 2026, 1000);
+        var payment = await AddPaymentAsync(member.Id, "TRX-LG2", 2000, Enums.PaymentStatus.Pending, DateTime.UtcNow);
+
+        var result = await _service.VerifyPaymentAsync(payment.Id, 42);
+
+        result.Outcome.Should().Be(PaymentReviewOutcome.AmountMismatch);
+        _context.ChangeTracker.Clear();
+        (await _context.PaymentHistories.SingleAsync(p => p.Id == payment.Id)).Status.Should().Be(Enums.PaymentStatus.Pending);
+        (await _context.MembershipDues.AnyAsync(d => d.MemberId == member.Id && d.IsPaid)).Should().BeFalse();
+        (await _context.FinancialRecords.AnyAsync(r => r.PaymentHistoryId == payment.Id)).Should().BeFalse();
+    }
+
+    [Category("FR-23")]
+    [Test]
+    public async Task Verify_MemberWithNoOpenDue_IsAllowed()
+    {
+        var member = await CreateMinimalMemberAsync("LG3");
+        var payment = await AddPaymentAsync(member.Id, "TRX-LG3", 750, Enums.PaymentStatus.Pending, DateTime.UtcNow);
+
+        (await _service.VerifyPaymentAsync(payment.Id, 42)).Outcome.Should().Be(PaymentReviewOutcome.Done);
+    }
+
+    [Category("FR-25")]
+    [Category("DC-14")]
+    [Test]
+    public async Task GatewayCompletion_PostsOneLedgerRow_AndAFailureNone()
+    {
+        var member = await CreateMinimalMemberAsync("LG4");
+        var paid = await AddPaymentAsync(member.Id, "TRX-LG4", 300, Enums.PaymentStatus.Pending, DateTime.UtcNow, Enums.FinancialCategory.Donation);
+        var failed = await AddPaymentAsync(member.Id, "TRX-LG5", 300, Enums.PaymentStatus.Pending, DateTime.UtcNow, Enums.FinancialCategory.Donation);
+
+        await _service.UpdatePaymentStatusAsync(paid.Id, Enums.PaymentStatus.Completed);
+        await _service.UpdatePaymentStatusAsync(paid.Id, Enums.PaymentStatus.Completed);
+        await _service.UpdatePaymentStatusAsync(failed.Id, Enums.PaymentStatus.Failed);
+
+        (await _context.FinancialRecords.CountAsync(r => r.PaymentHistoryId == paid.Id)).Should().Be(1);
+        (await _context.FinancialRecords.AnyAsync(r => r.PaymentHistoryId == failed.Id)).Should().BeFalse();
+    }
+
+    [Category("FR-25")]
+    [Category("DC-14")]
+    [Test]
+    public async Task DeletePayment_KeepsItsLedgerRow_AndPostsAReversal()
+    {
+        var member = await CreateMinimalMemberAsync("LG6");
+        var payment = await AddPaymentAsync(member.Id, "TRX-LG6", 400, Enums.PaymentStatus.Pending, DateTime.UtcNow);
+        await _service.VerifyPaymentAsync(payment.Id, 42);
+        var original = await _context.FinancialRecords.AsNoTracking().SingleAsync(r => r.PaymentHistoryId == payment.Id);
+
+        await _service.DeletePaymentAsync(payment.Id, adminId: 7);
+
+        (await _context.FinancialRecords.AnyAsync(r => r.Id == original.Id && r.Amount == 400)).Should().BeTrue();
+        var reversal = await _context.FinancialRecords.SingleAsync(r => r.ReversesRecordId == original.Id);
+        reversal.Amount.Should().Be(-400);
+        reversal.CreatedByAdminId.Should().Be(7);
+    }
+
+    [Category("FR-19")]
+    [Test]
+    public async Task RaiseFirstDue_UsesTheConfiguredRate_AndGivesThirtyDaysAfterALateApproval()
+    {
+        var early = await CreateMinimalMemberAsync("FD1");
+        var late = await CreateMinimalMemberAsync("FD2");
+
+        await _service.RaiseFirstDueAsync(early.Id, Enums.MembershipType.General, new DateTime(2026, 1, 10, 0, 0, 0, DateTimeKind.Utc));
+        await _service.RaiseFirstDueAsync(late.Id, Enums.MembershipType.General, new DateTime(2026, 9, 1, 8, 0, 0, DateTimeKind.Utc));
+
+        var rate = await _service.GetApplicableFeeAsync(Enums.FinancialCategory.MembershipFee, Enums.MembershipType.General, new DateTime(2026, 1, 10));
+        var first = await _context.MembershipDues.SingleAsync(d => d.MemberId == early.Id);
+        first.Amount.Should().Be(rate).And.BeGreaterThan(0);
+        first.Year.Should().Be(2026);
+        first.IsPaid.Should().BeFalse();
+        first.DueDate.Date.Should().Be(new DateTime(2026, 3, 31));
+        (await _context.MembershipDues.SingleAsync(d => d.MemberId == late.Id)).DueDate.Date.Should().Be(new DateTime(2026, 10, 1));
+    }
+
+    [Category("FR-19")]
+    [Test]
+    public async Task RaiseFirstDue_AddsNothing_WhenTheYearIsAlreadyRaisedOrNoRateIsSet()
+    {
+        var raised = await CreateMinimalMemberAsync("FD3");
+        await AddDueAsync(raised.Id, 2026, 1000);
+        var noRate = await CreateMinimalMemberAsync("FD4");
+
+        await _service.RaiseFirstDueAsync(raised.Id, Enums.MembershipType.General, new DateTime(2026, 5, 1));
+        await _service.RaiseFirstDueAsync(noRate.Id, Enums.MembershipType.General, new DateTime(1990, 5, 1));
+
+        (await _context.MembershipDues.CountAsync(d => d.MemberId == raised.Id)).Should().Be(1);
+        (await _context.MembershipDues.AnyAsync(d => d.MemberId == noRate.Id)).Should().BeFalse();
+    }
+
+    [Category("FR-19")]
+    [Test]
+    public async Task RaiseFirstDue_IsMarkedPaid_WhenTheSubscriptionWasPaidBeforeApproval()
+    {
+        var member = await CreateMinimalMemberAsync("FD5");
+        var approved = new DateTime(2026, 5, 1, 0, 0, 0, DateTimeKind.Utc);
+        var rate = await _service.GetApplicableFeeAsync(Enums.FinancialCategory.MembershipFee, Enums.MembershipType.General, approved);
+        var payment = await AddPaymentAsync(member.Id, "TRX-FD5", rate, Enums.PaymentStatus.Completed, approved.AddDays(-2));
+
+        await _service.RaiseFirstDueAsync(member.Id, Enums.MembershipType.General, approved);
+
+        var due = await _context.MembershipDues.SingleAsync(d => d.MemberId == member.Id);
+        due.IsPaid.Should().BeTrue();
+        due.PaymentHistoryId.Should().Be(payment.Id);
+    }
+}

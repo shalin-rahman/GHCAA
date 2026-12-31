@@ -1,130 +1,90 @@
 # Chapter 11 — Project Management
 
-**What this chapter owns.** The project as it actually ran, against the plan: breakdown, schedule,
-estimate, effort, risk and what changed. Its figures are counted from the code and the task list rather than recalled.
-
-**What it must not repeat.** Process-model justification, which is §4.4. Generic project-management
-theory has no place here at all; the chapter's value is the gap between plan and outcome and the
-reason for each gap.
+This chapter reports how the project ran against its plan. Every figure is counted from the code or
+the work tracker, or is labelled as a judgement.
 
 ## 11.0 The Four P's Applied
 
-Pressman and Maxim's four P's are people, product, process and project. Each is stated here against
-the single-maintainer case this project actually is, rather than against the team the framework
-assumes.
+Pressman and Maxim organise project management around people, product, process and project [44].
 
-**People.** One person held every role from requirements through deployment: developer, tester,
-reviewer and release manager. He came to the project with about two decades of professional
-development experience and a personal library of his own 2024 codebases on the same technology
-generation; ASP.NET Core, Angular, Flutter. §11.5 measures what that library contributed: 33,960 of
-the 192,015 lines in this codebase, 17.7%, are modules carried over from it rather than written for
-this project. That prior asset, not a larger team, is the reason the schedule of §11.3 held at all.
+**People.** One person held every role from requirements to deployment. They brought about two
+decades of professional experience and a personal library of 2024 projects on the same technologies.
+Section 11.5, on how the time was reduced, finds that 17.7% of this codebase came from that library. This,
+not a larger team, is why the schedule held.
 
-**Product.** A clean-architecture ASP.NET Core 11 API behind an Angular web client and a Flutter
-mobile client, delivering one alumni association's membership register, payments, elections, events,
-gallery, careers board, forum and messaging. §6.1 describes the architecture; §11.4 sizes it.
+**Product.** One API, one web client and one mobile client serve one alumni association. Section 6.1 gives
+the design goals and Section 11.4 the size.
 
-**Process.** §4.4 already argues the case for the incremental, test-gated process this project ran and
-why a plan-driven alternative was rejected; that argument is not repeated here. What this chapter adds
-is the evidence for how much of the work the process had to absorb without warning: §11.1 shows that
-most of it did not exist when the project began.
+**Process.** Section 4.4 argues for the incremental, test-gated process. Section 11.1 shows how much unplanned work
+it had to absorb.
 
-**Project.** Managed through one artefact rather than a change-control board or a project-management
-tool: the work tracker, which is simultaneously the plan, the change log and the defect log. §11.8
+**Project.** One artefact, the work tracker, was the plan, the change log and the defect log. Section 11.8
 reports what that cost and what it caught.
 
-None of Pressman's four organisational paradigms (closed, random, open, synchronous) describes a
-team of one, because all four are ways of dividing work between people. A team of one has nobody to
-divide work with. That is the finding this section states rather than the label it withholds: below a
-certain team size, the paradigm question stops applying, and forcing this project into one of the four
-would misdescribe it.
+Pressman's four team paradigms (closed, random, open and synchronous) are ways of dividing work
+between people. With one person there is nothing to divide, so none of them describes this project.
 
 ## 11.1 Process Model in Practice and its Deviations from Plan
 
-A count run on 30 December 2026 classifies every one of the 101 work packages
-the tracker has raised, and every one of the 1,306 tasks under them, by how it arrived. A task is either planned
-before the work started or reactive (stakeholder feedback, a review finding or a defect).
+A count on 30 December 2026 sorted the tracker's 101 work packages and 1,306 tasks by how each
+arrived. Of the work packages, 31 (31%) were planned. The other 70 (69%) were not: 43 came from
+stakeholder feedback, 16 from defects and 11 from the reviews of Section 3.8 or the September 2026
+architecture audit. By task the unplanned share is larger. 1,058 of 1,306 tasks (81%) arrived after
+the work they belong to had started: 550 (42%) as feedback, 377 (29%) as review findings and 131
+(10%) as defects. Most defects closed in one or two tasks, while a few review sessions each raised
+dozens.
 
-Counted by work package, 31 (31%) were planned and 70 (69%) were not: 43 (43%) arrived as feedback
-from a stakeholder, 16 (16%) as a defect, and 11 (11%) as a finding from one of the review sessions of
-§3.8 or the September 2026 architecture audit. Counted by task, the reactive share is larger still. 1,058 of 1,306 tasks (81%) arrived after the work they belong to had started. Most came as feedback (550 tasks, 42%) or as review findings (377 tasks, 29%). Defects are a smaller share (131 tasks, 10%) than the package count suggests. Most defects closed in one or two tasks each, while a handful of review sessions each seeded dozens.
-
-A work breakdown structure drawn from the requirements of Chapter 3, before the first line of code, would
-have covered less than a quarter of what the project went on to do. That is not a failure of
-planning; it is what an incremental process run against a living association, whose feedback and whose
-defects are only discovered by using the system, looks like in the record. A critical path computed
-over such a structure would describe work that mostly did not exist yet, which is why §11.3 builds the
-network retrospectively, from the components the finished codebase actually has, rather than from a
-plan this project never drew.
+A work breakdown drawn before the first line of code would have covered less than a quarter of what
+the project went on to do. In an incremental process, feedback and defects appear only once the
+system is in use. Section 11.3 therefore builds its network afterwards, from the components the finished
+codebase has.
 
 ## 11.2 Work Breakdown Structure
 
-**Five units, one vocabulary.** This chapter and Chapter 4 count the project five different ways,
-and the counts disagree because the units are different, not because one of them is wrong. Each is
-defined once, here, and used by name everywhere else in the book:
+The book counts the project in five units:
 
-- **Code change.** One recorded change to the code. It is a unit of code, not of planning; several code changes usually close one tracker task.
-- **Tracker task.** One numbered line in the tracker, such as `62.41`. This is the smallest unit
-  the project plans, tracks and closes; it is what carries a `[TODO]`/`[DONE]` state and a priority.
-- **Numbered work package.** A numbered work package heading in the tracker, grouping the tracker
-  tasks raised for one initiative (a feature request, an audit, a defect sweep). A work package closes
-  when every task under it does.
-- **WBS activity.** One of the eighteen components this chapter defines (`C1` … `C18`),
-  each a named cluster of source paths ("Persistence and migrations", "Authentication and access"
-  and so on) mapped to the tracker work packages that produced it. Activities exist only for this
-  chapter's schedule and effort figures; the tracker itself has no concept of them.
-- **Feature.** A capability described from the user's side, as the feature list or the SRS's
-  functional requirements state it (for example, "digital ID cards"). A feature can span several work
-  packages, and a work package can deliver only part of a feature, the two lists are not the same
-  shape.
+- **Code change.** One recorded change to the code. Several usually close one task.
+- **Tracker task.** One numbered line in the tracker, with a state and a priority. It is the
+  smallest unit planned and closed.
+- **Work package.** A numbered heading that groups the tasks of one initiative. It closes when all
+  of them do.
+- **Activity.** One of eighteen components, C1 to C18, each a group of source folders tied to the
+  work packages that produced it. Activities exist only for the schedule and effort figures here.
+- **Feature.** A capability as a user would describe it, such as digital identity cards. A feature
+  may span several work packages, and a work package may deliver part of one.
 
-The tracker had 101 numbered work packages holding 1,306 tracker tasks between them, tied to 18 WBS
-activities, as of 30 December 2026; five different
-counts of one project, each answering a different question about it.
+The work falls into five streams. Three rest on the record of changes: the eighteen code components,
+the eight documentation deliverables, and the work packages of the tracker. The fourth is the research
+and design done before the first code change, thirty working days placed in the order the work had to
+happen. It is a reconstruction, because no diary was kept. The fifth is work whose length is
+calculated from a stated rate, such as the review sessions.
 
-Five streams, one of them carrying no code change at all: the back-scheduled P1–P5 research and design
-work of §11.1, which the code record cannot date because it produced no code, sits alongside the eighteen
-code components C1–C18 and the eight documentation deliverables D1–D8 that do. The activity list has
-one entry per component, each a cluster of source paths grouped by directory and rolls up to
-the tracker work packages that raised the changes inside it; Table 11.1 in §11.3.1 lists all
-eighteen with their tracker areas. C18, Ad-hoc reporting, is planned work with no code change yet. A component's place on the critical path is not the same as how long it took on the calendar. C1, Persistence and migrations, carries fourteen working days of effort, yet its last code change landed on 20 December 2026, more than ten months after its first. C17, Standards, docs and dissertation, carries twenty-three days of effort spread across 190 working days, from its first code change on 6 April to its last on 27 December.
-The activity list and the tracker are the same data read two ways. One groups it by source path, the other by the work package a change was raised under. The build check fails if a component has no tracker area, or has no code change although its files exist or its tracker items are done. That keeps the two lists from drifting apart.
+The components and the tracker are the same work read two ways. A build check fails if a component
+has no tracker area, or has files but no recorded change, which keeps the two from drifting apart.
 
 ## 11.3 Scheduling, Task Network and Critical Path
 
-An activity-on-node network is built by the precedence diagram method over the eighteen
-components of §11.2, dating each by its own record of code changes rather than by a plan drawn in advance.
-Every activity's early and late start and finish come from that network; there is no separate
-estimate to compare them against, because no network existed before the code did.
+The network is an activity-on-node diagram over the eighteen components. It is retrospective: each
+component's effort comes from its own recorded changes, so there is no earlier estimate to compare it
+with.
 
-The critical path is C1 (Persistence and migrations) → C2 (Authentication and access) → C3 (Registry
-and membership) → C5 (Events and attendance) → C8 (Gallery and albums) → C13 (Web client) → C15
-(Quality and testing) → C17 (Standards, docs and dissertation), 99 working days end to end. Against
-that, 135 working days are evidenced by a recorded code change somewhere in the project (counted in §11.1), and the first
-change to the last spans 9 February to 27 December 2026, 321 elapsed calendar days. Ninety-nine
-planned days, a hundred and thirty-five worked days, three hundred and twenty-one elapsed days: the three numbers
-diverge for different reasons. The gap between 99 and 135 is components running in parallel, which a
-single maintainer cannot actually do at the same moment, so total work exceeds the shortest possible
-path through it. The gap between 135 and 321 is availability rather than dependency, a volunteer
-project fits around a full-time job, and nothing in the network says a day off is a defect.
+The critical path is C1 (persistence and migrations) → C2 (authentication and access) → C3 (registry
+and membership) → C5 (events) → C8 (gallery) → C13 (web client) → C15 (quality and testing) → C17
+(standards, documents and dissertation), 99 working days in all. The project has recorded code
+changes on 135 working days, and 321 calendar days separate the first, on 9 February 2026, from the
+last, on 27 December. The three numbers differ for different reasons. The step from 99 to 135 is work
+on components that could run in parallel, which one person cannot do at the same moment. The step
+from 135 to 321 is availability, because a volunteer project fits around a full-time job.
 
-Two components do not sit on the critical path but were touched on far more days than their own
-duration would suggest, which is what Pressman calls a hammock activity: work stretched across the
-whole span, not boxed at a fixed point in it. C12, Security and hardening, carries four days
-of effort and a float of thirty-two, the widest of any built component and equal to the mobile client. It stayed
-open for 219 working days between its first code change on 12 February and its last on 14 December. C11,
-Configuration and white-label, carries four days of effort and a float of fifteen, and stayed open for
-203 working days between 6 March and 14 December. Both are work a single maintainer keeps returning to as
-other components change under it (a new endpoint needs an authorisation check, a new setting needs a
-white-label default), not work with a start and a finish of its own. Drawing either as a
-short box at its early start would misrepresent it. The schedule that follows lists the float instead,
-which is where the difference shows.
+Effort is not the same as time on the calendar. Persistence took fourteen days of effort, yet its
+last change came more than ten months after its first. Security and hardening (C12) took four days of
+effort but stayed open for 219 working days, and configuration (C11) took four over 203. Pressman
+calls such work a hammock activity. A new endpoint needs an access check and a new setting needs a
+default, so both were returned to as other components changed.
 
 ### 11.3.1 CPM summary ordered by float
 
-Table 11.1 lists all eighteen components ordered by float rather than by sequence, so the schedule
-reads by slack: the eight at float zero are the critical path above, and the rest are ordered by how
-much room the record shows they had.
+Table 11.1 lists the components by float. The eight at zero are the critical path.
 
 ### Table 11.1 — Component activity list, CPM summary ordered by float
 
@@ -149,54 +109,33 @@ much room the record shows they had.
 | C14 Mobile client | 13 | 31 | 44 | 63 | 76 | 32 | C3, C4, C5 | 42 | 37 |
 | C18 Ad-hoc reporting | 1 | 31 | 32 | 98 | 99 | 67 | C3, C4 | 5 | 0 |
 
-*Source: count run 30 December 2026, against the tracker and the record of code changes as it stood that day. Effort is apportioned days with recorded code changes. ES/EF/LS/LF are in working days
-from the first code change. "Tracker tasks" counts the numbered items in the component's tracker areas,
-and "Done" the ones closed. C18 is planned work with no code change yet, so its effort is a stated
-one-day placeholder in the network, not a measurement.*
+*Source: count of 30 December 2026. Effort is days with recorded code changes, shared among the
+components changed that day and rounded up. ES, EF, LS and LF are the early and late start and
+finish, in working days from the first code change. C18 is planned work with no code yet, and its one day is a placeholder.*
 
-Two things stand out reading it this way rather than in sequence. Float correlates with how self-
-contained a component is: C12, among the widest of the built components, and C11 are both cross-cutting concerns that every other component depends on without depending on
-their timing, a security check or a white-label default can be added on any day and still be in place
-when the component that needs it ships. C18 has the widest float of all only because nothing has been
-built for it yet. And float does not correlate with the work raised: C12 shares the widest float of any
-built component (32 days, the same as the mobile client) and has 66 tracker tasks, more than all but six others, which is the hammock pattern of
-§11.3 stated as a number rather than an observation.
+Float follows how self-contained a component is. Security and configuration support every other
+component but do not depend on their timing. Float does not follow the amount of work raised:
+security has the widest float of any built component, equal to the mobile client, and 66 tasks, more
+than all but six others.
 
 ### 11.3.2 Crashing analysis
 
-Classical crashing shortens a critical path by adding a resource to a task on it, trading cost for
-time. That lever does not exist here: the critical path runs through C1, C2, C3, C5, C8, C13, C15 and
-C17 in series, and every one of them had exactly one available resource, the same person, throughout
-the project. Assigning a second developer to compress C13 or C15 was never an option, so this section
-reports the honest result rather than a crashing table that would only formalise something that could
-not happen: nothing on the critical path was crashed, because nothing could be.
-
-What did shorten the delivered schedule against what a from-scratch build would have taken is
-recorded elsewhere in this chapter and in §3.6, not here; reuse (§11.5) and scope deferral into the
-Won't-have set of the MoSCoW negotiation of §3.6 did the work that adding a resource would have
-done on a team with one to add. Deferring a requirement removes it from the network rather than
-compressing it, which is a different mechanism from crashing and is named as such.
+Crashing shortens a critical path by adding a person to a task on it. Every task here had one person
+throughout, so nothing could be crashed and nothing was. Two other things shortened the schedule:
+reuse, which Section 11.5 measures, and moving requirements to the Won't-have set of Section 3.6. The second
+removes work from the network. It does not compress it.
 
 ## 11.4 Effort Estimation
 
-Function points are counted here from the delivered system rather than from a specification written
-in advance, because no function-point count was made before the code existed. That makes this a size
-measurement of what was built, not an independent estimate of what it should have cost, a distinction
-§11.4.2 returns to.
+Function points were counted from the delivered system, because no count was made before the code
+existed. The result measures size. It is not an independent estimate of cost.
 
-`GHCAA.API/Controllers` carries 436 endpoint attributes across 50 controller files
-(`grep -rhoE '\[(HttpGet|HttpPost|HttpPut|HttpDelete|HttpPatch)' GHCAA.API/Controllers --include=*.cs`,
-21 December 2026): 183 `HttpGet`, 180 `HttpPost`, 31 `HttpPut`, 32 `HttpDelete`, 6 `HttpPatch`. IFPUG
-counts external inputs (EI), outputs (EO) and inquiries (EQ) separately by whether a transaction
-changes stored data, derives new data or only retrieves it, which needs reading each endpoint's body
-to classify. That was not done here in this pass; instead every data-modifying verb (POST, PUT,
-PATCH, DELETE; 249 endpoints) is counted as an EI, and every GET (183 endpoints) as an EQ, treating
-none as a distinct EO. That is a simplification, stated as one: it undercounts wherever a GET performs
-a real calculation rather than a plain lookup, and it is the reason this section's function-point
-total is a lower bound on the standard method's own count, not the count itself.
-
-`ApplicationDbContext.cs` declares 93 `DbSet<>` properties (`grep -c "public DbSet<"
-GHCAA.Infrastructure/Data/ApplicationDbContext.cs`), each an internal logical file (ILF). The system integrates seven external interfaces (EIF). Four are payment gateways: Bkash, DGePay, Nagad and SSLCommerz, confirmed in `GHCAA.Infrastructure/Gateways/`. One is an SMS gateway (`GreenwebSmsService.cs`) and one is an email gateway (`GmailEmailService.cs`). The seventh is social sign-in, counted as one EIF for both providers it covers (`GoogleLoginAsync` and `FacebookLoginAsync` in `AuthService.cs`). Both are read through the one `SocialAuthConfigs` abstraction, and neither adds a distinct interface contract. Table 11.2 turns these four counts into an unadjusted function-point total.
+On 21 December 2026 the API had 432 endpoints: 183 that read and 249 that change data. Each of the
+249 is counted as an external input and each of the 183 as an external inquiry. None is counted as an
+external output, which undercounts any read that performs a real calculation. The 93 entity sets are
+the internal files. There are seven external interfaces: four payment gateways (bKash, DGePay, Nagad
+and SSLCommerz), one SMS gateway, one email gateway, and social sign-in, which is counted once for its
+two providers. Table 11.2 gives the count.
 
 ### Table 11.2 — Unadjusted function-point count
 
@@ -208,16 +147,12 @@ GHCAA.Infrastructure/Data/ApplicationDbContext.cs`), each an internal logical fi
 | External interface file (EIF) | 7 | 7 | 49 |
 | **Unadjusted function points (UFP)** | | | **2,707** |
 
-No external output (EO) is counted, for the reason stated above. Every weight used is IFPUG's
-"average" complexity band rather than a low or high band assigned per element, because assigning
-complexity correctly needs the file and data-element counts (FTR, DET) that a full IFPUG count reads
-off each transaction and file; work this pass did not do. That is a second simplification on top of
-the first, and it pulls the total in the same direction: toward understating it.
+Every weight in Table 11.2 is IFPUG's average. Setting a low or high band for each element needs a
+count of the data fields it touches, which was not done. The total is therefore a simplified count
+and may differ from a full one.
 
-The technical complexity factor is judged rather than measured; Pressman and Maxim's fourteen general
-system characteristics are properties of the whole system, not counts a grep can produce, so each is
-rated 0 (not present) to 5 (essential) by the author, against the delivered system as built. Table 11.3
-lists all fourteen ratings and the total degree of influence they sum to.
+Table 11.3 rates the fourteen general system characteristics from 0 (absent) to 5 (essential). The
+ratings are the author's judgement of the system as built.
 
 ### Table 11.3 — General system characteristics and technical complexity factor
 
@@ -226,7 +161,7 @@ lists all fourteen ratings and the total degree of influence they sum to.
 | 1 | Data communications | 4 | Every client, web and mobile, talks to the API over HTTP only |
 | 2 | Distributed data processing | 2 | One API process, one database; no distributed processing tier |
 | 3 | Performance | 3 | No published SLA; ordinary interactive response expected throughout |
-| 4 | Heavily used configuration | 3 | One hosting target (Render) with Postgres and SQLite both supported |
+| 4 | Heavily used configuration | 3 | One hosting target with shared CPU and memory (Render) |
 | 5 | Transaction rate | 2 | One association's membership, not a high-volume consumer system |
 | 6 | Online data entry | 5 | Almost all data entry, member and admin, is through a form |
 | 7 | End-user efficiency | 4 | Search, filters, breadcrumbs and a shared control set across screens |
@@ -242,64 +177,42 @@ lists all fourteen ratings and the total degree of influence they sum to.
 VAF = 0.65 + 0.01 × TDI = 0.65 + 0.45 = 1.10. Adjusted function points, AFP = UFP × VAF = 2,707 ×
 1.10 ≈ 2,978.
 
-Converting 2,978 AFP into an effort or cost figure needs a productivity factor (hours per function
-point for a comparable system and process) and this project has no independent source for one: it is
-a team of one working from a personal component library, which is not the population any published
-productivity table describes. No effort or cost figure is derived from the count above. **COCOMO II is not attempted for the same
-reason, at one remove further out**: its five scale factors and seventeen effort multipliers are
-calibrated against team-based historical projects, and applying them to a process with one person and
-no comparable calibration data would produce a number with the appearance of rigour and none of its
-substance.
+Turning 2,978 points into effort or cost needs a productivity rate for a comparable team, and this
+project has no independent source for one. No figure is derived. COCOMO II is not attempted for the
+same reason: its scale factors and effort multipliers were calibrated on team projects.
 
 ### 11.4.1 Two estimates compared
 
-Table 11.1 carries two estimates of each component's size side by side: its effort in apportioned
-days with recorded code changes, and the number of tracker tasks raised against it. If tasks were a steady unit of work, the
-two would rise together. They do not. Across the sixteen components with code changes and more than a
-handful of tasks, tasks per effort-day run from about 1 to 60. Governance and elections (C6, 181 tasks
-on three days of effort), configuration (C11, 74 on four) and authentication (C2, 67 on five) look heavy by task count. So do
-standards and the dissertation (C17, 294 on twenty-three) and security (C12, 66 on four). The tracker holds
-many small items there. Persistence (C1, 23 tasks on fourteen days), events (C5,
-6 on four), deployment (C16, 10 on eight), payments (C4, 9 on four) and the mobile client (C14, 42 on
-thirteen) look heavy by effort. A handful of items each took days. C9 (two tasks) is too small to
-read and C18 has no code change.
-
-Task granularity varies by more than an order of magnitude between components, so any estimate built
-on task counts inherits that noise. That is the result of the comparison, and it is a stronger one than
-either estimate gives alone: neither column can be converted into the other with a single rate.
+Table 11.1 holds two views of each component's size: days of effort and number of tasks. If tasks
+were a steady unit of work the two would rise together. They do not. Leaving out C9 and C18, which
+are too small to read, a day of effort covers from about one task to sixty. Governance and
+elections (181 tasks in three days) looks heavy by tasks. Persistence (23 tasks in fourteen days)
+looks heavy by effort. No single rate converts one column into the other, so an estimate built on
+task counts would inherit that noise.
 
 ### 11.4.2 The estimate against the actual
 
-The function-point count above (2,707 unadjusted, 2,978 adjusted) is a size figure. It describes how
-large the delivered system is, counted from what exists. §11.1 and
-§11.5 report a different kind of figure: 260 days of effort the record can evidence, and 538 days the
-same work would represent built without this project's particular reuse. The two are not directly
-comparable without the missing productivity factor named in §11.4, so no over-prediction ratio is
-computed here. One built on a placeholder rate would be a fabricated number in a real one's
-shape, which this chapter's sourcing rule exists to prevent.
+The record can evidence 260 days of effort: 135 days with code changes, 91 with document changes, 30
+of earlier research and design, and 4 for the review sessions and stakeholder discussions. The last
+two are stated, not recorded. The figure is a lower bound, because reading, debugging and thinking
+leave no recorded change.
 
-What can be said without that missing rate is qualitative and still worth stating: a function-point
-count assumes a team-shaped cost structure (coordination overhead, a separate test or quality role,
-specification written before code) that this project did not have. Wherever that structure is
-assumed but absent, a size count converted through a team-calibrated productivity table would read as
-larger, in effort terms, than what one person actually spent building it. The direction of that gap is
-known; its size, honestly, is not, until a defensible productivity factor for this kind of project is
-found.
+The function-point count cannot be compared with those 260 days without the missing productivity
+rate, so no ratio is given. The direction of the gap can be stated. A rate taken from team projects
+includes coordination, a separate test role and a specification written before the code. This
+project had none of those, so such a rate would give more effort than one person spent.
 
 ## 11.5 How the Implementation Time Was Optimised
 
-A reader who reaches this point already has the scale: one unpaid maintainer, over ten months, a
-system of 436 endpoints, 93 entities, two clients and (§9's own count, cross-referenced there) several hundred
-automated tests. The honest answer to how that got built is not that the work was small; §11.4 puts
-its unadjusted size at 2,707 function points. It is that four things compounded: what the framework
-generated rather than a person writing it, what the project's own screens reused from each other, what
-the author's earlier projects supplied intact, and what tooling drafted for review rather than for
-authorship. This section prices each of the four instead of asserting that they mattered.
+One unpaid maintainer built this system in a little over ten months. The system is not small. Four
+things reduced the work: code the framework generated, components shared between screens, code carried
+over from earlier projects, and drafts produced by tools. This section puts a number on each.
 
 ### 11.5.1 Sizing the delivered code
 
-The delivered source is counted by kind. It excludes generated migrations and the dissertation's own build scripts. It applies a production rate per kind, not one blended rate, because a line of Dart and a line of stylesheet are not produced at the same speed. The rates are: backend C# at 12 lines an hour, web TypeScript, templates and stylesheets at 25, Dart at 18, and automated tests at 20.
-Table 11.4 gives the resulting hours by kind and their sum.
+The delivered source is counted by kind, leaving out generated migrations and the scripts that build
+this book. Each kind has its own production rate, because a line of Dart and a line of stylesheet do
+not take the same time. The rates are the author's judgement. Table 11.4 gives the hours.
 
 ### Table 11.4 — Delivered size by kind, at a stated production rate
 
@@ -311,221 +224,147 @@ Table 11.4 gives the resulting hours by kind and their sum.
 | Automated tests | 39,066 | 20 | 1,953 |
 | **Total** | **192,015** | | **10,478** |
 
-*Source: count run 21 December 2026, against the working tree that day.*
+*Source: count of 21 December 2026.*
 
-10,478 hours, at eight hours a working day, is 1,310 working days; what this codebase would cost built conventionally, one line at a time, with no reduction for
-anything reused, generated or assisted. That figure is the baseline the rest of this section reduces,
-not a claim about how the project actually ran.
+At eight hours a day, 10,478 hours is 1,310 working days. That is what the codebase would cost if
+every line were written by hand. It does not describe how the project ran.
 
 ### 11.5.2 The four reductions, each with its evidence
 
-Four multiplicative reductions apply to the 1,310-day baseline, and they are stated in decreasing order
-of how directly each is evidenced rather than in the order they act during a build.
+**Reuse from earlier projects, ×0.86, measured.** Five groups of modules were carried over:
+authentication, one-time codes, tokens and middleware (2,067 lines); payment-gateway adapters
+(1,024); file handling (226); the web client's grid, shared controls, core services and layouts
+(26,683); and the design-token stylesheet (3,960). Together they are 33,960 of 192,015 lines, 17.7%.
+About 78% of each came over unchanged, which is close to 14% of the whole build. The line count is
+measured. The 78% is an estimate.
 
-**Reuse from the author's own earlier projects, ×0.86 (measured, not judged.** The tree is totalled for five
-carried-over modules against the tree: authentication, OTP, tokens and the middleware pipeline (2,067
-lines); payment-gateway adapters (1,024); file handling, validation and storage (226); the front-end
-grid, shared controls, core services and layouts (26,683); and the design-token stylesheet (3,960)) 33,960 of 192,015 lines, 17.7% of the codebase. At roughly 78% of each module carried over intact from
-the author's 2024 projects rather than rewritten for this one, that is about 13.7% of the total build
-effectively already paid for, which is where the 0.86 factor comes from directly rather than by
-judgement.
+**Framework scaffolding and code generation, ×0.80, judged.** The framework tools generate
+migrations, bind requests to models and wire services together, and the Angular tools generate the
+shell of each component.
 
-**Framework scaffolding and code generation, ×0.80.** ASP.NET Core's Entity Framework tooling, model
-binding and dependency injection, and Angular's CLI-generated component and module boilerplate,
-produce working code from a declaration rather than from typed lines; this factor is judged, not
-measured line by line, but it is a conservative one against a codebase where the scaffolded proportion
-is visibly large: 62 service interfaces and their EF-backed implementations, 93 entities each with a
-generated migration, and every Angular component's routing and module wiring.
+**Shared components within the project, ×0.85, judged.** A screen built from the shared page header,
+search bar and design tokens costs less than one built from raw markup. The shared control is counted
+once and used on dozens of screens.
 
-**Reuse of shared components within the project, ×0.85.** A screen built from an existing shared
-control (`app-page-header`, `app-search-bar`, `app-breadcrumb`, and the design-token system that backs
-all of them) costs less than one built from raw markup, because the control was priced once, in the
-line count above, and used again on dozens of screens without being priced again.
+**AI-assisted and rapid-development tooling, ×0.70, judged.** This is the largest reduction. A
+drafted piece of code still has to be read, corrected and, where it changes behaviour, tested, and the
+remaining 70% pays for that.
 
-**AI-assisted and rapid-development tooling, ×0.70.** A draft generated by an assistant still needs
-review, correction and, where it changes behaviour, a test; none of that time is removed by this
-factor, which is why it is the smallest reduction of the four rather than the largest.
-
-The four multiply rather than add, because they are not competing for the same effort: a screen built
-from an existing control, scaffolded by the framework and finished with assistant help is cheaper than
-any one of the three would make it alone, and the arithmetic has to say so.
+The four multiply, because one screen can benefit from all of them.
 
 ### 11.5.3 The result and its sensitivity
 
-0.80 × 0.85 × 0.86 × 0.70 ≈ 0.41. Applied to the 1,310-day baseline, that is 538 working days; what the
-delivered codebase represents as reuse-adjusted effort. Against the 260 days the code-change and tracker
-record can actually evidence (counted in §11.1), the ratio is 2.1×: for every day the record can prove, the
-delivered system represents a little over two days of conventionally-built equivalent. Both
-figures answer different questions and neither replaces the other, the 538-day figure is what the
-system represents as work if none of it had been reused or generated; the 260-day figure is a lower
-bound on what actually happened, because reading, debugging and design leave no recorded change to count.
+0.80 × 0.85 × 0.86 × 0.70 ≈ 0.41. Applied to 1,310 days, with the reuse factor carried unrounded,
+this gives 538 working days as the reuse-adjusted size of the delivered code. Against the 260 days
+the record evidences, the ratio is 2.1. The two answer different questions. The first is the work the
+system represents after reuse. The second is the least that can be shown to have happened.
 
-The two factors that carry most of the 0.41 differ in kind, and the difference matters to how much the
-result should be trusted. Prior-project reuse (×0.86) is measured from the tree, line by line; the
-other three are judged. Of those, the tooling factor (×0.70) is the least certain, because "AI-assisted
-and rapid development tooling" was not logged as a separate activity at the time; it is a retrospective
-estimate of how much of the drafted code needed only review rather than composition. Moving that one
-factor from 0.70 to a less generous 0.85 would move the reuse-adjusted total from 538 to about 653
-working days; the conclusion that reuse and generation, not raw effort, explain the delivered scope
-would still hold, but the specific multiplier should be read as the least firm number in this chain.
+The tooling factor is the least certain. Tool use was not logged at the time, so 0.70 is an estimate
+made afterwards. At 0.85 the total rises from 538 to about 653 days. Reuse and generation would still
+explain most of the delivered scope, but the exact multiplier is not firm.
 
-With 17 working days still outstanding (§11.6 and the "still to do" projection below), the completed
-project's reuse-adjusted total is about 555 working days, and its evidenced total about 277.
+On 30 December 2026 about 17 working days of work were outstanding. With them the finished project
+comes to about 555 reuse-adjusted days and 277 evidenced days.
 
 ### 11.5.4 What this cost
 
-Reuse buys speed and spends independence, and the largest single input behind the ×0.86 factor is a
-person, not a technique: the author's own 2024 codebases, which an association with no development
-budget cannot commission and cannot hire in the way a client with a budget could commission a
-contractor's reusable library. That dependency does not appear in a line count.
+Reuse saves time and creates a dependency on one person. The library behind the 0.86 factor belongs
+to the maintainer, and an association with no development budget could not have commissioned it.
 
-Three concrete costs sit behind the reduction figures rather than under them. The generated migration
-corpus is large enough on disk that the Render build has run out of memory during a deploy (§11.7's
-mitigation for that is operational, not architectural). The carried-over payment-gateway adapters
-brought a model shaped around a personal 2024 project's payment flows, not around GHCAA's own
-committee-approval workflow, which is part of why §6's gateway abstraction layer exists; to fit an
-inherited adapter to a process it was not written for. And assistant-drafted code is not free at the
-×0.70 factor; it is priced at 70% of nominal specifically because the other 30% still has to be spent
-reading, correcting and, where behaviour changed, testing it. This section reports the trade, not only
-the saving it produced.
+There were two further costs. The generated migrations are large enough that the Render build has run
+out of memory. The carried-over payment adapters were shaped by another project's payment flow and
+not by the Association's approval process, which is one reason the gateway layer of Chapter 6 exists.
 
 ## 11.6 Progress Tracking and Earned Value
 
-No weekly earned-value record was kept while this project ran, and this section does not pretend one
-was. BCWS, BCWP, BAC and ACWP are conventionally sampled on a calendar cadence against a resourced
-plan; this project had no resourced plan to sample against; §11.1 already establishes that most of
-the work did not exist as a plan before it was done.
+No weekly earned-value record was kept. Planned value and actual cost are normally sampled against a
+resourced plan, and this project had none, so neither the schedule index (SPI) nor the cost index
+(CPI) is computed.
 
-What can be reconstructed, honestly labelled as a reconstruction rather than a contemporaneous record,
-is a single end-of-project snapshot rather than a time series. Take the reuse-adjusted total for the finished project, 555 working days (§11.5.3), as a proxy for budget at completion (BAC). Take the 277 evidenced working days at completion as a proxy for budgeted cost of work performed (BCWP) against the same total scope. The completion ratio is 277/555, about 50%, as of 30 December 2026. About half of the reuse-adjusted work has code or document evidence behind it so far. The rest is what §11.4 and the "still to do" projection below still owe.
-
-SPI and CPI both need a time-phased baseline (planned value against a schedule, actual cost against a
-calendar) that this project did not record, so neither is computed. Stating a single-point completion
-ratio and declining to manufacture a schedule-performance index from data that cannot support one is
-the position this chapter takes throughout: a number not sourced from a real record is a placeholder,
-not an estimate dressed as one.
+One figure can be rebuilt for the end of the project. Taking 555 reuse-adjusted days as the budget at
+completion and 277 evidenced days as the work performed gives 277/555, about 50%. This is the share of
+the adjusted size that the record can evidence, not the share that is finished. Only about 17 of the
+555 days were still outstanding on 30 December 2026.
 
 ## 11.7 Team Structure and Responsibilities
 
-One person held every role the four P's of §11.0 assign to separate people: developer, tester,
-reviewer, release manager and, for the elicitation of §4.6, the interviewer of the ten participants he
-also built the system for. That has one structural cost. Nobody reviewed a change before it shipped except the person who wrote it. Nobody but that same person decided whether a payment rule was correct and then wrote the test that checked it. §4.7's RMMM table already lists this as its first risk, "single maintainer unavailable for an extended period", and §11.9 reports it with a risk-exposure score and not only a description.
+One person was the developer, tester, reviewer and release manager, and also interviewed the ten
+participants of Section 4.6. Nobody else reviewed a change before it shipped, and the person who decided how
+a payment rule should work also wrote the test that checked it.
 
-The mitigation actually used was mechanical, because there was no second person to share the risk. The tracker recorded every change as a numbered, dated item before it counted as done. The automated test suite (§9) stood in for an independent reviewer. It failed when a change broke something the tracker had already promised was fixed. Neither
-replaces a second pair of eyes on a design decision before it is made; §12.9 treats that gap as a
-validity threat to the project's own self-assessment, not only to the software, since a claim this
-report makes about its own numbers is subject to the same absence of independent review as the code.
+The safeguards were mechanical. The tracker recorded each change as a numbered, dated item before it
+counted as done, and the test suite failed when a change broke something already fixed. Neither
+replaces a second person's view of a design decision. Section 12.9, on threats to validity, treats that as a
+threat to this report's own figures as well as to the software.
 
 ## 11.8 Configuration and Change Management in Practice
 
-There was no change-control board, no separate configuration-management tool, and no ticketing system
-distinct from the tracker. There was one tracker, split for length into two files on 15 September 2026, one for open work packages and one for closed ones. Together they run to 11,156 lines as of 30 December 2026. It served as the project plan (the P1–P5 pre-development items and the planned work packages of §11.1), the change log (every item that arrived reactively, 1,058 of 1,306 tasks in §11.1), the defect log (the 131 tasks classified as defects) and the decision record. A work package that changes direction says why in its own entry, not in a separate minute.
+There was no change-control board and no separate ticketing system. The tracker was the project plan,
+the change log for the 1,058 tasks that arrived reactively, the defect log and the record of
+decisions. On 30 December 2026 its two files, one for open and one for closed work packages, came to
+11,156 lines.
 
-That single file did the configuration-management job a formal board would have done in three
-respects a reader can check directly. Every change is numbered and traceable to the code changes that
-closed it, because a work package's tasks stay open until the code and its test both exist. Every
-change is dated, which is what let each one be classified as planned or reactive in §11.1 without
-asking anyone to remember which it was. And nothing was silently dropped: an item that is no longer
-wanted is marked `ONHOLD` with a reason in place, rather than deleted, so the record of a decision not
-to do something survives as well as the record of what was done. What this arrangement could not do,
-because it needed a second person and never had one, is catch a decision that seemed sound to the one
-person who made it and reviewed it, the same gap §11.7 already names.
+It did a board's work in three respects. Every change is numbered and tied to the code that closed
+it. Every change is dated, which made the count in Section 11.1 possible. And nothing was dropped silently,
+because an item no longer wanted is put on hold with its reason. The changes of scope can be read
+there too: a work package that changed direction says why in its own entry. What the tracker could not
+do is catch a decision that seemed sound to the one person who made and reviewed it.
 
 ## 11.9 Risk Monitoring Record
 
-Table 4.2 in §4.7 lists eight risks by category, probability, impact, mitigation, monitoring signal and
-outcome, in Pressman and Maxim's qualitative form. This section adds a numeric risk exposure to the
-same eight rows, RE = P × C, so they can be ranked rather than only read. Pressman's probability and impact bands are the qualitative Low, Medium and High of Table 4.2. Converting each to a number needs a scale, and none was fixed when the risks were logged. The mapping used here (Low = 1, Medium = 3, High = 5 on each axis) is a convention the author adopted now, for this table. It is not a measurement recovered from the project record. Table 11.5 applies it to all eight risks and ranks
-them by the resulting exposure.
+Table 4.2, the RMMM table of Section 4.7, lists eight risks with their exposure and outcome. Five are closed
+and three remain open. The two with the highest exposure, 25 each, are the two that happened: the
+date-format drift, and the startup call that left the schema and seed data stale.
 
-### Table 11.5 — Risk exposure, computed from Table 4.2
+The risk with no closing action is recorded here in Pressman's information-sheet form.
 
-| Risk | P | C | RE = P × C | Outcome |
-| --- | --- | --- | --- | --- |
-| Date format inconsistency between display and wire format | 5 (High) | 5 (High) | 25 | Closed and test-pinned, 2026-08-22 |
-| `EnsureCreated()` no-op leaving seeded data and schema stale | 5 (High) | 5 (High) | 25 | Closed twice, §6.5.6 |
-| Single maintainer unavailable for an extended period | 3 (Medium) | 5 (High) | 15 | Open; mitigated, not eliminated |
-| Payment amount not verified against the originating record | 3 (Medium) | 5 (High) | 15 | Closed, Phase 2 |
-| Administrative action attributed to a hardcoded identifier | 3 (Medium) | 5 (High) | 15 | Closed, Phase 2 |
-| Event capacity exceeded under concurrent registration | 3 (Medium) | 3 (Medium) | 9 | Closed, Phase 1 |
-| Manual payment verification backlog exceeding officer capacity | 3 (Medium) | 3 (Medium) | 9 | Open; monitored, §12.4 |
-| Volunteer officer turnover losing institutional knowledge | 3 (Medium) | 3 (Medium) | 9 | Open; structural mitigation only |
-
-The two highest-exposure risks, both scored 25, are the same two §4.7 already names as the ones that
-went on to happen. That is not a coincidence the RE column manufactures; both were rated High on
-probability at the time, before either materialised, because each concerned a mechanism (a format
-crossing a client boundary, a startup no-op) the project had already seen behave unreliably elsewhere.
-The numeric score adds a ranking on top of a judgement §4.7 had already made correctly.
-
-**Risk information sheet; single maintainer unavailable for an extended period.**
-Risk ID: matches Table 4.2, row 1. Category: project. Probability: Medium. Impact: High. RE: 15.
-Context: every role in §11.0's four P's is held by one person, and §11.7 states the resulting gap
-plainly; no independent review exists for any decision this project made. Mitigation in place: a
-documentation corpus (the project map, the tracker, the architecture notes, and this dissertation
-itself) written so that a successor could orient without the author present, rather than a second
-developer, which the project's resourcing does not support. Monitoring signal: elapsed time since the
-last recorded code change; a gap large enough to be visible in that record would itself be the indicator this risk had
-materialised. Current status: open. This is the one risk in the table with no closing action available; it is a property of the project's staffing, not a defect a code change can fix, and it is reported as open
-for that reason rather than left off the record because it cannot be closed.
+**Single maintainer unavailable for an extended period.** Category: project. Probability: medium.
+Impact: high. Exposure: 15. *Context:* one person holds every role in Section 11.0, and nobody reviews their
+decisions. *Mitigation:* a project map, the tracker, architecture notes and this dissertation, written so
+that a successor could find their way without the author. *Monitoring signal:* time since the last
+recorded code change. *Status:* open. It comes from how the project is staffed, and no code change can
+fix it.
 
 ## 11.10 Quality Assurance Activities Performed
 
-Pressman's 40-20-40 allocation splits effort roughly evenly between up-front analysis and design,
-construction, and validation. This project's measured effort (§11.5.1's hour breakdown) does not match it. Of the 10,478 nominal hours the delivered code represents, 1,953 are attributed to automated tests. That is about 19% of the total, well under the 40% the model prescribes for validation. The rest is split across backend, web and mobile construction, with no separate analysis and design phase at all, because §4.4 already shows that this project ran incrementally and not in Pressman's staged form.
+The definition of done in Section 3.5 was applied to each item, but not every part of it can be shown to
+have been met. The test suites, the access check on every new endpoint and the deployment to preprod
+are enforced by the pipeline of Section 10.2.1. The dependency rule of NFR-M1 is enforced by the compiler and
+a layer test. Acceptance criteria, traceability and documentation were checked by the maintainer
+alone. Section 12.2, on functional evaluation, reports the tagged tests for the Must requirements.
 
-That gap is reported rather than explained away. A single maintainer with no separate QA role has to choose where review time goes. The record shows it went mostly into fixing what testing found, not into writing more tests. §11.1 shows 131 tasks classified as defects and 377 as review findings. Both arrived after code existed to find something wrong with. That is a retrospective form of quality assurance, not the 40% up-front and 40% back-end split Pressman's model assumes a resourced team can afford.
+Pressman's 40-20-40 guideline gives 40% of effort to analysis and design, 20% to construction and 40%
+to testing. Of the 10,478 nominal hours in Table 11.4, 1,953 are automated tests, about 19%. The table
+does not count analysis and design. Testing was therefore well under the guideline. The record shows
+131 defect tasks and 377 review findings, all raised after the code existed, so quality work here
+mostly followed construction.
 
-Defect removal efficiency, DRE = E / (E + D), can be computed from two evidenced counts rather than
-estimated. E is defects and issues found before delivery: the 5 specification defects of Table 3.4 (§4.7's
-U3) plus the 15 tracker items raised by the September 2026 architecture and engineering audit
-(82.14–82.28), 20 in total. D is defects found in production after delivery: the 2 confirmed, dated
-deployment incidents of §4.7's U5. These are the `MigrationBootstrapper` legacy-database incident of 27 August
-2026 and the stale-chunk-caching and `AuthService` NG0200 incidents of 28 August 2026, counted as one
-incident each per the corrected figure in §4.7. DRE = 20 / (20 + 2) ≈ 0.91.
-
-Ninety-one per cent is plausible for a system this size, but it rests on a review process
-and a production-incident record that were both run by the one person who wrote the code. This is the
-same independent-review gap §11.7 names, here applied to the number meant to show how
-well defects were caught. Mean time to correction, MTTC, was not measured. No quality attribute scenario in §3 covers it (QAS-06
-times a routine change, not a fix) and §9.12 does not report it, so this section quotes no figure for it.
+Defect removal efficiency is DRE = E / (E + D). E is the problems found by review: the 5 specification
+defects of Appendix A.13 and the 15 items raised by the September 2026 architecture audit, 20 in all.
+D is the failures found after deployment: the database migration incident of 27 August 2026 and the
+stale-page incident of 28 August, 2 in all. DRE = 20 / (20 + 2) ≈ 0.91. Both counts were kept by the
+person who wrote the code, and the audit took place after the platform was first deployed, so the
+figure shows how problems were found more than how many were stopped before release. Mean time to
+correction was not measured.
 
 ## 11.11 Lessons in Project Management
 
-Three things this project would do differently, stated plainly rather than as a list of virtues.
+First, the tracker should have recorded how each item arrived. Nothing but the wording separates a
+planned work package from one raised by a defect, so each had to be classified afterwards by reading it.
 
-First, the tracker should have separated the plan from the change log from the start, even while both lived in the same file. §11.1 and §11.8 show that most of the tracker's 1,306 tasks arrived reactively. Nothing in the file's structure tells a planned work package from one raised by a defect, except the prose in its own heading. That is why each one had to be classified by pattern-matching its wording, not by a field recorded at the time.
+Second, one maintainer needs mechanical checks more than a team does, because they are the only
+substitute for a second person's review. Where the checks were thin, the project had two
+incidents after deployment, both in mechanisms that nothing was checking.
 
-Second, a single maintainer needs the mechanical checks §11.7 describes (the tracker and the test
-suite) more than a resourced team does, not less, because they are the only substitute available for
-a second person's review. Where those checks were thin (before Chapter 9's test suite reached its
-current size, and before the seeding and migration bugs of §4.7's RMMM table were caught), the record
-shows the cost directly: two production incidents, both from mechanisms nothing was checking.
-
-Third, effort for a project like this one should be stated in the terms §11.4 and §11.5
-use: a measured baseline size, named reduction factors with their evidence class, and
-an honest gap where a figure cannot be sourced. A single number would imply a method built for a resourced team. The function-point count of §11.4 is useful as a size
-measure because it does not claim to be an effort prediction it cannot support.
+Third, effort for a project like this should be stated as a measured size, named reduction factors
+with their evidence, and an open gap where no source exists. A single number would hide which parts
+were measured.
 
 ## 11.12 Summary
 
-This chapter counted the same project five ways and did not force the counts to agree. The critical path is 99 working days; 135 are evidenced by a code change; 321 elapsed on the
-calendar between the first and the last. The delivered codebase, priced at conventional rates with no
-reduction, represents 1,310 working days; four reductions, three of them judged and one measured, bring
-that to 538; the record can evidence 260. Eighty-one per cent of the tracker's 1,306 tasks arrived
-after the work they belong to had already started. A function-point count of the delivered system,
-simplified and stated as such, comes to 2,707 unadjusted points. It could not be converted to an
-effort or cost figure without a productivity rate this project has no defensible source for, so that
-is recorded as an open gap, not filled with an invented rate. Defect removal efficiency, from an
-evidenced 20 pre-delivery findings against 2 post-delivery incidents, is about 0.91, computed by a
-process with no independent reviewer. No one of these figures proves the
-project was run well or badly. Together, sourced and dated, they show what plan against outcome
-looks like for one person building this system in a little over ten months.
-
-## Figures and Tables
-
-Tables 11.1 through 11.5 are made and appear above, each generated from a command run against the
-tree or drawn directly from the counts, cited where it stands. The chapter's
-Mermaid diagrams (the seventeen per-component activity diagrams for the components with code changes and the chapter-level dependency,
-WBS, arrival-profile, float-distribution, estimate-comparison and reduction-waterfall charts the
-outline lists) are outside this chapter's scope and are not drawn here.
-
+The critical path is 99 working days, the code record shows 135 days of work, and 321 calendar days
+passed between the first change and the last. The delivered code represents 1,310 working days at
+conventional rates and 538 after four reductions, one measured and three judged. The record evidences 260.
+Of the tracker's 1,306 tasks, 81% arrived after the work they belong to had started. The system
+measures 2,707 unadjusted function points, which could not be turned into effort without a rate this
+project does not have. Defect removal efficiency is about 0.91, from counts nobody else reviewed.

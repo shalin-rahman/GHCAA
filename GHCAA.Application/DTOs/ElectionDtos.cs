@@ -261,6 +261,9 @@ public class AcceptAppointmentDto
     public bool AgreeToDeclaration { get; set; }
 }
 
+// FR-38. Says who is on the roll and why someone is not eligible. It never says who has voted.
+public record VoterRollEntryDto(string? MembershipNumber, string FullName, bool IsEligible, string? IneligibilityReason, DateTime FrozenAt);
+
 public class UnfreezeVoterRollDto
 {
     [Required, MaxLength(400)]

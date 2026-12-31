@@ -1,3 +1,4 @@
+import '../../core/utils/image_size_limit.dart';
 import '../../core/widgets/custom_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -283,7 +284,8 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
   Future<void> _uploadPhotos(int galleryId) async {
     if (_busyGalleryIds.contains(galleryId)) return;
     final picker = ImagePicker();
-    final images = await picker.pickMultiImage();
+    final images = await picker.pickMultiImage(
+        maxWidth: 1920, maxHeight: 1920, imageQuality: 85);
     if (images.isEmpty) return;
 
     if (!mounted) return;
@@ -295,7 +297,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
       final uploadedPaths = <String>[];
       for (final img in images) {
         final path =
-            await ref.read(galleryServiceProvider).uploadPhoto(img.path);
+            await ref.read(galleryServiceProvider).uploadPhoto(await limitImageSize(img.path));
         if (path != null) uploadedPaths.add(path);
       }
 
@@ -384,7 +386,8 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
   Future<void> _addPhotoToAlbum(int albumId) async {
     if (_busyAlbumIds.contains(albumId)) return;
     final picker = ImagePicker();
-    final images = await picker.pickMultiImage();
+    final images = await picker.pickMultiImage(
+        maxWidth: 1920, maxHeight: 1920, imageQuality: 85);
     if (images.isEmpty) return;
 
     if (!mounted) return;
@@ -397,7 +400,7 @@ class _GalleryScreenState extends ConsumerState<GalleryScreen> {
       for (final img in images) {
         final success = await ref
             .read(galleryServiceProvider)
-            .addPhotoToAlbum(albumId, img.path);
+            .addPhotoToAlbum(albumId, await limitImageSize(img.path));
         if (success) successCount++;
       }
 

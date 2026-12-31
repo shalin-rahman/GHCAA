@@ -6,7 +6,7 @@ separate sheet mapping references to names: in an association this small that sh
 the confidentiality promise, and the study does not need it.
 
 Where the office itself identifies the person, which it does for the President, the Treasurer and the
-General Secretary, the office is recorded because the analysis depends on it, and §4.9 already
+General Secretary, the office is recorded because the analysis depends on it, and §4.8 already
 discloses that those three took part. Nothing else that would identify a participant goes in here.
 
 ---

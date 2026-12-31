@@ -111,6 +111,14 @@ namespace GHCAA.Infrastructure.Services
             return "Member";
         }
 
+        // Every status write goes through here, so the history row is saved with the change it describes.
+        private void ChangeStatus(Member member, Enums.MembershipStatus to, int? adminId, string reason)
+        {
+            if (member.Status == to) return;
+            _db.MembershipHistories.Add(MembershipChange.OfStatus(member.Id, member.Status, to, adminId, reason));
+            member.Status = to;
+        }
+
         private async Task<(int rank, string badge)> GetMemberGainsAsync(int memberId, int points, CancellationToken cancellationToken)
         {
             var rank = await _db.Members

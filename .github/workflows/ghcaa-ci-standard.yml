@@ -146,7 +146,7 @@ jobs:
         env:
           ASPNETCORE_ENVIRONMENT: Development
           ORG_PROFILE: ghc
-        run: dotnet tool run swagger tofile --output /tmp/swagger.generated.json bin/Release/net11/GHCAA.API.dll v1
+        run: dotnet tool run swagger tofile --output /tmp/swagger.generated.json bin/Release/net11.0/GHCAA.API.dll v1
 
       - name: Compare against committed snapshot
         run: python3 docs/api/diff_swagger.py docs/api/swagger.json /tmp/swagger.generated.json

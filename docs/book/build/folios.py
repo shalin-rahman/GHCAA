@@ -99,7 +99,8 @@ def locate(pages, anchors, start_page=1):
 
 # Upper case and at the very top of the page. The contents page names every
 # part too, but always after its "Part, chapter and section" header row.
-PART_OPENS_PAGE = re.compile(r"PART\s+[IVX]+\b")
+# Word puts the page number first and spaces the letters of the Part heading.
+PART_OPENS_PAGE = re.compile(r"(?:\d+\s+)?P\s?A\s?R\s?T\s+[IVX]+\b")
 
 
 def body_start(pages):
@@ -170,7 +171,7 @@ def anchors_from_front(front_text):
             continue
         row = LABEL_ROW.match(stripped)
         if row:
-            # The label alone is not enough for a table: "Table 3.4" appears in
+            # The label alone is not enough for a table: "Table 3.1" appears in
             # every sentence that refers to it, and the first of those comes
             # before the table itself. Anchor on the label plus the opening of
             # the caption, which only the artefact carries.

@@ -53,7 +53,9 @@ class ApiException implements Exception {
     } else if (error.type == DioExceptionType.connectionTimeout ||
         error.type == DioExceptionType.receiveTimeout ||
         error.type == DioExceptionType.sendTimeout) {
-      message = 'Connection timed out. Please check your internet connection.';
+      message = 'Connection timed out. Check your internet connection and try again.';
+    } else if (error.type == DioExceptionType.connectionError) {
+      message = 'The server could not be reached. Check your internet connection and try again.';
     }
 
     final exception = ApiException(message, statusCode: statusCode, data: response?.data);

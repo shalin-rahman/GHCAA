@@ -1079,8 +1079,10 @@ public class MemberServiceTests : TestBase
         result2008.MembershipNumber.Should().StartWith("GHC");
     }
 
+    [Category("FR-19")]
+    [Category("FR-24")]
     [Test]
-    public async Task ApproveMemberAsync_ShouldAwardGamificationPoints()
+    public async Task ApproveMemberAsync_AwardsPoints_RaisesTheFirstDue_AndRecordsTheChange()
     {
         // Arrange
         var member = new Member
@@ -1117,6 +1119,11 @@ public class MemberServiceTests : TestBase
 
         // Assert
         _mockGamification.Verify(x => x.AwardPointsAsync(member.Id, "PROFILE_VERIFIED", It.IsAny<int?>(), It.Is<string>(s => s.Contains("Initial approval")), It.IsAny<CancellationToken>()), Times.Once);
+        _mockFinancialService.Verify(x => x.RaiseFirstDueAsync(member.Id, It.IsAny<Enums.MembershipType>(), It.IsAny<DateTime>(), It.IsAny<CancellationToken>()), Times.Once);
+        var change = await _context.MembershipHistories.SingleAsync(h => h.MemberId == member.Id);
+        change.ChangedFrom.Should().Be("Applied");
+        change.ChangedTo.Should().Be("Active");
+        change.ChangedByAdminId.Should().Be(1);
     }
 
     [Test]
@@ -1514,5 +1521,109 @@ public class MemberServiceTests : TestBase
 
         ItemsOf(await _service.GetAllMembersAsync(searchQuery: "old org")).Should().ContainSingle();
         ItemsOf(await _service.GetAllMembersAsync(searchQuery: "other school")).Should().ContainSingle();
+    }
+
+    private static AdminMemberUpdateDto StatusUpdate(Member member, Enums.MembershipStatus status, string? reason) => new()
+    {
+        FullName = member.FullName,
+        Email = member.Email,
+        MobileNo = member.MobileNo,
+        NID = member.NID,
+        FatherName = member.FatherName,
+        MotherName = member.MotherName,
+        PresentAddress = member.PresentAddress,
+        PermanentAddress = member.PermanentAddress,
+        EmergencyContactName = member.EmergencyContactName,
+        EmergencyContactRelation = member.EmergencyContactRelation,
+        EmergencyContactPhone = member.EmergencyContactPhone,
+        DateOfBirth = new DateTime(1990, 1, 1),
+        MembershipType = member.MembershipType,
+        Category = Enums.MemberCategory.Active,
+        Status = status,
+        MembershipChangeReason = reason,
+        AcademicHistory =
+        [
+            new AcademicRecordDto { InstitutionName = "Govt. Haraganga College", Degree = "HSC", Subject = "Science", PassingYear = 2007, IsOrgProfile = true }
+        ]
+    };
+
+    [Category("FR-24")]
+    [TestCase(Enums.MembershipStatus.Active, Enums.MembershipStatus.InactivePayment)]
+    [TestCase(Enums.MembershipStatus.InactivePayment, Enums.MembershipStatus.Active)]
+    [TestCase(Enums.MembershipStatus.Active, Enums.MembershipStatus.Terminated, Category = "DC-07")]
+    public async Task AdminUpdateMember_StatusChange_NeedsAReason_AndIsRecorded(Enums.MembershipStatus from, Enums.MembershipStatus to)
+    {
+        var member = ListedMember("Status Case", 0);
+        member.Status = from;
+        _context.Members.Add(member);
+        await _context.SaveChangesAsync();
+
+        var withoutReason = async () => await _service.AdminUpdateMemberAsync(member.Id, StatusUpdate(member, to, " "), 7, isPrivilegedCaller: true);
+        await withoutReason.Should().ThrowAsync<InvalidOperationException>().WithMessage("Give a reason*");
+        (await _context.MembershipHistories.AnyAsync(h => h.MemberId == member.Id)).Should().BeFalse();
+
+        await _service.AdminUpdateMemberAsync(member.Id, StatusUpdate(member, to, "Committee decision 12"), 7, isPrivilegedCaller: true);
+
+        var change = await _context.MembershipHistories.SingleAsync(h => h.MemberId == member.Id);
+        change.ChangedFrom.Should().Be(from.ToString());
+        change.ChangedTo.Should().Be(to.ToString());
+        change.ChangedByAdminId.Should().Be(7);
+        change.Reason.Should().Be("Committee decision 12");
+    }
+
+    [Category("FR-24")]
+    [Test]
+    public async Task ReactivateMember_RecordsTheReason()
+    {
+        var member = ListedMember("Lapsed", 0);
+        member.Status = Enums.MembershipStatus.InactivePayment;
+        _context.Members.Add(member);
+        await _context.SaveChangesAsync();
+
+        (await _service.ReactivateMemberAsync(member.Id, 7, "Dues cleared")).Should().BeTrue();
+
+        var change = await _context.MembershipHistories.SingleAsync(h => h.MemberId == member.Id);
+        change.ChangedTo.Should().Be("Active");
+        change.Reason.Should().Be("Dues cleared");
+        change.ChangedByAdminId.Should().Be(7);
+    }
+
+    [Category("FR-24")]
+    [Test]
+    public async Task RejectAndRevert_EachRecordAStatusChange()
+    {
+        var applicant = ListedMember("Applicant", 0);
+        applicant.Status = Enums.MembershipStatus.Applied;
+        var approved = ListedMember("Approved", 0);
+        _context.Members.AddRange(applicant, approved);
+        await _context.SaveChangesAsync();
+
+        await _service.RejectMemberAsync(applicant.Id, 7, "Not an alumnus");
+        await _service.RevertMemberApprovalAsync(approved.Id, 7);
+
+        var rows = await _context.MembershipHistories.IgnoreQueryFilters().ToListAsync();
+        rows.Should().ContainSingle(h => h.MemberId == applicant.Id && h.ChangedTo == "Rejected" && h.Reason == "Not an alumnus");
+        rows.Should().ContainSingle(h => h.MemberId == approved.Id && h.ChangedTo == "Applied" && h.ChangedByAdminId == 7);
+    }
+
+    [Category("FR-24")]
+    [Test]
+    public async Task GetAllMembers_FlagsArrears_WithoutChangingTheStatus()
+    {
+        var overdue = ListedMember("Overdue", 0);
+        var paid = ListedMember("Paid", 0);
+        var notYetDue = ListedMember("Not yet due", 0);
+        _context.Members.AddRange(overdue, paid, notYetDue);
+        await _context.SaveChangesAsync();
+        _context.MembershipDues.AddRange(
+            new MembershipDue { MemberId = overdue.Id, Year = 2025, Amount = 1000, DueDate = DateTime.UtcNow.AddDays(-1) },
+            new MembershipDue { MemberId = paid.Id, Year = 2025, Amount = 1000, DueDate = DateTime.UtcNow.AddDays(-1), IsPaid = true },
+            new MembershipDue { MemberId = notYetDue.Id, Year = 2026, Amount = 1000, DueDate = DateTime.UtcNow.AddDays(1) });
+        await _context.SaveChangesAsync();
+
+        var items = ItemsOf(await _service.GetAllMembersAsync());
+
+        items.Where(m => m.HasArrears).Select(m => m.FullName).Should().Equal("Overdue");
+        items.Single(m => m.FullName == "Overdue").Status.Should().Be(Enums.MembershipStatus.Active);
     }
 }
