@@ -458,15 +458,26 @@ public sealed class ElectionService(ApplicationDbContext db, ILogger<ElectionSer
         if (e.VoterRoll.Count != 0) return e.VoterRoll.Count;
         var now = DateTime.UtcNow;
         var members = await _db.Members
-            .Where(m => !m.IsArchived && m.Status == MembershipStatus.Active && Constants.Membership.VotingTypes.Contains(m.MembershipType))
+            .Where(MembershipRules.ActiveVotingMember)
             .ToListAsync(ct);
         var ids = members.Select(m => m.Id).ToHashSet();
-        var unpaid = await _db.MembershipDues.Where(d => ids.Contains(d.MemberId) && !d.IsPaid && d.DueDate <= now)
+        var unpaid = await _db.MembershipDues.Where(d => ids.Contains(d.MemberId)).Where(MembershipRules.OverdueAt(now))
             .Select(d => d.MemberId).Distinct().ToListAsync(ct);
         foreach (var m in members)
             e.VoterRoll.Add(new VoterRoll { MemberId = m.Id, IsEligible = !unpaid.Contains(m.Id), IneligibilityReason = unpaid.Contains(m.Id) ? "Membership dues are overdue." : null, FrozenAt = now });
         await _db.SaveChangesAsync(ct);
         return e.VoterRoll.Count;
+    }
+
+    public async Task<IReadOnlyList<VoterRollEntryDto>?> GetVoterRollAsync(int id, CancellationToken ct = default)
+    {
+        if (!await _db.Elections.AnyAsync(x => x.Id == id, ct)) return null;
+        // A member archived after the freeze stays on the frozen roll, so the archive filter is off.
+        return await _db.VoterRolls.IgnoreQueryFilters().AsNoTracking()
+            .Where(v => v.ElectionId == id)
+            .OrderBy(v => v.Member!.FullName).ThenBy(v => v.Id)
+            .Select(v => new VoterRollEntryDto(v.Member!.MembershipNumber, v.Member.FullName, v.IsEligible, v.IneligibilityReason, v.FrozenAt))
+            .ToListAsync(ct);
     }
 
     public async Task<(bool Success, string? Error, int Removed)> UnfreezeVoterRollAsync(int id, int userId, string reason, CancellationToken ct = default)
@@ -523,6 +534,8 @@ public sealed class ElectionService(ApplicationDbContext db, ILogger<ElectionSer
             throw new ElectionConflictException(conflict);
         if (request.Accepted && n.ConsentAt == null)
             throw new ElectionConflictException(Elections.Replies.ConsentMissing);
+        if (request.Accepted && await LacksFoundingCheckAsync(n, ct))
+            throw new ElectionConflictException(Elections.Replies.FoundingCheckMissing);
         var reason = request.Reason?.Trim();
         // The candidate is told why they were turned down, so a rejection must carry a reason.
         if (!request.Accepted && string.IsNullOrEmpty(reason))
@@ -533,13 +546,21 @@ public sealed class ElectionService(ApplicationDbContext db, ILogger<ElectionSer
         return true;
     }
 
+    // The constitution lets other members stand for a reserved seat when too few Founding Members
+    // do, so an official's tick on the checklist settles it.
+    private async Task<bool> LacksFoundingCheckAsync(Nomination n, CancellationToken ct) =>
+        await _db.ElectionSeats.AnyAsync(x => x.Id == n.ElectionSeatId && EcPositionIds.ReservedForFounding.Contains(x.Position), ct)
+        && await _db.Members.AnyAsync(x => x.Id == n.CandidateMemberId && x.MembershipType != MembershipType.Founding, ct)
+        && !await _db.NominationScrutinyChecks.AnyAsync(x => x.NominationId == n.Id
+            && x.Item == ScrutinyCheckItem.FoundingMemberRequirement && x.IsChecked, ct);
+
     // A reopened seat takes late nominations while the election is in a phase after the close.
     private static bool IsReopenedNow(ElectionSeat? seat, ElectionPhase? phase) =>
         seat?.NominationsReopenedUntil is { } until && until > DateTime.UtcNow &&
         phase is ElectionPhase.Scrutiny or ElectionPhase.Withdrawal or ElectionPhase.CandidateList;
 
     // A filing made inside the window stays decidable after the window ends.
-    private static bool IsReopenedFiling(ElectionSeat? seat, Nomination n, ElectionPhase? phase) =>
+    internal static bool IsReopenedFiling(ElectionSeat? seat, Nomination n, ElectionPhase? phase) =>
         seat?.NominationsReopenedUntil is { } until && n.SubmittedAt <= until &&
         phase is ElectionPhase.Scrutiny or ElectionPhase.Withdrawal or ElectionPhase.CandidateList;
 

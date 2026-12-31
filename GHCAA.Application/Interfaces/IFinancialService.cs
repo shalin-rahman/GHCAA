@@ -27,6 +27,7 @@ namespace GHCAA.Application.Interfaces
         Task<IEnumerable<MembershipFeeConfigDto>> GetMembershipFeeConfigsAsync(CancellationToken cancellationToken = default);
         Task<MembershipFeeConfigDto> AddMembershipFeeConfigAsync(CreateMembershipFeeConfigDto dto, int adminMemberId, CancellationToken cancellationToken = default);
         Task<MembershipFeeConfigDto> UpdateMembershipFeeConfigAsync(UpdateMembershipFeeConfigDto dto, int adminMemberId, CancellationToken cancellationToken = default);
+        Task RaiseFirstDueAsync(int memberId, Domain.Enums.MembershipType type, DateTime approvedAt, CancellationToken cancellationToken = default);
         Task<decimal> GetApplicableMembershipFeeAsync(Domain.Enums.MembershipType type, int year, CancellationToken cancellationToken = default);
         Task<decimal> GetApplicableFeeAsync(Domain.Enums.FinancialCategory category, Domain.Enums.MembershipType type, DateTime date, CancellationToken cancellationToken = default);
         // 82.16: soft delete, recording the acting admin. A payment row is evidence that money

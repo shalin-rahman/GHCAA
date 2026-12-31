@@ -51,6 +51,7 @@ CHAPTERS = [
     "12-results.md",
     "13-conclusion.md",
     "99-references.md",
+    "99-appendices.md",
 ]
 
 DOC_TITLE = "GHCAA Alumni Association Platform"
@@ -106,7 +107,7 @@ def inline(text):
 
     # code spans first: nothing inside them is markup
     text = _CODE.sub(lambda m: hold("<code>%s</code>" % html.escape(m.group(1))), text)
-    text = html.escape(text, quote=False)
+    text = html.escape(text, quote=False).replace("&lt;br&gt;", "<br>")
     text = _LINK.sub(
         lambda m: hold('<a href="%s">%s</a>' % (html.escape(m.group(2), quote=True), m.group(1))),
         text,

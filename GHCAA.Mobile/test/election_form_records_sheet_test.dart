@@ -62,6 +62,7 @@ class _FakeElectionService extends ElectionService {
     savedFigures = figures;
   }
 
+  String? scrutinyRefusal;
   String nominationStatus = 'Accepted';
   String? candidateName;
 
@@ -77,6 +78,12 @@ class _FakeElectionService extends ElectionService {
   @override
   Future<void> scrutinise(int nominationId, bool accepted, {String? reason}) async {
     calls.add(reason == null ? 'scrutinise $nominationId $accepted' : 'scrutinise $nominationId $accepted $reason');
+    if (scrutinyRefusal != null) {
+      final options = RequestOptions(path: '/elections');
+      throw DioException(
+          requestOptions: options,
+          response: Response(requestOptions: options, statusCode: 409, data: {'detail': scrutinyRefusal}));
+    }
     nominationStatus = accepted ? 'Accepted' : 'Rejected';
   }
 
@@ -357,6 +364,17 @@ void main() {
         greaterThan(service.calls.indexOf('scrutinise 4 true')));
     expect(find.text('Status: Accepted'), findsOneWidget);
     expect(find.byKey(const Key('nomination-4-accept')), findsNothing);
+  });
+
+  testWidgets('DC-10: a refusal on a reserved position says what is missing', (tester) async {
+    final service = await pump(tester, _election(phase: 'Scrutiny'), nominationStatus: 'UnderScrutiny');
+    service.scrutinyRefusal = 'founding-check-missing';
+
+    await tester.tap(find.byKey(const Key('nomination-4-accept')));
+    await settle(tester);
+
+    expect(find.textContaining('reserved for Founding Members'), findsOneWidget);
+    expect(find.text('Status: UnderScrutiny'), findsOneWidget);
   });
 
   testWidgets('FR-021 (spec 018): a decided nomination gets no accept or reject', (tester) async {

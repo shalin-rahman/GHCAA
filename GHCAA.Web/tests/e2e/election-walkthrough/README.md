@@ -174,7 +174,7 @@ with the reason.
 | Section | Steps and refusals checked |
 |---|---|
 | Committee period and election | Period and election created, seats added, form details saved (venue, dates, recount window). |
-| Voter roll and officials | Roll frozen. Unfreeze refused without a reason; unfreeze with a reason, then frozen again (or the unfreeze window refuses it). Officials appointed by persona. |
+| Voter roll and officials | Roll frozen. Unfreeze refused without a reason; unfreeze with a reason, then frozen again (or the unfreeze window refuses it). The frozen roll is read back and does not say who voted. Officials appointed by persona. |
 | Officials accept or decline | Declaration ticked and accepted; one scrutineer declines with a reason; an observer cannot change the phase; a revoked observer cannot read approvals. |
 | Publishing | Two-person publish, approved on the officials dashboard. |
 | Nominations | Filed on the member page; a member cannot propose themselves; consent saved; consent cannot be dated in the future. A nominee uploads a candidate photo on the member page and it waits as Pending; an approval for a path nobody reviewed (409) and a rejection without a reason (400) are refused; an official then approves it. Filled ER-17 and ER-29 refused (409) and blank ER-17 printed. |

@@ -11,6 +11,7 @@ import {
     ELECTION_TOO_FEW_APPROVERS_WARNING, electionReadinessLabel, ElectionAppointmentDto, ElectionApprovalDto, DEFAULT_ELECTION_SETTINGS, ElectionPermissionName, ElectionPhase, ElectionReadinessDto, ElectionReadinessItemDto,
     ElectionTieRule, NominationViewDto
 } from '../../core/models/election.models';
+import { serverErrorMessage } from '../../core/utils/http.util';
 import { ExportUtil } from '../../core/utils/export.util';
 import { ballotKeyFileName, generateBallotKeyPair, readBallotKeyFile, toPem } from '../../core/utils/ballot-key.util';
 import { NotificationService } from '../../core/services/notification.service';
@@ -23,7 +24,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { AdminService } from '../../core/services/admin.service';
 import { OrgConfigService } from '../../core/services/org-config.service';
 import { ElectionLimitFields } from './election-limit-fields/election-limit-fields';
-import { formatPeriodRange, utcToLocal } from '../../core/utils/date.util';
+import { formatPeriodRange, toDisplayDate, utcToLocal } from '../../core/utils/date.util';
 import { ElectionOfficials } from './election-officials/election-officials';
 import { ElectionRulesUnlock } from './election-rules-unlock/election-rules-unlock';
 import { ElectionFormRecords } from './election-form-records/election-form-records';
@@ -336,6 +337,20 @@ export class AdminElections {
         });
     }
 
+    downloadRoll(election: AdminElectionDto): void {
+        this.electionsService.getVoterRoll(election.id).subscribe({
+            // Named columns: an empty field is left out of the JSON, which would drop it from the header.
+            next: rows => ExportUtil.toCsv(rows.map(r => ({
+                'Membership number': r.membershipNumber,
+                'Name': r.fullName,
+                'Can vote': r.isEligible ? 'Yes' : 'No',
+                'Reason': r.ineligibilityReason,
+                'Frozen on': toDisplayDate(utcToLocal(r.frozenAt))
+            })), `voter-roll-${election.id}`),
+            error: err => this.notify.error(serverErrorMessage(err, 'Failed to read the voter roll.'))
+        });
+    }
+
     async removeCandidate(election: AdminElectionDto, candidateId: number): Promise<void> {
         if (this.removingCandidateId() !== null) return;
         const confirmed = await firstValueFrom(this.confirmDialog.confirm({
@@ -601,7 +616,10 @@ export class AdminElections {
         this.scrutinisingId.set(nomination.id);
         this.electionsService.scrutinise(nomination.id, reason ? { accepted, reason } : { accepted }).subscribe({
             next: () => { this.scrutinisingId.set(null); this.loadNominations(); },
-            error: () => { this.scrutinisingId.set(null); this.notify.error('Failed to record the scrutiny decision.'); }
+            error: err => {
+                this.scrutinisingId.set(null);
+                this.notify.error(this.text.SCRUTINY_REFUSALS[err?.error?.detail ?? ''] ?? this.text.SCRUTINY_FAILED);
+            }
         });
     }
 }

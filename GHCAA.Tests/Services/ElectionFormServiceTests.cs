@@ -295,6 +295,20 @@ public sealed class ElectionFormServiceTests : TestBase
     }
 
     [Test]
+    [Category("DC-10")]
+    public async Task ScrutinyCheck_LateFilingOnAReopenedSeat_IsTaken()
+    {
+        await SetPhaseAsync(ElectionPhase.Withdrawal);
+        var filing = await _context.Nominations.Include(x => x.ElectionSeat).SingleAsync(x => x.Id == _first.Id);
+        filing.Status = NominationStatus.Submitted;
+        filing.ElectionSeat!.NominationsReopenedUntil = filing.SubmittedAt.AddHours(1);
+        await _context.SaveChangesAsync();
+
+        var request = new SetScrutinyCheckRequest { Item = ScrutinyCheckItem.FoundingMemberRequirement, IsChecked = true };
+        (await _service.SetScrutinyCheckAsync(_election.Id, _first.Id, request, _user)).Should().BeNull();
+    }
+
+    [Test]
     public async Task ScrutinyCheck_TickThenUntick_KeepsOneRow()
     {
         await SetPhaseAsync(ElectionPhase.Scrutiny);

@@ -86,10 +86,14 @@ public sealed class ElectionFormService(ApplicationDbContext db, IElectionAuditW
     public async Task<string?> SetScrutinyCheckAsync(int electionId, int nominationId, SetScrutinyCheckRequest request, int actorUserId, CancellationToken ct = default)
     {
         if (!Enum.IsDefined(request.Item)) return Elections.Replies.Invalid;
-        var phase = await db.Nominations.Where(x => x.Id == nominationId && x.ElectionId == electionId)
-            .Select(x => (ElectionPhase?)x.Election!.Phase).FirstOrDefaultAsync(ct);
-        if (phase == null) return Elections.Replies.NotFound;
-        if (phase != ElectionPhase.Scrutiny) return Elections.Replies.WrongPhase;
+        var nomination = await db.Nominations.AsNoTracking().Include(x => x.Election).Include(x => x.ElectionSeat)
+            .FirstOrDefaultAsync(x => x.Id == nominationId && x.ElectionId == electionId, ct);
+        if (nomination == null) return Elections.Replies.NotFound;
+        // A late filing on a reopened seat is decided after scrutiny, so its checklist stays open too.
+        var phase = nomination.Election?.Phase;
+        if (phase != ElectionPhase.Scrutiny && (nomination.Status != NominationStatus.Submitted
+            || !ElectionService.IsReopenedFiling(nomination.ElectionSeat, nomination, phase)))
+            return Elections.Replies.WrongPhase;
 
         var check = await db.NominationScrutinyChecks.FirstOrDefaultAsync(x => x.NominationId == nominationId && x.Item == request.Item, ct);
         if (check == null)

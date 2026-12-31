@@ -161,7 +161,7 @@ def build_lists(ordered, figures=None, tables=None):
 TOC_HEADING = "Table of Contents"
 # Parts and chapters (level 1) and their numbered sections (level 2). Deeper
 # levels are left out: a contents page that lists §6.12.7 is a concordance.
-TOC_LEVEL1 = re.compile(r"^#\s+(PART\s.+|Chapter\s.+|References\s*)$")
+TOC_LEVEL1 = re.compile(r"^#\s+(PART\s.+|Chapter\s.+|References\s*|Appendix\s.+)$")
 TOC_LEVEL2 = re.compile(r"^##\s+(\d+\.\d+\s+.+)$")
 # Chapter rows are bold and section rows are not; that is the whole of the
 # indentation a Markdown table cell allows, since leading spaces are stripped.

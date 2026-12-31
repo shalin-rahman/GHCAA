@@ -314,7 +314,9 @@ namespace GHCAA.Infrastructure.Services
 
         public async Task<IEnumerable<Constitution>> GetConstitutionHistoryAsync(CancellationToken cancellationToken = default)
         {
+            // A proposal joins the history only once it has been published.
             return await _db.Constitutions
+                .Where(c => c.IsActive || c.SupersededDate != null || c.VotingOpensOn == null)
                 .OrderByDescending(c => c.EffectiveDate)
                 .ToListAsync(cancellationToken);
         }
@@ -339,6 +341,8 @@ namespace GHCAA.Infrastructure.Services
         {
             var target = await _db.Constitutions.FindAsync(new object[] { id }, cancellationToken);
             if (target == null) return false;
+            if (target.VotingClosesOn > DateTime.UtcNow)
+                throw new InvalidOperationException("Voting on this amendment is still open. Activate it after voting closes.");
 
             var activeList = await _db.Constitutions.Where(c => c.IsActive).ToListAsync(cancellationToken);
             foreach (var c in activeList)
@@ -354,18 +358,25 @@ namespace GHCAA.Infrastructure.Services
             return true;
         }
 
-        public async Task<bool> VoteOnConstitutionAsync(int constitutionId, int memberId, bool isFor, string? comments, CancellationToken cancellationToken = default)
+        public async Task<AmendmentVoteOutcome> VoteOnConstitutionAsync(int constitutionId, int memberId, bool isFor, string? comments, CancellationToken cancellationToken = default)
         {
             var constitution = await _db.Constitutions.FindAsync(new object[] { constitutionId }, cancellationToken);
-            if (constitution == null || !constitution.IsActive) return false;
+            if (constitution == null) return AmendmentVoteOutcome.NotFound;
+
+            var now = DateTime.UtcNow;
+            if (constitution.VotingOpensOn == null || now < constitution.VotingOpensOn || now >= constitution.VotingClosesOn)
+                return AmendmentVoteOutcome.NotOpen;
 
             // Article III Section K: non-voting members may read and comment but not ratify amendments.
-            var memberType = await _db.Members.Where(m => m.Id == memberId)
-                .Select(m => (MembershipType?)m.MembershipType).FirstOrDefaultAsync(cancellationToken);
-            if (memberType == null || !MembershipRules.IsVotingMember(memberType.Value)) return false;
+            var member = await _db.Members.Where(MembershipRules.ActiveVotingMember)
+                .FirstOrDefaultAsync(m => m.Id == memberId, cancellationToken);
+            if (member == null) return AmendmentVoteOutcome.NotEligible;
+
+            if (await _db.MembershipDues.Where(d => d.MemberId == memberId).AnyAsync(MembershipRules.OverdueAt(now), cancellationToken))
+                return AmendmentVoteOutcome.InArrears;
 
             var alreadyVoted = await _db.AmendmentVotes.AnyAsync(v => v.ConstitutionId == constitutionId && v.MemberId == memberId, cancellationToken);
-            if (alreadyVoted) return false;
+            if (alreadyVoted) return AmendmentVoteOutcome.AlreadyVoted;
 
             var vote = new AmendmentVote
             {
@@ -373,7 +384,8 @@ namespace GHCAA.Infrastructure.Services
                 MemberId = memberId,
                 IsFor = isFor,
                 Comments = comments,
-                VotedAt = DateTime.UtcNow
+                VotedAt = now,
+                EligibilityBasis = $"{member.MembershipType} member, status {member.Status}, no overdue dues"
             };
 
             _db.AmendmentVotes.Add(vote);
@@ -385,10 +397,106 @@ namespace GHCAA.Infrastructure.Services
             {
                 // A concurrent request for the same member won the unique index on
                 // (ConstitutionId, MemberId). Report it the same way as the alreadyVoted check.
-                return false;
+                return AmendmentVoteOutcome.AlreadyVoted;
             }
-            return true;
+            return AmendmentVoteOutcome.Recorded;
         }
+
+        public async Task<AmendmentProposalDto> OpenAmendmentAsync(OpenAmendmentRequest request, CancellationToken cancellationToken = default)
+        {
+            var circulated = OpeningUtc(request.CirculatedOn!.Value);
+            var opens = OpeningUtc(request.VotingOpensOn!.Value);
+            var closes = ClosingUtc(request.VotingClosesOn!.Value);
+            var now = DateTime.UtcNow;
+
+            if (circulated > now)
+                throw new InvalidOperationException("Circulate the amendment first, then open it. The circulation date cannot be in the future.");
+            if (opens < circulated.AddDays(Constants.Governance.AmendmentCirculationDays))
+                throw new InvalidOperationException($"Voting can open {Constants.Governance.AmendmentCirculationDays} days after the circulation date at the earliest.");
+            if (closes <= opens || closes <= now)
+                throw new InvalidOperationException("Voting must close after it opens, and not in the past.");
+
+            var version = request.Version.Trim();
+            if (await _db.Constitutions.AnyAsync(c => c.Version == version, cancellationToken))
+                throw new InvalidOperationException($"Version {version} already exists.");
+
+            var proposal = new Constitution
+            {
+                Version = version,
+                Content = request.Content,
+                ChangeSummary = request.ChangeSummary.Trim(),
+                EffectiveDate = closes,
+                IsActive = false,
+                ProposalRoute = request.Route,
+                CirculatedOn = circulated,
+                VotingOpensOn = opens,
+                VotingClosesOn = closes
+            };
+            _db.Constitutions.Add(proposal);
+            await _db.SaveChangesAsync(cancellationToken);
+            return MapToProposalDto(proposal);
+        }
+
+        public async Task<IReadOnlyList<AmendmentProposalDto>> GetAmendmentsAsync(CancellationToken cancellationToken = default)
+        {
+            var rows = await _db.Constitutions.AsNoTracking()
+                .Where(c => c.VotingOpensOn != null)
+                .OrderByDescending(c => c.VotingOpensOn).ThenByDescending(c => c.Id)
+                .ToListAsync(cancellationToken);
+            return rows.Select(MapToProposalDto).ToList();
+        }
+
+        public async Task<AmendmentTallyDto?> GetAmendmentTallyAsync(int id, CancellationToken cancellationToken = default)
+        {
+            var proposal = await _db.Constitutions.AsNoTracking()
+                .FirstOrDefaultAsync(c => c.Id == id && c.VotingOpensOn != null, cancellationToken);
+            if (proposal == null) return null;
+
+            // The filter on AmendmentVotes hides archived members, but a vote they cast still counts.
+            var votes = await _db.AmendmentVotes.IgnoreQueryFilters()
+                .Where(v => v.ConstitutionId == id).Select(v => v.IsFor).ToListAsync(cancellationToken);
+            var votesFor = votes.Count(isFor => isFor);
+
+            var now = DateTime.UtcNow;
+            var overdue = _db.MembershipDues.Where(MembershipRules.OverdueAt(now));
+            var eligible = await _db.Members.Where(MembershipRules.ActiveVotingMember)
+                .CountAsync(m => !overdue.Any(d => d.MemberId == m.Id), cancellationToken);
+
+            return new AmendmentTallyDto(id, votesFor, votes.Count - votesFor, eligible,
+                votes.Count > 0 && votesFor * 3 >= votes.Count * 2, now >= proposal.VotingClosesOn);
+        }
+
+        // Article IV: half of the elected members, and advisory members are not counted.
+        public async Task<QuorumDto?> GetQuorumAsync(int periodId, CancellationToken cancellationToken = default)
+        {
+            if (!await _db.ECPeriods.AnyAsync(p => p.Id == periodId, cancellationToken)) return null;
+
+            var sitting = await _db.ECMembers
+                .Where(em => em.ECPeriodId == periodId && em.EndDate == null)
+                .Select(em => new { em.MemberId, em.Member!.MembershipType })
+                .Distinct()
+                .ToListAsync(cancellationToken);
+            var advisory = sitting.Count(m => m.MembershipType == MembershipType.Advisory);
+            var elected = sitting.Count - advisory;
+            var required = (int)Math.Ceiling(elected * Constants.Governance.QuorumPercent / 100m);
+            return new QuorumDto(periodId, elected, advisory, required);
+        }
+
+        // A date sent without a time is a whole day in Bangladesh, so voting stays open to the end of its last day.
+        private static bool IsDateOnly(DateTime value) =>
+            value.Kind == DateTimeKind.Unspecified && value.TimeOfDay == TimeSpan.Zero;
+
+        private static DateTime OpeningUtc(DateTime value) =>
+            IsDateOnly(value) ? AssociationTime.StartOfDayUtc(value) : AsUtc(value);
+
+        private static DateTime ClosingUtc(DateTime value) =>
+            IsDateOnly(value) ? AssociationTime.StartOfDayUtc(value.AddDays(1)).AddSeconds(-1) : AsUtc(value);
+
+        private static DateTime AsUtc(DateTime value) =>
+            value.Kind == DateTimeKind.Unspecified ? DateTime.SpecifyKind(value, DateTimeKind.Utc) : value.ToUniversalTime();
+
+        private static AmendmentProposalDto MapToProposalDto(Constitution c) =>
+            new(c.Id, c.Version, c.Content, c.ChangeSummary, c.ProposalRoute, c.CirculatedOn, c.VotingOpensOn, c.VotingClosesOn);
 
         // Mappings
         private static ECPeriodDto MapToPeriodDto(ECPeriod p) => new()

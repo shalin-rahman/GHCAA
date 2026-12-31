@@ -23,16 +23,16 @@ CONTENTS = ("Part, chapter and section Page PART I — PROBLEM AND CONTEXT 12 "
             "Chapter 1 — Introduction 12 Chapter 2 — Review 17 References 30")
 OUTLINE = """Some text | 1 Other table | 9 | 9 |
 
-Per-chapter budget, in printed pages:
+Pages per chapter in the Word file on 31 December 2026:
 
-| Chapter | 27 Sep | Budget |
-|---|---|---|
-| 1 Introduction | 5 | 4 |
-| 2 Literature and systems review | 9 | 8 |
-| References | 3 | 3 |
-| **Counted range** | **17** | **15** |
+| Chapter | Pages |
+|---|---|
+| 1 Introduction | 4 |
+| 2 Literature and systems review | 8 |
+| References | 3 |
+| **Counted range** | **15** |
 
-| 3 After the block | 1 | 1 |
+| 3 After the block | 1 |
 """
 
 
@@ -45,6 +45,11 @@ class BodyStart(unittest.TestCase):
     def test_part_divider_page_still_found(self):
         book = ["Title", CONTENTS, "PART I — PROBLEM AND CONTEXT", "Chapter 1 — Introduction"]
         self.assertEqual(folios.body_start(book), 3)
+
+    def test_word_page_opens_with_its_number_and_spaced_letters(self):
+        book = ["Title", "vii \nTABLE OF CONTENTS", "viii \nPART I — PROBLEM 1",
+                "1 \nP A R T  I  —  P R OB L E M \nChapter 1 — Introduction"]
+        self.assertEqual(folios.body_start(book), 4)
 
     def test_contents_page_is_never_the_body(self):
         self.assertEqual(folios.body_start(["Title", CONTENTS]), 1)
@@ -90,11 +95,11 @@ class Report(unittest.TestCase):
 
     def test_under_the_limit_passes(self):
         out = io.StringIO()
-        self.assertEqual(pages.report({"1": 50, "2": 49}, [], {"1": 60}, out), 0)
+        self.assertEqual(pages.report({"1": 50, "2": 25}, [], {"1": 60}, out), 0)
 
     def test_over_the_limit_fails(self):
         out = io.StringIO()
-        self.assertEqual(pages.report({"1": 50, "2": 50}, [], {}, out), 1)
+        self.assertEqual(pages.report({"1": 50, "2": 26}, [], {}, out), 1)
         self.assertIn("OVER THE PAGE LIMIT", out.getvalue())
 
     def test_one_chapter_over_budget_is_not_a_failure(self):

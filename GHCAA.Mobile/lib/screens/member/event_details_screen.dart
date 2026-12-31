@@ -2,7 +2,6 @@ import '../../core/widgets/custom_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:dio/dio.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_scaffold.dart';
@@ -13,6 +12,7 @@ import '../../core/api/api_client.dart';
 import '../../core/utils/upload_file_naming.dart';
 import '../../features/auth/auth_service.dart';
 import '../../features/events/events_service.dart';
+import '../../features/files/file_service.dart';
 import '../../core/utils/app_utils.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/config/app_config.dart';
@@ -611,9 +611,7 @@ class EventDetailsScreen extends ConsumerWidget {
   }
 
   void _uploadEventLogo(BuildContext context, WidgetRef ref) async {
-    final picker = ImagePicker();
-    final file =
-        await picker.pickImage(source: ImageSource.gallery, imageQuality: 85);
+    final file = await ref.read(fileServiceProvider).pickImage();
     if (file == null) return;
 
     try {

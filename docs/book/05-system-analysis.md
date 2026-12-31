@@ -1,191 +1,152 @@
 # Chapter 5 — System Analysis and Behavioural Modelling
 
-Chapter 3 said what the system must do and what it must not violate. This chapter says how those
-statements turn into a model that can be built from. Two notations are used side by side rather than
-one being chosen over the other, and §5.1 explains why. The chapter's centre of gravity is §5.5: the
-business rules catalogue is where the constitution's clauses stop being prose and become named,
-locatable checks in the code, and it is the artefact Chapter 9 tests against and Chapter 8 audits.
+Chapter 3 said what the system must do and what it must not violate. This chapter turns those
+statements into a model that can be built from. Its main result is the business rules catalogue of Section 5.5,
+which gives each constitutional rule a named place in the code. Chapter 8 audits those rules and
+Chapter 9 tests them.
 
 ## 5.1 Analysis Approach
 
-Structured analysis, meaning data-flow diagrams and process specifications, answers a question
-object-oriented analysis answers badly: what moves through the system and where it is stored. A
-data-flow diagram of the payment process is the clearest way to show a member's declaration and its
-evidence arriving, sitting in a store, and leaving as a verified ledger entry, and §5.2 uses it for
-exactly that.
+Three views are used.
 
-Object-oriented analysis answers a different question well: what the persistent things in the system
-are, what they are responsible for, and how they collaborate. A CRC card for `Member` or
-`GovernanceService` says something a data-flow diagram cannot, namely who else has to be involved
-before an operation can complete. The two views are kept complementary rather than merged into one
-notation, because the literature on this point is itself divided [36], and forcing a single diagram to
-answer both questions tends to produce a diagram that answers neither well.
+- **Structured analysis** uses data-flow diagrams and process specifications. It shows what moves
+  through the system and where it is stored, such as a payment declaration arriving with its evidence
+  and leaving as a verified ledger entry.
+- **Object-oriented analysis** shows what the lasting things in the system are, what each is responsible
+  for, and what it works with to complete an operation.
+- **State modelling** is needed because the member, the payment and the constitution are long-lived and
+  pass through official states. Neither of the other views shows those states.
 
-A third view, state modelling, is needed because three of this system's central objects, being the
-member, the payment, and the constitution, are long-lived and pass through official states that the
-constitution itself names. Neither a data-flow diagram nor a class diagram makes a state machine
-explicit, so §5.4 draws it separately.
+The literature is divided on mixing the first two [36]. They are kept side by side here and not merged.
 
 ## 5.2 Structured Analysis: Data-Flow Modelling
 
-### 5.2.1 Context level
+### 5.2.1 Context and Level 1
 
-The boundary is the one drawn in Figure 1.1, and this chapter starts to decompose it.
+The context boundary is the one drawn in Figure 1.1. Figure 5.1 divides the platform into seven processes, one for each subsystem in the use-case model of
+Section 3.5, and four data stores. A store is coarser than a table. D1 Member Records, for instance, stands for
+the member, academic, professional and membership-history tables, which are read and written together at
+this level.
 
-### 5.2.2 Level 1 decomposition
+### 5.2.2 Level 2 decompositions of the critical processes
 
-Figure 5.1 decomposes the platform into seven processes, each corresponding to a subsystem named in
-the use-case model of §3.5, and four persistent data stores. The stores are drawn at the coarser level a
-data-flow diagram uses, not at the 93 mapped entities of §5.6. D1 Member
-Records, for instance, stands for the member, academic-record, professional-record and
-membership-history tables together, because at this level they are read and written as a
-unit.
-
-### 5.2.3 Level 2 decompositions of the critical processes
-
-Payment processing, membership approval and constitution publication are decomposed to Level 2 in prose below. Each hides a decision the Level 1 diagram cannot show and later chapters depend on. Authentication and OTP verification is
-shown instead as the sequence diagram of Figure 5.7, and election administration
-as the BPMN diagram of Figure 5.4, because in both cases the property that matters is the ordering
-and timing of an interaction across roles rather than the transformation of data, which a data-flow
-diagram is not the right notation to carry. Table 5.3 specifies the four processes
-that carry a rule, and Table 5.4 defines the data stores they read and write.
+Payment processing, membership approval and constitution publication each hide a decision that the
+Level 1 diagram cannot show. Appendix A.15 specifies the four processes that carry a rule, and
+Appendix A.16 defines the data stores they read and write. In authentication and election
+administration the order of steps between roles matters, so they are drawn as the
+sequence diagram of Figure 5.8 and the BPMN diagram of Figure 5.4.
 
 ## 5.3 Object-Oriented and Behavioural Analysis
 
 ### 5.3.1 Noun and verb analysis
 
-Reading the requirement statements of §3.3 as sentences rather than as a specification produces a
-short list of recurring nouns: member, application, payment, event, post, constitution, committee,
-vote. Each survived as a persistence-bearing analysis class. The verbs attached to those nouns (apply, approve, declare, verify, register, publish,
-vote, supersede) became operations on the services of §5.3.2, not always on the domain objects; a
-`Member` does not approve itself, an administrator does, acting through `MemberService`. State lives on the domain object, and the decision to change it lives on a service. That division is why §6.9.16 on design patterns calls the model anaemic and not rich. §6.9.19 records that this was noticed and deliberately not corrected everywhere. A richer domain model would have moved authorisation logic out of the layer where the API can enforce it uniformly.
+The requirement statements of Section 3.3 give a short list of recurring nouns: member, application, payment,
+event, post, constitution, committee and vote. Each became a stored analysis class. The verbs attached to
+them (apply, approve, declare, verify, register, publish, vote, supersede) became operations on services,
+not always on the domain objects. A `Member` does not approve itself; an administrator does, through
+`MemberService`. State lives on the domain object, and the decision to change it lives on a service. For
+this reason Section 6.9.3, on design patterns, calls the model anaemic. Section 6.9.4 records that this was noticed and
+deliberately not corrected everywhere, since a richer model would move authorisation out of the layer where
+the API enforces it uniformly.
 
 ### 5.3.2 CRC Modelling
 
-Table 5.2 gives the CRC card set for the analysis classes with the widest collaboration surface.
-`Member` collaborates with almost everything, which is expected of the entity the whole domain
-orbits; `GovernanceService`'s collaborator list is the direct analysis-level evidence for the
-DC-03 enforcement discussed in §5.5.
+Table 5.2 gives the class, responsibility and collaborator (CRC) cards for the classes that work with the
+most others. `Member` works with almost everything, as the central entity of the domain should.
 
-### 5.3.3 Analysis class relationships
+### 5.3.3 Relationships and flows
 
-The relationships among these classes, at the level appropriate to analysis rather than to design,
-are drawn in Figure 3.3 already and are not repeated here; §6.3 gives the design-level version once persistence and DTO boundaries are added.
+The domain class diagram of Chapter 3 already draws the relationships among these classes, and Section 6.3 gives the design-level version
+with persistence and data transfer objects added.
 
-The behaviour is modelled in two activity diagrams, for the flows where a decision is taken by a person rather than by code: registration and administrative approval in Figure 5.2 and payment declaration and verification in Figure 5.3. Figure 5.4 redraws the election cycle in BPMN, whose
-audience is the Association's officers rather than engineers. Two sequence diagrams follow: login with one-time password and token issue in Figure 5.7, and payment declaration and verification in Figure 5.8. Each is discussed at the point it
-is first needed in §5.4 and §5.5 rather than in a separate narrative here, so that a diagram sits
-next to the rule it illustrates.
+Two activity diagrams cover the flows where a person takes the decision: registration and approval in
+Figure 5.2, and payment declaration and verification in Figure 5.3. Figure 5.4 shows the election cycle in
+BPMN, because its readers are the Association's officers and not engineers. Two sequence diagrams follow:
+login and token issue in Figure 5.8, and payment declaration and verification in Figure 5.5.
 
 ## 5.4 State Modelling of Long-Lived Entities
 
-Four long-lived entities are modelled by state. The member and the payment are drawn; event
-registration and the constitution are simple enough to describe in words. The states of the first
-three are read from an enumeration in the code, so `Enums.cs` is authoritative and the model follows
-it, not the reverse.
+Four long-lived entities are modelled by state. The member and the payment are drawn; event registration
+and the constitution are simple enough for words. The member, registration and payment states are read from enumerations
+in the code, so the model follows the code.
 
-**Member** (Figure 5.5) moves through `MembershipStatus`: `Applied`, `Active`,
-`InactivePayment`, `InactiveResigned`, `Terminated`, `Rejected`. Every transition away from `Applied`
-or `Active` is guarded, and DC-07's disciplinary procedure means the transition to `Terminated`
-carries a reason recorded in `MembershipHistory`, whose `ChangedFrom`, `ChangedTo`, `ChangedByAdminId`
-and `Reason` fields exist for exactly this purpose. There is no transition directly from `Applied` to
-`Terminated` in the enumeration; a rejected application is `Rejected`, a discontinued membership is
-`Terminated`, and the two are kept distinct because DC-07's appeal right attaches to the second and
-not obviously to the first.
+**Member** (Figure 5.6) moves through `MembershipStatus`: `Applied`, `Active`, `InactivePayment`,
+`InactiveResigned`, `Terminated` and `Rejected`. Under DC-07's disciplinary procedure, a move to
+`Terminated` carries a reason, recorded in `MembershipHistory` with the old status, the new status and the
+administrator who made the change. A refused application is `Rejected` and an ended membership is
+`Terminated`.
 
 **Event registration** moves through `EventRegistrationStatus`: `Pending`, `Approved`, `Rejected`,
-`Waitlisted`, `Cancelled`. Waitlist promotion is FIFO by registration time, read directly
-from `EventService`'s `.OrderBy(r => r.RegisteredAt)` when a place is released, which is FR-15 as
-executable code rather than as a description of intended behaviour.
+`Waitlisted` and `Cancelled`. When a place is released, `EventService` promotes from the waitlist in order
+of registration (FR-15).
 
-**Constitution** has only two states in the persisted model, `IsActive = true` and
-`IsActive = false` with a `SupersededDate` set, but the invariant DC-16 depends on, that exactly one
-row is active at any time, is not a state of any one row; it is enforced procedurally
-by `ConstitutionSeeder.SyncAsync` at boot, which supersedes rather than deletes a prior version so
-that its `AmendmentVote` rows survive. DC-16 and FR-33 speak of Draft, Active and
-Superseded versions; the two columns represent the last two, and a draft is a file that has not yet
-been seeded.
+**Constitution** has two stored states: active, and inactive with a `SupersededDate`. DC-16 needs exactly
+one active row at any time. No single row can hold that rule, so `ConstitutionSeeder.SyncAsync` enforces it
+at start-up. It supersedes the earlier version and does not delete it, so the version's `AmendmentVote`
+rows survive. DC-16 and FR-33 also speak of a Draft; a draft is a file that has not yet been loaded.
 
-**Payment** moves through `PaymentStatus`: `Pending`, `Completed`, `Failed`, `Refunded`, which is the
-gateway-facing state. The member-facing declaration of FR-22 is a separate, simpler step from unverified to verified, recorded on `PaymentHistory` and not on this enumeration. Figure 5.6 draws both because they are easy to confuse, and the ledger rule of FR-25 depends on keeping them apart. An unverified declaration is not yet a `FinancialRecord`. Once a `FinancialRecord` exists it is not edited, only corrected by a compensating entry.
+**Payment** (Figure 5.7) moves through `PaymentStatus`: `Pending`, `Completed`, `Failed` and `Refunded`.
+This is the state the payment gateway sees. The member's own declaration under FR-22 is a separate, simpler
+step from unverified to verified, recorded on `PaymentHistory`. The figure draws both because they are easy
+to confuse and the ledger rule of FR-25 depends on keeping them apart. An unverified declaration is not yet
+a `FinancialRecord`. Once a `FinancialRecord` exists it is not edited, only corrected by a compensating
+entry.
 
 ## 5.5 Business Rules Catalogue
 
-Table 5.1 is the same sixteen domain constraints §3.7 stated, restated here with the actual
-enforcement location rather than the requirement identifier, because a rule catalogue that a reviewer
-cannot use to find the code is not doing its job.
+Table 5.1 takes the constraints of Section 3.7 and the operating rules that came from the officers, and gives each
+the place in the code where it is enforced, so that a reviewer can find it.
 
 ### Table 5.1 — Business rules catalogue
 
 | Rule | Statement | Source | Enforcement point |
 | --- | --- | --- | --- |
-| BR-01 | Only Founding, Executive and General members may vote on an amendment | Art. III §K | `GovernanceService.VoteOnConstitutionAsync`, membership-type check |
-| BR-02 | A member may cast at most one vote per constitution version | Art. VIII | `GovernanceService.VoteOnConstitutionAsync`, `AmendmentVotes.AnyAsync` prior-vote check |
-| BR-03 | A notice is an official act and may not be created by a member submission | Art. IV | `NewsController`, member `submit` action returns `Forbid()` when `PostType == Notice` |
-| BR-04 | The constitution in force is always the latest ratified version; no page names a version | Art. VIII | `GovernanceService.GetActiveConstitutionAsync` reads the single `IsActive` row; `ConstitutionSeeder.SyncAsync` maintains the invariant at boot |
-| BR-05 | A superseded constitution version is retained, not deleted, so votes tied to it survive | Art. VIII | `ConstitutionSeeder.SyncAsync` supersedes by setting `SupersededDate`, never deletes a version with votes attached |
-| BR-06 | Membership status changes to Terminated require a recorded reason | Art. X | `MembershipHistory.ChangedFrom` / `ChangedTo` / `Reason`, written by `MemberService` alongside every status change |
-| BR-07 | A verified financial record cannot be amended or deleted; correction is by compensating entry | Art. VI | `FinancialRecord` exposed through no update or delete endpoint; `FinancialLedgerController` is append-only |
-| BR-08 | Event capacity is enforced across every status that occupies a place, not only Approved | Constitution silent; officer requirement, §3.2 | `EventService`, occupying-status count corrected |
-| BR-09 | Waitlist promotion is first-in, first-out by registration time | Officer requirement, FR-15 | `EventService`, `.OrderBy(r => r.RegisteredAt)` |
-| BR-10 | A public directory entry discloses a field only if the owning member has opted in | Officer/member negotiation, §3.2 | `MemberService` masking projection; unmasked only through privileged `admin/members/{id}` |
+| BR-01 | Only Founding, Executive and General members may vote on an amendment | Art. III §K | `GovernanceService`, membership-type and arrears check; the basis is stored with the vote |
+| BR-02 | A member may cast at most one vote per constitution version | Art. VIII | `GovernanceService`, prior-vote check |
+| BR-03 | A notice is an official act and may not be created by a member submission | Art. IV | `NewsController`, refuses a member's notice |
+| BR-04 | The constitution in force is always the latest ratified version; no page names it | Art. VIII | `GovernanceService` reads the one active row, which `ConstitutionSeeder` maintains at start-up |
+| BR-05 | A superseded constitution version is retained, so votes tied to it survive | Art. VIII | `ConstitutionSeeder` sets `SupersededDate` and deletes no version with votes |
+| BR-06 | Membership status changes to Terminated require a recorded reason | Art. X | `MembershipHistory`, written by `MemberService` with every status change |
+| BR-07 | A verified financial record cannot be amended or deleted; correction is by compensating entry | Art. VI | `FinancialRecord` exposed through no update or delete endpoint; `FinancialLedgerController` corrects an entry by posting a reversing one |
+| BR-08 | Event capacity is enforced across every status that occupies a place, not just Approved | Officer requirement, §3.2 | `EventService`, occupying-status count corrected |
+| BR-09 | Waitlist promotion is first-in, first-out by registration time | Officer requirement, FR-15 | `EventService`, ordered by `RegisteredAt` |
+| BR-10 | A public directory entry discloses a field only if the owning member has opted in | Officer/member negotiation, §3.2 | `MemberService` masks the fields; only the administrator route is unmasked |
 | BR-11 | A change of credentials, role or status invalidates every outstanding session immediately | Design position, §8.3 | `SecurityStampMiddleware` |
-| BR-12 | Every mutating request is attributed to the acting user, not to a default identifier | Audit integrity | Acting admin id read from the JWT `MemberId` claim in every approval and rejection path |
-| BR-13 | A payment declaration is not credited until the callback or officer-verified amount matches the originating record | Financial integrity | Amount comparison against the originating `PaymentHistory` row before crediting |
-| BR-14 | Advisory members are excluded from the Executive Committee quorum computation | Art. IV, Art. III | Formal-technical-review finding, §3.8; enforcement recorded against `GovernanceService`'s committee-membership query |
-| BR-15 | Wire-format dates are ISO-8601; `dd-MM-yyyy` is display and input only | Data-integrity finding | `DateFormatConverter`; pinned by twenty-one tests in `DateFormatConverterTests.cs` |
-| BR-16 | The Association's name, crest and motto are used only as the constitution prescribes | Art. I §5 | Public site content sourced from `OrgConfig.branding`, not hardcoded per environment |
+| BR-12 | Every mutating request is attributed to the acting user, not to a default identifier | Audit integrity | Acting id read from the token's `MemberId` claim in every approval and rejection |
+| BR-13 | A payment declaration is not credited until the callback or officer-verified amount matches the originating record | Financial integrity | Gateway amount compared with the `PaymentHistory` row; at verification, the declared amount compared with the open dues |
+| BR-14 | Advisory members are excluded from the Executive Committee quorum computation | Art. IV, Art. III | `GovernanceService.GetQuorumAsync`, which counts elected members only; review finding, §3.8 |
+| BR-15 | Wire-format dates are ISO-8601; `dd-MM-yyyy` is display and input only | Data-integrity finding | `DateFormatConverter`, pinned by twenty-one tests |
+| BR-16 | The Association's name, crest and motto are used only as the constitution prescribes | Art. I §5 | Site content read from `OrgConfig.branding` |
 
-One rule in this table is enforced less completely than its source requirement states, and it is
-recorded here rather than silently corrected in the retelling. FR-36 requires a vote to be admitted
-only from "a voting member in good standing". `GovernanceService.VoteOnConstitutionAsync` checks
-`MembershipType` against the three eligible tiers and checks for a prior vote; it does not check
-arrears status before admitting the vote. A voting member with an outstanding subscription can
-therefore still vote on an amendment, which BR-01 as coded does not prevent. This is the same class
-of finding as the idle-timeout gap recorded in §3.8: a requirement the specification stated
-correctly and the implementation only partially closed. It is carried forward to §9.7 as an open
-item rather than corrected in this chapter, since correcting the prose here would misrepresent what
-the shipped code actually checks.
+FR-36 admits a vote only from "a voting member in good standing". `GovernanceService.VoteOnConstitutionAsync`
+checks the membership tier, any overdue subscription and any earlier vote. The amendment proposal, its vote
+count and the quorum figure are served by the API. Members read an open proposal and vote on it in both
+clients. Opening a proposal, the count and the quorum have no screen yet.
 
 ## 5.6 Data Modelling and Analysis Model Review
 
 ### 5.6.1 Conceptual to logical progression
 
-The conceptual model is the domain class diagram of Figure 3.3; the logical model is the
-93 `DbSet` properties on `ApplicationDbContext`, one per mapped entity, with the principal ones
-grouped by data store in Table 5.4, which Chapter 6's
-data design and entity-relationship diagrams take as their starting point. The tables trace back to
-the nouns of §5.3.1 with two kinds of exception. `DataProtectionKeys` is a framework table that holds
-encryption keys and has no analysis-level noun. The others are the join and history tables (`AmendmentVote`, `MembershipHistory`,
-`EventRegistration` and similar). They are relationships promoted to entities because they carry
-their own attributes, principally a timestamp and, in three cases, a reason.
+The conceptual model is the domain class diagram of Figures 3.1 and 3.2. The logical model is the 93 `DbSet`
+properties on `ApplicationDbContext`, one per mapped entity, and Chapter 6 starts from it. The tables trace
+back to the nouns of Section 5.3.1, with two kinds of exception. `DataProtectionKeys` is a framework table for
+encryption keys. The others, such as `AmendmentVote` and `MembershipHistory`, are relationships that became
+entities because they carry attributes of their own, such as a time or a reason.
 
 ### 5.6.2 Multiplicities worth stating explicitly
 
-A `Member` has exactly one `User` account, zero or more `AcademicRecord` and `ProfessionalRecord`
-entries with at least one academic record required by FR-04, zero or more `ECMember` appointments
-across different `ECPeriod` rows, and zero or more `PaymentHistory` and `EventRegistration` entries.
-A `Constitution` has zero or more `AmendmentVote` rows, and exactly one `Constitution` row across the
-whole table has `IsActive = true`, which is an invariant enforced by procedure rather than by a
-database constraint, a decision revisited critically in §6.5.2, on normalisation.
+A `Member` has one `User` account, at least one `AcademicRecord` (FR-04), and any number of
+`ProfessionalRecord`, `ECMember`, `PaymentHistory` and `EventRegistration` entries. A `Constitution` has any
+number of `AmendmentVote` rows. Exactly one `Constitution` row is active, a rule kept by procedure and not
+by a database constraint; Section 6.5.2, on normalisation, returns to that decision.
 
-The analysis model was checked the same way the requirement set was checked in §3.8: against the
-constitution clause by clause, and against the shipped code rule by rule. The clause-by-clause pass
-is the source of BR-14 above, an enforcement gap the specification review had already surfaced. The
-rule-by-rule pass against the code is the source of the FR-36 gap recorded in §5.5, which the
-specification review did not surface because §3.8 checked the specification's wording, not the
-implementation's behaviour; finding it required reading `GovernanceService` directly. Both gaps are
-carried forward rather than resolved in this document, and both are named again in §9.7 and §8.11 so
-that a reader working from either chapter alone still encounters them.
+The model was checked in two passes: against the constitution clause by clause, and against the code rule
+by rule. The first pass gave BR-14, which the review of Section 3.8 had already found. The second found that the vote
+of FR-36 did not check arrears. The code now enforces both, as Section 5.5, the business rules catalogue, shows.
 
 ## 5.7 Summary
 
-Structured and object-oriented analysis were used side by side because they answer different
-questions about the same system. The state models were read from the code's own
-enumerations rather than from a separate design exercise, and the business rules catalogue of §5.5
-gives sixteen constitutional and operational rules a named location in the code, with one honestly
-reported as only partly enforced. Chapter 6 now takes this analysis model forward into the
-architecture and design that realise it.
+The business rules catalogue gives sixteen rules a named place in the code. The state models were read from the code. Chapter 6 takes the model into the architecture.
 
 ---
 
@@ -238,9 +199,6 @@ flowchart TB
 | `GovernanceService` | Publish the constitution, admit eligible votes, keep the committee record | `Constitution`, `AmendmentVote`, `ECMember`, `ECPeriod`, `Member` |
 | `EventService` | Publish events, register, waitlist, promote from the waitlist, check in | `AlumniEvent`, `EventRegistration`, `Member` |
 
-
-
-
 ### Figure 5.2 — Activity diagram: registration and administrative approval
 
 ```mermaid
@@ -285,70 +243,20 @@ flowchart TB
 flowchart LR
     subgraph EComm["Election Commission"]
       direction LR
-      B1([Open<br/>cycle]) --> B2[Request<br/>voter roll] ~~~ B5[Publish<br/>candidates] --> B6[Ballot, off<br/>the platform] --> B7[Publish<br/>results]
+      B1([Open<br/>cycle]) --> B2[Request<br/>voter roll] ~~~ B5[Publish<br/>candidates,<br/>direct ballot] ~~~ B7[Declare<br/>result]
     end
     subgraph Sys["GHCAA Platform"]
       direction LR
-      B3[Derive roll:<br/>tier, standing] --> B4[Roll open to<br/>challenge] ~~~ B8[Publish the<br/>EC results]
+      B3[Derive roll:<br/>tier, standing] --> B4[Roll open to<br/>challenge] ~~~ B9[Run ballot<br/>and count] ~~~ B8[Publish the<br/>EC results]
     end
     B2 --> B3
     B4 --> B5
+    B5 --> B9
+    B9 --> B7
     B7 --> B8
 ```
 
-### Figure 5.5 — State-machine diagram: member lifecycle
-
-```mermaid
-stateDiagram-v2
-    [*] --> Applied
-    Applied --> Active : approved, FR-14, dues raised
-    Applied --> Rejected : rejected, reason recorded
-    Active --> InactivePayment : arrears flagged,<br/>officer act, DC-07
-    Active --> InactiveResigned : resignation recorded
-    Active --> Terminated : disciplinary procedure,<br/>Art. X, reason recorded
-    InactivePayment --> Active : arrears settled,<br/>officer act
-    Active --> [*]
-    Terminated --> [*]
-    Rejected --> [*]
-```
-
-### Figure 5.6 — State-machine diagram: payment and declaration
-
-```mermaid
-stateDiagram-v2
-    state "Declaration (member-facing)" as decl {
-        [*] --> Unverified
-        Unverified --> Verified : officer confirms amount matches
-        Unverified --> Refused : mismatch, reason recorded
-        Verified --> [*]
-        Refused --> [*]
-    }
-    state "Gateway payment (PaymentStatus)" as gw {
-        [*] --> Pending
-        Pending --> Completed
-        Pending --> Failed
-        Completed --> Refunded
-    }
-```
-
-### Figure 5.7 — Sequence diagram: login with OTP, token issue
-
-```mermaid
-sequenceDiagram
-    participant M as Member
-    participant API as AuthController
-    participant OTP as OtpService
-    participant TS as TokenService
-    M->>API: POST /api/auth/login (credentials)
-    API->>API: verify password hash
-    API->>TS: issue access token (60 min)
-    API->>TS: issue refresh token (7 days, stored as SHA-256 hash)
-    TS-->>API: token pair
-    API-->>M: 200, access + refresh token
-    Note over M,API: Registration/reset path instead calls OtpService,<br/>which issues a single-use, time-limited code
-```
-
-### Figure 5.8 — Sequence diagram: payment declaration and verification
+### Figure 5.5 — Sequence diagram: payment declaration and verification
 
 ```mermaid
 sequenceDiagram
@@ -367,20 +275,54 @@ sequenceDiagram
     S-->>A: 200, receipt
 ```
 
-### Table 5.3 — Process specifications for the Level-2 processes
+### Figure 5.6 — State-machine diagram: member lifecycle
 
-| Process | Input | Logic | Output |
-| --- | --- | --- | --- |
-| 4.1 Declare payment | Reference, evidence file | Validate file type/size (NFR-P4); create unverified `PaymentHistory` row | Declaration in verification queue |
-| 4.3 Amount match | Declared amount, originating `MembershipDue` | Equality comparison; no short-circuit on `amount > 0` (BR-13) | Match / mismatch decision |
-| 1.2 Review application | Application record, `AppliedDate` | Flag if `AppliedDate` older than 30 days (DC-08) | Prioritised review queue |
-| 6.2 Sync constitution | `Seed/constitution.json`, current `Constitutions` table | Insert unknown version; refresh changed text; supersede prior | Exactly one `IsActive` row |
+```mermaid
+stateDiagram-v2
+    [*] --> Applied
+    Applied --> Active : approved, FR-14, dues raised
+    Applied --> Rejected : rejected, reason recorded
+    Active --> InactivePayment : arrears flagged,<br/>officer act, DC-07
+    Active --> InactiveResigned : resignation recorded
+    Active --> Terminated : disciplinary procedure,<br/>Art. X, reason recorded
+    InactivePayment --> Active : arrears settled,<br/>officer act
+    Active --> [*]
+    Terminated --> [*]
+    Rejected --> [*]
+```
 
-### Table 5.4 — Data-store definitions (analysis level)
+### Figure 5.7 — State-machine diagram: payment and declaration
 
-| Store | Represents | Backing entities |
-| --- | --- | --- |
-| D1 Member Records | Identity, standing, history | `Member`, `AcademicRecord`, `ProfessionalRecord`, `MembershipHistory`, `User` |
-| D2 Financial Records | Dues, declarations, ledger | `MembershipDue`, `PaymentHistory`, `FinancialRecord`, `PaymentConfiguration` |
-| D3 Content and Events | Public and member content | `AlumniEvent`, `EventRegistration`, `NewsPost`, `EventGallery`, `SiteContent`, `JobOpportunity` |
-| D4 Governance Records | Constitution, committee, votes | `Constitution`, `AmendmentVote`, `ECPeriod`, `ECMember`, `Poll`, `PollVote` |
+```mermaid
+stateDiagram-v2
+    state "Declaration (member-facing)" as decl {
+        [*] --> Unverified
+        Unverified --> Verified : officer confirms amount matches
+        Unverified --> Refused : mismatch, reason recorded
+        Verified --> [*]
+        Refused --> [*]
+    }
+    state "Gateway payment (PaymentStatus)" as gw {
+        [*] --> Pending
+        Pending --> Completed
+        Pending --> Failed
+        Completed --> Refunded
+    }
+```
+
+### Figure 5.8 — Sequence diagram: login with OTP, token issue
+
+```mermaid
+sequenceDiagram
+    participant M as Member
+    participant API as AuthController
+    participant OTP as OtpService
+    participant TS as TokenService
+    M->>API: POST /api/auth/login (credentials)
+    API->>API: verify password hash
+    API->>TS: issue access token (60 min)
+    API->>TS: issue refresh token (7 days, stored as SHA-256 hash)
+    TS-->>API: token pair
+    API-->>M: 200, access + refresh token
+    Note over M,API: Registration/reset path instead calls OtpService,<br/>which issues a single-use, time-limited code
+```

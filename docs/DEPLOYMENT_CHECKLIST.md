@@ -107,7 +107,7 @@ trailing slash, and ClientUrl must be in the list. Use `__0`, `__1` for more ent
       index over existing rows. See `RECOVERY_RUNBOOK.md` Scenario 1, where the migrations that lose
       data on rollback are listed.
 - [ ] If the push carries a migration, take a backup first. In the Neon console, create a branch
-      from the main branch, which keeps a copy of the data at that moment. Nothing in this repo makes backups (see `RECOVERY_RUNBOOK.md` Scenario 2, data loss).
+      from the main branch, which keeps a copy of the data at that moment, or run `scripts/db_backup.py` (see `RECOVERY_RUNBOOK.md` Scenario 2, data loss).
 - [ ] If a new environment variable is needed, set it on Render **before** pushing, so the first
       boot of the new code already has it.
 - [ ] Check no election is waiting for polling, polling or counting. If one is, hold any change to

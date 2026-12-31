@@ -75,14 +75,6 @@ namespace GHCAA.API.Controllers
         }
 
         [Authorize(Policy = Constants.Policies.AdminOnly)]
-        [HttpPatch("update-status/{id}")]
-        public async Task<IActionResult> UpdateStatus(int id, [FromQuery] Domain.Enums.PaymentStatus status, [FromQuery] string? notes, CancellationToken cancellationToken)
-        {
-            var success = await _financialService.UpdatePaymentStatusAsync(id, status, notes, cancellationToken);
-            return success ? Ok() : NotFound();
-        }
-
-        [Authorize(Policy = Constants.Policies.AdminOnly)]
         [HttpGet("pending")]
         public async Task<IActionResult> GetPendingPayments(CancellationToken cancellationToken)
         {
@@ -102,6 +94,7 @@ namespace GHCAA.API.Controllers
             {
                 PaymentReviewOutcome.Done => Ok(new { dueId = result.DueId }),
                 PaymentReviewOutcome.NotFound => NotFound(),
+                PaymentReviewOutcome.AmountMismatch => Problem(detail: "The amount does not match any open due of this member. Reject it with a reason so the member can declare it again.", statusCode: StatusCodes.Status409Conflict),
                 _ => Problem(detail: "This payment has already been reviewed.", statusCode: StatusCodes.Status409Conflict)
             };
         }

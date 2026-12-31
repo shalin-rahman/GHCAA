@@ -5,7 +5,7 @@
 ### Student information
 
 **Student:** Md. Habibur Rahman  
-**Roll:** 220  
+**Roll:** 2507220  
 **Student ID:** 2507220  
 **Phone:** `[Enter current phone number]`
 
@@ -226,7 +226,7 @@ Any optional AI-agent feature will be implemented only if its privacy, authorisa
 **GHCAA: A Specification-Driven and Reusable Alumni Management Platform**
 
 - Md. Habibur Rahman
-- Roll 220, Student ID 2507220
+- Roll 2507220, Student ID 2507220
 - Executive Master in Information Technology
 - Supervisor: Dr. Kazi Muheymin-Us-Sakib
 

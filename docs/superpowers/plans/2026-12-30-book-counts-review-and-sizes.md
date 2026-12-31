@@ -1,5 +1,10 @@
 # Book Counts, Chapter Review and Size Copies: Implementation Plan
 
+> **Status, 31 December 2026: start from `2026-12-31-book-cut-handover.md`.** The owner changed the job.
+> The Chapter 5 counts in Task 1 are done; the README and H02 lines are not. Task 2 goes on there, one
+> chapter at a time. Task 3 and the size copies in Task 4 are dropped: there is one 11pt book, its tables
+> are 11pt, and Word gives the page counts. Where the two files differ, the handover wins.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: use superpowers:executing-plans and work inline, task by
 > task. The owner's standing rule is no subagents for this kind of work, except one reviewer at the end.
 

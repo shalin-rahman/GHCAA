@@ -32,11 +32,14 @@ namespace GHCAA.Domain.Models
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
         public int CreatedByAdminId { get; set; }
 
-        // 82.16. A ledger row records money. Before this, it could be edited or hard-deleted with
-        // no trace of the previous value and no trace of who did it — the audit's top finding, and
-        // the first thing anyone reviewing an association's accounts asks about. Updates now stamp
-        // who and when; deletes set IsArchived instead of removing the row, so a correction never
-        // destroys the record it corrects.
+        // Set when the row was posted for a verified member payment. One row per payment.
+        public int? PaymentHistoryId { get; set; }
+
+        // Set on a compensating entry: the row it cancels. One reversal per row.
+        public int? ReversesRecordId { get; set; }
+
+        // A row is never edited or deleted, only reversed. These columns keep the marks left by the
+        // edit and delete routes that existed before, so old rows stay readable.
         public DateTime? UpdatedAt { get; set; }
         public int? UpdatedByAdminId { get; set; }
         public bool IsArchived { get; set; }

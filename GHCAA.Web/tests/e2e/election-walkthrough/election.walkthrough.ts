@@ -369,6 +369,11 @@ test('election walkthrough', async ({ browser, baseURL }) => {
       note('check', admin.name, 'The unfreeze window refused the unfreeze', `POST voter-roll/unfreeze answered ${unfrozen.status}: ${field(unfrozen.body, 'Detail') ?? ''}`, { ok: unfrozen.status === 409 });
     }
 
+    // FR-38: the Commission can take the frozen roll out, and it never says who voted.
+    const roll = (await call<any[]>('GET', `/elections/${eid}/voter-roll`, await token(admin))).body;
+    note('check', admin.name, 'The frozen roll can be downloaded', `${roll.length} members on the roll, with no field that says who voted.`,
+      { ok: roll.length > 0 && !Object.keys(roll[0]).some(k => /voted/i.test(k)) });
+
     const personas = (await call<any[]>('GET', '/admin/election-personas', a)).body;
     const persona = (re: RegExp, not: RegExp | null, fallback: number) =>
       personas.find(p => re.test(field(p, 'Name')) && !(not && not.test(field(p, 'Name'))))

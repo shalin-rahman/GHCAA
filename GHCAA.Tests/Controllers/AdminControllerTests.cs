@@ -118,10 +118,23 @@ namespace GHCAA.Tests.Controllers
         [Test]
         public async Task ReactivateMember_ReturnsOk_OnSuccess()
         {
-            _memberServiceMock.Setup(x => x.ReactivateMemberAsync(100, It.IsAny<CancellationToken>()))
+            _memberServiceMock.Setup(x => x.ReactivateMemberAsync(100, It.IsAny<int?>(), "Dues cleared", It.IsAny<CancellationToken>()))
                               .ReturnsAsync(true);
 
-            var result = await _controller.ReactivateMember(100, CancellationToken.None);
+            var result = await _controller.ReactivateMember(100, new ReactivateMemberRequest { Reason = "Dues cleared" }, CancellationToken.None);
+
+            Assert.That(result, Is.InstanceOf<OkObjectResult>());
+        }
+
+        [Test]
+        public async Task ReactivateMember_WorksForAnAdminWithoutAMemberRecord()
+        {
+            _controller.ControllerContext.HttpContext.User = new System.Security.Claims.ClaimsPrincipal(
+                new System.Security.Claims.ClaimsIdentity(new[] { new System.Security.Claims.Claim(System.Security.Claims.ClaimTypes.Role, "SuperAdmin") }, "test"));
+            _memberServiceMock.Setup(x => x.ReactivateMemberAsync(100, null, "Dues cleared", It.IsAny<CancellationToken>()))
+                              .ReturnsAsync(true);
+
+            var result = await _controller.ReactivateMember(100, new ReactivateMemberRequest { Reason = "Dues cleared" }, CancellationToken.None);
 
             Assert.That(result, Is.InstanceOf<OkObjectResult>());
         }

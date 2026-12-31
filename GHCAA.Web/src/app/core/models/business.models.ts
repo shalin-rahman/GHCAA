@@ -125,6 +125,8 @@ export interface Member {
     paymentHistories?: PaymentHistory[];
     // Every college record, earliest first. Null when the member has none.
     batchLabel?: string | null;
+    // Set on the admin list only: an unpaid due is past its date.
+    hasArrears?: boolean;
 
     // Gamification & Health
     contributionPoints?: number;
@@ -229,6 +231,8 @@ export interface FinancialRecord {
     amount: number;
     description: string;
     reference?: string;
+    paymentHistoryId?: number | null;
+    reversesRecordId?: number | null;
     createdAt?: string | Date;
 }
 

@@ -68,27 +68,21 @@ namespace GHCAA.Tests.Controllers
             Assert.That(result, Is.InstanceOf<CreatedAtActionResult>());
         }
 
-        [Test]
-        public async Task UpdateRecord_ReturnsOk()
+        [Category("FR-25")]
+        [TestCase(LedgerReversalOutcome.Done, 200)]
+        [TestCase(LedgerReversalOutcome.NotFound, 404)]
+        [TestCase(LedgerReversalOutcome.IsReversal, 409)]
+        [TestCase(LedgerReversalOutcome.IsPayment, 409)]
+        [TestCase(LedgerReversalOutcome.AlreadyReversed, 409)]
+        public async Task ReverseRecord_MapsEachOutcome(LedgerReversalOutcome outcome, int status)
         {
-            var record = new FinancialRecord { Id = 1, Description = "Updated" };
-            _ledgerServiceMock.Setup(x => x.UpdateRecordAsync(It.IsAny<FinancialRecord>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
-                              .ReturnsAsync(record);
+            _ledgerServiceMock.Setup(x => x.ReverseRecordAsync(1, "Entered twice", 1, It.IsAny<CancellationToken>()))
+                              .ReturnsAsync(new LedgerReversalResult { Outcome = outcome, Record = new FinancialRecord { Id = 2 } });
 
-            var result = await _controller.UpdateRecord(1, record, CancellationToken.None);
+            var result = await _controller.ReverseRecord(1, new ReverseLedgerRecordDto { Reason = "Entered twice" }, CancellationToken.None);
 
-            Assert.That(result, Is.InstanceOf<OkObjectResult>());
-        }
-
-        [Test]
-        public async Task DeleteRecord_ReturnsOk_OnSuccess()
-        {
-            _ledgerServiceMock.Setup(x => x.DeleteRecordAsync(1, It.IsAny<int>(), It.IsAny<CancellationToken>()))
-                              .ReturnsAsync(true);
-
-            var result = await _controller.DeleteRecord(1, CancellationToken.None);
-
-            Assert.That(result, Is.InstanceOf<OkResult>());
+            var actual = result is ObjectResult obj ? obj.StatusCode : ((StatusCodeResult)result).StatusCode;
+            Assert.That(actual, Is.EqualTo(status));
         }
 
         [Test]

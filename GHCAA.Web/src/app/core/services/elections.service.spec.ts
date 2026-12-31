@@ -136,6 +136,15 @@ describe('ElectionsService', () => {
         expect(value.removed).toBe(3);
     });
 
+    it('reads the frozen voter roll', () => {
+        let count = 0;
+        service.getVoterRoll(ELECTION.id).subscribe(rows => count = rows.length);
+        const request = http.expectOne(API_ENDPOINTS.ELECTIONS.VOTER_ROLL(ELECTION.id));
+        expect(request.request.method).toBe('GET');
+        request.flush([{ fullName: 'Asha', isEligible: true, frozenAt: '01-12-2026' }]);
+        expect(count).toBe(1);
+    });
+
     it('sends the returning officer key with the first count', () => {
         let run: unknown;
         service.runCount(ELECTION.id, 'PKCS8').subscribe(value => run = value);

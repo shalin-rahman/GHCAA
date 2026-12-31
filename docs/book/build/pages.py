@@ -4,13 +4,14 @@
     python docs/book/build/pages.py --words    also words per section, to find the long ones
 
 The counted range runs from Chapter 1 to the end of the References and has to
-stay under 100 pages (item 67.5 in docs/TODO.md). The per-chapter budgets are
-read from the "Page budget" block in docs/DOCUMENTATION_BOOK_OUTLINE.md, so the
+stay within 75 pages (item 67.5 in docs/TODO.md). The per-chapter budgets are
+read from the "Pages per chapter" table in docs/DOCUMENTATION_BOOK_OUTLINE.md, so the
 numbers live in one place. A chapter over its budget is reported; only the total
 past the limit is a failure, because the outline lets one chapter borrow pages
 from another as long as the total holds.
 
-Reads the PDF the last `build.py --pdf` wrote. Exits 1 when the counted range is
+The budget is for the PDF saved from Word. Reads the book's PDF unless another is
+named; the one `build.py --pdf` writes comes out shorter. Exits 1 when the counted range is
 over the limit or a chapter cannot be found in the PDF.
 """
 
@@ -26,15 +27,16 @@ sys.path.insert(0, HERE)
 import build
 import folios
 
-PAGE_LIMIT = 99
+PAGE_LIMIT = 75
 REFERENCES = "References"
+APPENDICES = "Appendices"
 OUTLINE = os.path.join(build.BOOK, os.pardir, "DOCUMENTATION_BOOK_OUTLINE.md")
 PDF = os.path.join(build.BOOK, "GHCAA-Documentation-Book.pdf")
 
-BUDGET_START = "Per-chapter budget"
+BUDGET_START = "Pages per chapter in the Word file"
 BUDGET_END = "**Counted range**"
-BUDGET_ROW = re.compile(r"^\|\s*(\d+|References)\b[^|]*\|\s*\d+\s*\|\s*(\d+)\s*\|\s*$")
-TITLE = re.compile(r"^#\s+((?:Chapter\s+(\d+)\b.*)|References)\s*$")
+BUDGET_ROW = re.compile(r"^\|\s*(\d+|References)\b[^|]*\|\s*(\d+)\s*\|\s*$")
+TITLE = re.compile(r"^#\s+((?:Chapter\s+(\d+)\b.*)|References|(?:Appendix\s.+?))\s*$")
 SECTION = re.compile(r"^##\s+(\S+)\s+(.*?)\s*$")
 FENCE = re.compile(r"^\s*(```|~~~)")
 WORD = re.compile(r"[A-Za-z0-9][A-Za-z0-9'’-]*")
@@ -56,14 +58,17 @@ def budgets(outline_text):
 
 
 def chapter_titles(book=build.BOOK, files=None):
-    """[(key, title)] in bound order: key is the chapter number or "References"."""
+    """[(key, title)] in bound order: key is the chapter number, "References"
+    or "Appendices"."""
     titles = []
     for name in files or build.CHAPTERS[1:]:
         with io.open(os.path.join(book, name), encoding="utf-8") as handle:
             for line in handle:
                 match = TITLE.match(line)
                 if match:
-                    titles.append((match.group(2) or REFERENCES, match.group(1)))
+                    title = match.group(1)
+                    key = APPENDICES if title.startswith("Appendix") else REFERENCES
+                    titles.append((match.group(2) or key, title))
                     break
     return titles
 
@@ -74,8 +79,8 @@ def chapter_pages(pages, titles):
     Every chapter heading starts a new page (ieee-print.css), so each title is
     searched for from the page after the previous chapter's first page. A title
     quoted in the text of an earlier chapter is therefore not taken for its
-    chapter. The last chapter runs to the end of the PDF, since the References
-    close the printed book.
+    chapter. The last title runs to the end of the PDF. The appendices follow the
+    References and are listed but not counted.
     """
     cursor = folios.body_start(pages)
     starts, missing = [], []
@@ -113,7 +118,7 @@ def section_words(path):
 
 def report(counts, missing, budget, out=sys.stdout):
     """Print the table. Returns the number of failures."""
-    total = sum(counts.values())
+    total = sum(n for key, n in counts.items() if key != APPENDICES)
     out.write("  %-12s %5s %6s\n" % ("chapter", "pages", "budget"))
     for key, pages in counts.items():
         allowed = budget.get(key)

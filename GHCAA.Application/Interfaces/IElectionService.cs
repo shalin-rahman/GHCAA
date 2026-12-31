@@ -17,6 +17,8 @@ public interface IElectionService
     Task<int?> FindPositionIdAsync(string? title, CancellationToken ct = default);
     Task<bool> SetPhaseAsync(int id, Enums.ElectionPhase phase, CancellationToken ct = default);
     Task<int> FreezeVoterRollAsync(int id, CancellationToken ct = default);
+    // Null when there is no such election; empty until the roll is frozen.
+    Task<IReadOnlyList<VoterRollEntryDto>?> GetVoterRollAsync(int id, CancellationToken ct = default);
     // Deletes the frozen roll so it can be frozen again. Error codes: not-found, reason-required, phase-closed, window-closed, has-nominations.
     Task<(bool Success, string? Error, int Removed)> UnfreezeVoterRollAsync(int id, int userId, string reason, CancellationToken ct = default);
     Task<NominationViewDto> SubmitNominationAsync(int id, NominationDto request, CancellationToken ct = default);

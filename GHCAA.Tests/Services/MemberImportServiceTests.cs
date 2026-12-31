@@ -154,6 +154,27 @@ public class MemberImportServiceTests : TestBase
     }
 
     [Test]
+    [Category("FR-24")]
+    public async Task Import_ThatChangesAnExistingMembersStatus_RecordsItInTheHistory()
+    {
+        MemberImportRequestDto Sheet() => Request(
+            BuildWorkbook(["Name", "NationalId", "Mail", "Mobile"],
+                ["Ayesha Rahman", "1990111222", "ayesha@example.com", "01711000111"]),
+            StandardMapping());
+        await _service.ImportMembersAsync(Sheet());
+        var member = await _context.Members.SingleAsync();
+        member.Status = Enums.MembershipStatus.InactivePayment;
+        await _context.SaveChangesAsync();
+
+        (await _service.ImportMembersAsync(Sheet())).FailureCount.Should().Be(0);
+
+        var change = await _context.MembershipHistories.SingleAsync(h => h.MemberId == member.Id);
+        change.ChangedFrom.Should().Be(nameof(Enums.MembershipStatus.InactivePayment));
+        change.ChangedTo.Should().Be(nameof(Enums.MembershipStatus.Active));
+        change.Reason.Should().Be("Member import");
+    }
+
+    [Test]
     [Category("FR-4")]
     public async Task Import_ReadsSheetStyleDateAndBloodGroup_AndAppliesDefaults()
     {

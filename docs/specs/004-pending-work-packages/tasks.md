@@ -37,11 +37,10 @@ breakdown.
   in 84.51 use spec 012 tasks. Keep election-only proposer rules and device
   evidence in the election plan.
 - **Modules and performance:** 91.3, 91.4, 91.5, and 91.6 remain on hold
-  until their recorded triggers occur. 98.7 uses spec 024 tasks; 98.34
-  remains on hold.
+  until their recorded triggers occur. 98.7 uses spec 024 tasks.
 - **Operations:** 7.21, 7.26, 7.28, 34.D19 and 84.48 are gated by owner or live-environment evidence. The applicable references
   are in spec 020 and the tracker. Do not represent these as locally verified.
-- **Governance and dissertation:** 12.8, 12.9, 63.8, 63.18, 63.34, 64.8, 64.9,
+- **Governance and dissertation:** 12.8, 12.9, 63.8, 63.18, 64.8, 64.9,
   67.2, 67.3, 67.4, 67.5, 67.7, 72.4, 72.5, 73.5, 73.6, 74.3, 75.5, 76.4, 77.4, 77.11, and
   78.9–78.10 stay linked to their TODO entries and the book rules.
 

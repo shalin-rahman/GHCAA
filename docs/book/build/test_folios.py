@@ -12,7 +12,6 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import folios
-import lint
 import renumber
 
 FRONT = """# Book
@@ -80,15 +79,6 @@ class Renumber(unittest.TestCase):
         rows = renumber.front_rows(front, {"Abstract": "vi"})
         self.assertEqual(rows, ["| Signature Page |  |", "| Abstract | vi |",
                                 "| List of Tables |  |"])
-
-
-class Abstract(unittest.TestCase):
-    def test_word_count_is_checked_without_a_numeral_in_the_heading(self):
-        with tempfile.TemporaryDirectory() as folder:
-            path = os.path.join(folder, "front.md")
-            with io.open(path, "w", encoding="utf-8") as fh:
-                fh.write("## Abstract\n\nThree words here.\n\n**Word count:** 9.\n")
-            self.assertEqual(len(lint.abstract_word_count(path)), 1)
 
 
 if __name__ == "__main__":

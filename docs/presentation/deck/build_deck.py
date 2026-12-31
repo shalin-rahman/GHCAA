@@ -1,9 +1,9 @@
 """Build the 12-slide progress deck as docs/presentation/GHCAA-Mid.pptx.
 
 Every diagram is drawn with native shapes and connectors, so it stays editable in PowerPoint.
-The requirement counts are read from Chapter 3 through export_presentation.py, so the slide and
+The requirement counts are read from Appendix A of the book through export_presentation.py, so the slide and
 the printed catalogue cannot disagree. The other numbers were counted from the repository on
-2026-10-31; recount them before the talk if code has landed since.
+2026-12-31; recount them before the talk if code has landed since.
 
 From the repo root:
 
@@ -42,7 +42,7 @@ FONT, SEMI = "Segoe UI", "Segoe UI Semibold"
 LEFT, RIGHT = 0.6, 12.733
 WIDTH = RIGHT - LEFT
 TOTAL = 12
-FOOTER = "GHCAA progress review  ·  31 October 2026"
+FOOTER = "GHCAA progress review  ·  31 December 2026"
 
 prs = Presentation()
 prs.slide_width, prs.slide_height = Inches(13.333), Inches(7.5)
@@ -223,13 +223,12 @@ def chart_style(chart, size=11):
     ca.reverse_order = True
 
 
-ch3 = catalogue.read("docs", "book", "03-requirements.md")
-FR, NFR, QAS = catalogue.requirement_groups(ch3)
+FR, NFR, QAS = catalogue.requirement_groups(catalogue.read(*catalogue.REQUIREMENTS))
 N_FR = sum(len(r) for _, _, r in FR)
 N_NFR = sum(len(r) for _, _, r in NFR)
 N_QAS = len(QAS[0][2])
-TESTS = [("Backend tests  [Test]", 1530), ("Backend cases  [TestCase]", 292),
-         ("Angular specs", 905), ("Flutter tests", 372)]
+TESTS = [("Backend tests  [Test]", 1922), ("Backend cases  [TestCase]", 499),
+         ("Angular specs", 1280), ("Flutter tests", 465)]
 N_TESTS = sum(n for _, n in TESTS)
 
 
@@ -240,7 +239,7 @@ def short_area(title):
 # 1. Title
 
 s = prs.slides.add_slide(BLANK)
-text(s, LEFT, 0.6, 9, 0.35, [("PROGRESS REVIEW  ·  31 OCTOBER 2026", 11, ACCENT, True)])
+text(s, LEFT, 0.6, 9, 0.35, [("PROGRESS REVIEW  ·  31 DECEMBER 2026", 11, ACCENT, True)])
 text(s, LEFT, 1.25, 11.2, 2.3,
      [("Design, Development and Evaluation of a Specification-Driven, Reusable Alumni "
        "Management Platform for Resource-Constrained Institutions", 32, INK, True)],
@@ -255,7 +254,7 @@ text(s, LEFT, 5.5, 8, 1.3, [
 ])
 s.notes_slide.notes_text_frame.text = (
     "Progress since the last review, focused on two parts: the election module and the data "
-    "model behind it. Every number in the deck was counted from the repository on 31 October.")
+    "model behind it. Every number in the deck was counted from the repository on 31 December.")
 
 # 2. At a glance
 
@@ -263,12 +262,12 @@ s = new_slide(2, "Where the project stands",
               "These are counts of what exists in the code, not of features used in production. "
               "Test declarations are not a pass rate; quote the latest run separately.")
 tiles = [
-    ("406", "HTTP endpoints across 49 API controllers"),
-    ("83", "entity types in the database; 24 serve elections and polls"),
-    ("34", "PostgreSQL schema migrations"),
+    ("443", "HTTP endpoints across 50 API controllers"),
+    ("93", "entity types in the database; 28 serve elections and polls"),
+    ("45", "PostgreSQL schema migrations"),
     ("{:,}".format(N_TESTS), "test declarations across backend, web and mobile"),
     ("%d / %d / %d" % (N_FR, N_NFR, N_QAS), "functional requirements / quality requirements / scenarios"),
-    ("378", "commits in the repository"),
+    ("451", "commits in the repository"),
 ]
 col_w = 3.75
 gap = (WIDTH - 3 * col_w) / 2
@@ -280,7 +279,7 @@ for i, (big, small) in enumerate(tiles):
     text(s, x, y + 1.0, col_w, 0.7, [(small, 13, MUTED)])
 hline(s, LEFT, 5.75, WIDTH)
 text(s, LEFT, 5.88, WIDTH, 0.4, [([("Stack   ", True), (
-    "ASP.NET Core 9  ·  EF Core 9  ·  PostgreSQL 16  ·  Angular 21  ·  Flutter  ·  SignalR  ·  "
+    "ASP.NET Core 11  ·  EF Core 11  ·  PostgreSQL 16  ·  Angular 21  ·  Flutter  ·  SignalR  ·  "
     "S3 object storage", False)], 13, INK)])
 text(s, LEFT, 6.3, WIDTH, 0.4, [([("Clients   ", True), (
     "one API serves the Angular web app and the Flutter mobile app", False)], 13, INK)])
@@ -290,7 +289,8 @@ text(s, LEFT, 6.3, WIDTH, 0.4, [([("Clients   ", True), (
 s = new_slide(3, "Architecture: one API, four layers, dependencies point inward",
               "Clean Architecture. Domain has no outward references; Application defines the "
               "interfaces; Infrastructure implements them with EF Core, storage, email and payment "
-              "adapters; the API layer hosts controllers, SignalR hubs and the middleware pipeline.")
+              "adapters; the API layer hosts controllers, SignalR hubs and the middleware pipeline. "
+              "Payment adapters exist for bKash, Nagad, SSLCommerz and DGePay. All are off by default.")
 label(s, LEFT, 1.4, 2.4, "Clients")
 clients = [
     ("Web app", "Angular 21, Signals", "member, admin and officials areas"),
@@ -305,12 +305,12 @@ for i, (name, tech, use) in enumerate(clients):
 
 api_x, api_w = 3.75, 5.8
 host = rect(s, api_x, 1.45, api_w, 4.3, None, RULE, weight=1.0)
-text(s, api_x + 0.2, 1.52, 4, 0.32, [("ASP.NET Core 9 API host", 12, INK, True)])
+text(s, api_x + 0.2, 1.52, 4, 0.32, [("ASP.NET Core 11 API host", 12, INK, True)])
 layers = [
-    ("API", "49 controllers · SignalR hubs for chat and notifications · middleware · health checks"),
-    ("Infrastructure", "EF Core 9 data access · S3 storage · email · payment adapters"),
+    ("API", "50 controllers · SignalR hubs for chat and notifications · middleware · health checks"),
+    ("Infrastructure", "EF Core 11 data access · S3 storage · email · payment adapters"),
     ("Application", "services and use cases · DTOs · validation · interfaces the outer layers implement"),
-    ("Domain", "83 entity types · enums · business rules · no references to other layers"),
+    ("Domain", "93 entity types · enums · business rules · no references to other layers"),
 ]
 bands = []
 for i, (name, body) in enumerate(layers):
@@ -335,7 +335,7 @@ services = [
     ("PostgreSQL 16", "Neon in pre-production"),
     ("Object storage", "S3-compatible, member uploads"),
     ("Email delivery", "one-time codes and notices"),
-    ("Payment gateway", "SSLCommerz, off by default"),
+    ("Payment gateways", "four adapters, off by default"),
 ]
 for i, (name, use) in enumerate(services):
     box = rect(s, 10.3, 1.8 + i * 1.0, RIGHT - 10.3, 0.82, None, RULE, [
@@ -346,16 +346,16 @@ text(s, 10.3, 5.85, RIGHT - 10.3, 0.5, [("Pre-production runs on Render.", 10.5,
 # 4. Pipeline and decisions
 
 s = new_slide(4, "Every request takes the same path",
-              "The order of the middleware matters. Exceptions are caught before anything else can "
-              "fail; rate limits apply before any identity work; the security stamp is checked "
+              "The order of the middleware matters. The exception handler sits near the front, so it "
+              "catches failures in the steps after it; rate limits apply before any identity work; the security stamp is checked "
               "after the token is validated, so a revoked session stops on its next request.")
 label(s, LEFT, 1.4, 6, "Request pipeline, in order")
 stages = [
+    ("Safety net", ["correlation ID", "exception handler"]),
     ("Transport", ["CORS", "compression, output cache", "HTTPS redirect"]),
-    ("Safety net", ["exception handler", "security headers", "audit log"]),
-    ("Throttle", ["sign-in 5 per min", "registration 10 per 5 min", "API 100 per min"]),
+    ("Log and limit", ["security headers", "audit log", "sign-in 5 per min", "registration 10 per 5 min", "API 100 per min"]),
     ("Connection", ["WebSockets", "static files", "hub token from query"]),
-    ("Identity", ["JWT validation", "security stamp check", "authorisation policies"]),
+    ("Identity", ["JWT validation", "security stamp check", "XSRF check", "authorisation policies"]),
     ("Endpoints", ["controllers", "SignalR hubs", "health checks"]),
 ]
 sw = 1.83
@@ -365,7 +365,7 @@ for i, (name, items) in enumerate(stages):
     last = i == len(stages) - 1
     paras = [(name, 12, WHITE if last else ACCENT, True, 4)] + \
             [(t, 11, WHITE if last else INK, False, 2) for t in items]
-    box = rect(s, LEFT + i * (sw + sg), 1.75, sw, 1.65, ACCENT if last else PANEL, None, paras,
+    box = rect(s, LEFT + i * (sw + sg), 1.75, sw, 1.75, ACCENT if last else PANEL, None, paras,
                anchor=MSO_ANCHOR.TOP, align=PP_ALIGN.LEFT, margin=0.1)
     if prev is not None:
         link(s, prev, box, 3, 1, INK, 1.0)
@@ -383,7 +383,7 @@ table(s, LEFT, 4.05, [3.55, 4.1], [
 
 label(s, 8.95, 3.7, 3.8, "CI pipeline, run in order")
 prev = None
-for i, step in enumerate(["Static analysis", "API tests", "Web UI tests", "Mobile tests", "Build"]):
+for i, step in enumerate(["Static analysis", "API and contract tests", "Web UI tests", "Mobile tests", "Build"]):
     box = rect(s, 8.95, 4.08 + i * 0.55, RIGHT - 8.95, 0.4, PANEL, None, [(step, 11, INK)],
                align=PP_ALIGN.LEFT, margin=0.12)
     if prev is not None:
@@ -396,7 +396,8 @@ s = new_slide(5, "Election lifecycle: ten statuses, five two-person gates",
               "Dates move the election through nomination and withdrawal on their own. The five "
               "gated steps need one official to request and a different official to approve. "
               "From the open-polling request until the result is declared, the election rules are "
-              "frozen; a change needs a time-limited unlock with a written reason.")
+              "frozen; a change needs a time-limited unlock with a written reason. "
+              "An election with no contest can be declared without polling; that also needs a second person.")
 statuses = ["Announced", "Nomination", "Scrutiny", "Withdrawal", "Candidate list", "Campaign",
             "Polling", "Counting", "Declared", "Archived"]
 bw = 1.04
@@ -469,18 +470,19 @@ for i, (name, who) in enumerate(steps):
     if prev is not None:
         link(s, prev, box, 3, 1, INK, 1.0)
     prev = box
-text(s, rx, 2.75, 5.7, 0.3, [("Gated actions, configurable per organisation", 11, INK, True)])
+text(s, rx, 2.75, 5.7, 0.3, [("Eleven gated actions; outlined ones can be switched per organisation", 11, INK, True)])
 actions = ["Publish", "Open polling", "Replace key", "Close polling", "Count", "Declare", "Archive"]
 cw = 1.3
 cg = (RIGHT - rx - 4 * cw) / 3
 for i, a in enumerate(actions):
     rect(s, rx + (i % 4) * (cw + cg), 3.1 + (i // 4) * 0.5, cw, 0.38, None, ACCENT,
          [(a, 11, ACCENT)], margin=0.03)
-rect(s, rx + 3 * (cw + cg), 3.6, cw, 0.38, ACCENT, None, [("Emergency revoke", 10.5, WHITE, True)],
-     margin=0.03)
-text(s, rx, 4.2, RIGHT - rx, 2.6, [
-    ([("Emergency revoke ", True), ("always needs a second person; there is no bypass.", False)], 11, INK, False, 5),
-    ([("Bypass for the other seven ", True), ("is a SuperAdmin emergency setting, off by default.", False)], 11, INK, False, 5),
+for i, a in enumerate(["Emergency revoke", "Extend polling", "Decide recount", "Uncontested"]):
+    rect(s, rx + ((i + 3) % 4) * (cw + cg), 3.6 + ((i + 3) // 4) * 0.5, cw, 0.38, ACCENT, None,
+         [(a, 10.5, WHITE, True)], margin=0.03)
+text(s, rx, 4.65, RIGHT - rx, 2.2, [
+    ([("Emergency revoke and extend polling ", True), ("always need a second person; there is no bypass.", False)], 11, INK, False, 5),
+    ([("Bypass for the other nine ", True), ("is a SuperAdmin emergency setting, off by default.", False)], 11, INK, False, 5),
     ([("Duplicates refused: ", True), ("a second open request for the same step is rejected; an approved, unrun count still counts as open.", False)], 11, INK, False, 5),
     ([("Access ends ", True), ("21 days after declaration by default, without anyone acting.", False)], 11, INK, False, 0),
 ])
@@ -488,10 +490,10 @@ text(s, rx, 4.2, RIGHT - rx, 2.6, [
 # 7. Election records
 
 s = new_slide(7, "Election records: the missing link is the secrecy",
-              "Read the slide by what is not drawn. Member links to five records. SeatVote records "
+              "Read the slide by what is not drawn. Five records that link to a member are shown. SeatVote records "
               "only that a member voted for a seat. No foreign key from Member reaches the four "
               "ballot tables, and the audit chain logs a vote without its seat or time of day. "
-              "The database holds 83 entity types in all; 24 belong to elections and polls.")
+              "The database holds 93 entity types in all; 28 belong to elections and polls.")
 member = rect(s, LEFT, 3.55, 1.45, 0.9, INK, None, [("Member", 13, WHITE, True)])
 c1x, c2x, c3x = 2.75, 6.3, 9.75
 label(s, c1x, 1.4, 3.2, "Linked to a member")
@@ -623,7 +625,7 @@ table(s, 8.3, 1.75, [3.25, 1.18],
 # 10. Verification and demo
 
 s = new_slide(10, "Verification: three test suites and a scripted election",
-              "Counts are test declarations found in source on 31 October, not a pass rate; run "
+              "Counts are test declarations found in source on 31 December, not a pass rate; run "
               "the suites before the talk and quote the result separately. The design has been "
               "checked by tests and the scripted run; it has not yet been used in a live election. "
               "Demo: scripts\\run-election-walkthrough.bat setup the day before, then resume slow "
@@ -650,14 +652,14 @@ dl.font.size = Pt(11.5)
 dl.font.color.rgb = INK
 dl.position = XL_LABEL_POSITION.OUTSIDE_END
 hline(s, LEFT, 5.35, 7.0)
-text(s, LEFT, 5.45, 3.4, 1.3, [("517", 32, INK, True), ("election test attributes in 37 backend files", 11, MUTED)])
+text(s, LEFT, 5.45, 3.4, 1.3, [("687", 32, INK, True), ("election test attributes in 19 backend files", 11, MUTED)])
 text(s, LEFT + 3.6, 5.45, 3.4, 1.3, [("{:,}".format(N_TESTS), 32, INK, True),
                                      ("declarations in all, counted from source", 11, MUTED)])
 
 label(s, 8.3, 1.4, 4.4, "Scripted election run")
 demo = [("Set up", "election announced through campaign"),
         ("Open polling", "two officials approve"),
-        ("Vote", "ten scripted members cast ballots"),
+        ("Vote", "fourteen scripted members cast ballots"),
         ("Close and count", "two officials approve each step"),
         ("Declare", "results and shuffled ballots published"),
         ("Report", "the run writes a report of every step")]
@@ -702,12 +704,12 @@ text(s, LEFT, 5.62, WIDTH, 1.1, [
 
 s = new_slide(12, "What is left, and questions",
               "The tracker counts understate progress, because finished items move to an archive. "
-              "Phone checks on a real device and two follow-up fixes wait for the election "
-              "calendar.")
+              "The vote screens still need a manual accessibility check, and authenticator codes "
+              "still need a check on a real phone.")
 label(s, LEFT, 1.4, 6.5, "Open work")
 items = [
-    ("86 to do, 28 partial", "in the tracker; finished work moves to an archive, so these counts understate progress"),
-    ("Waiting on the election calendar", "phone checks on a real device and two follow-up fixes"),
+    ("86 to do, 18 partial, 5 in progress", "in the tracker; finished work moves to an archive, so these counts understate progress"),
+    ("Checks still to do by hand", "accessibility of the vote screens, and authenticator codes on a real phone"),
     ("First live election", "then a report on how it ran, set against the quality scenarios"),
 ]
 for i, (head, body) in enumerate(items):

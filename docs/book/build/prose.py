@@ -24,7 +24,9 @@ BOOK = Path(__file__).resolve().parent.parent
 CHAPTERS = sorted(p for p in BOOK.glob("*.md") if re.match(r"^\d\d-", p.name))
 
 HEAD = re.compile(r"^#{2,4} (\d+(?:\.\d+)*) +(.+?)\s*$", re.M)
-REF = re.compile(r"(?:§|Section |Sections |Sec\. )(\d+\.\d+(?:\.\d+)?)")
+NUMBER = r"\d+\.\d+(?:\.\d+)?"
+# "Sections 12.3 to 12.5" and "§§3.8, 8.7" name more than one section.
+REF = re.compile(r"(?:§|\bSections? |Sec\. )%s(?:(?:, and |, | and | or | to |–)§?%s)*" % (NUMBER, NUMBER))
 FENCE = re.compile(r"```.*?```", re.S)
 
 STOP = set("the a an of and or to in on for with by as is are was were be been "
@@ -86,8 +88,8 @@ def check_refs(files, index):
             # the destination title, because a reference can resolve and still
             # point at the wrong section and only a reader catches that.
             cell = in_appendix or line.lstrip().startswith("|")
-            for m in REF.finditer(line):
-                num = m.group(1)
+            for m, num in ((m, n) for m in REF.finditer(line)
+                           for n in re.findall(NUMBER, m.group(0))):
                 if num not in index:
                     broken.append((p.name, lineno, num, line.strip()[:80]))
                     continue

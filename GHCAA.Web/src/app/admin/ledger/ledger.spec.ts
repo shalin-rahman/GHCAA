@@ -3,7 +3,7 @@ import { createNotificationServiceMock } from '../../core/testing/testing-utils'
 import { Ledger } from './ledger';
 import { LedgerService } from '../../core/services/ledger.service';
 import { NotificationService } from '../../core/services/notification.service';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 
 describe('Ledger Component', () => {
     let component: Ledger;
@@ -15,7 +15,8 @@ describe('Ledger Component', () => {
         ledgerServiceMock = {
             getSummary: vi.fn().mockReturnValue(of({ totalIncome: 0, totalExpense: 0, netBalance: 0 })),
             getRecords: vi.fn().mockReturnValue(of({ items: [], totalItems: 0, totalPages: 0 })),
-            addRecord: vi.fn().mockReturnValue(of({ success: true }))
+            addRecord: vi.fn().mockReturnValue(of({ success: true })),
+            reverseRecord: vi.fn().mockReturnValue(of({ id: 9 }))
         };
 
         notificationServiceMock = createNotificationServiceMock();
@@ -68,5 +69,53 @@ describe('Ledger Component', () => {
         component.newRecord.recordType = 'Expense';
         component.onTypeChange();
         expect(component.newRecord.financialCategory).toBe('Other');
+    });
+
+    describe('reversing an entry', () => {
+        const entry = { id: 4, recordType: 'Expense', financialCategory: 'Event', amount: 200, description: 'Hall rent' } as any;
+        const show = (...rows: any[]) => { component.transactions.set(rows); fixture.detectChanges(); };
+        const button = (id: string) => fixture.nativeElement.querySelector(`[data-testid="${id}"]`) as HTMLButtonElement | null;
+
+        it('offers Reverse only on an entry that is neither a reversal nor already reversed', () => {
+            show(entry, { ...entry, id: 5 }, { ...entry, id: 6, amount: -200, reversesRecordId: 5 });
+
+            expect(button('reverse-4')).not.toBeNull();
+            expect(button('reverse-5')).toBeNull();
+            expect(button('reverse-6')).toBeNull();
+        });
+
+        it('shows a reversed expense as money back', () => {
+            expect(component.signedAmount(entry)).toBe(-200);
+            expect(component.signedAmount({ ...entry, amount: -200 })).toBe(200);
+        });
+
+        it('needs a reason, then sends it trimmed and reloads', () => {
+            show(entry);
+            button('reverse-4')!.click();
+            component.reverseReason.set(' a ');
+            fixture.detectChanges();
+            expect(button('confirm-reverse')!.disabled).toBe(true);
+
+            component.reverseReason.set(' Entered twice ');
+            fixture.detectChanges();
+            ledgerServiceMock.getRecords.mockClear();
+            button('confirm-reverse')!.click();
+
+            expect(ledgerServiceMock.reverseRecord).toHaveBeenCalledWith(4, 'Entered twice');
+            expect(component.reversing()).toBeNull();
+            expect(ledgerServiceMock.getRecords).toHaveBeenCalled();
+        });
+
+        it('keeps the dialog open with the server message when refused', () => {
+            ledgerServiceMock.reverseRecord.mockReturnValue(throwError(() => ({ error: { detail: 'This entry is already reversed.' } })));
+            component.openReverse(entry);
+            component.reverseReason.set('Entered twice');
+
+            component.reverse();
+
+            expect(component.reversing()).toBe(entry);
+            expect(component.reverseError()).toBe('This entry is already reversed.');
+            expect(component.submitting()).toBe(false);
+        });
     });
 });

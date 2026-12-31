@@ -31,7 +31,7 @@ void main() {
     expect(slide.offset, const Offset(0, -1));
   });
 
-  testWidgets('shows the offline message when connectivity drops', (tester) async {
+  testWidgets('FR-52: shows the offline message when connectivity drops', (tester) async {
     await pumpBanner(tester, false);
 
     final opacity = tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity));

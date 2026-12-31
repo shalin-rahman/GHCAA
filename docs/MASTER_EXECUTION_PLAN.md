@@ -272,14 +272,14 @@ summary text and link in sync with that card. Run top to bottom.
 | **H** | **Book track, on the owner's word** | | | | | |
 | H00 | book facts list | [Track book facts changed by feature work](#h00) | S | docs | | |
 | H01 | 78.10 | [Measure coverage, analysis and operational quality](#h01) | M | measurements | | |
-| H02 | 63.8, 84.35 | [Refresh the counts used in the book](#h02) | S | book counts | | H01 |
-| H03 | 84.96, 64.8 | [Update the owner-approved claims](#h03) | S | book | | |
+| H02 | 63.8 | [Refresh the counts used in the book](#h02) | S | book counts | | H01 |
+| H03 | done 2026-12-31, see log | [Completed; see progress log](#12-progress-log) | | | | |
 | H04 | 64.9, 67.3 | [Update book diagrams](#h04) | M | book figures | | |
-| H05 | 67.2 (chapters 7, 10) | [Complete book placeholders in chapters 7 and 10](#h05) | M | book | | H01, H04 |
-| H06 | 67.2 (chapter 9) | [Complete book placeholders in chapter 9](#h06) | M | book | | H05 |
-| H07 | 67.2 (chapters 11 to 13), 67.4, 67.10 | [Complete book chapters 11 to 13 and 67.4](#h07) | M | book | | H06 |
-| H08 | 67.7, 67.5 | [Join book prose and tighten page layout](#h08) | M | book | | H07 |
-| H09 | 63.34, 63.18, 74.3 | [Complete the remaining book updates](#h09) | S | book | | H08 |
+| H05 | done 2026-12-31, see log | [Completed; see progress log](#12-progress-log) | | | | |
+| H06 | done 2026-12-31, see log | [Completed; see progress log](#12-progress-log) | | | | |
+| H07 | done 2026-12-31, see log | [Completed; see progress log](#12-progress-log) | | | | |
+| H08 | done 2026-12-31, see log | [Completed; see progress log](#12-progress-log) | | | | |
+| H09 | 74.3 | [Backfill real dates in the work breakdown](#h09) | S | book | | H08 |
 
 Owner-gated items and where they re-enter: section 5.
 
@@ -3908,7 +3908,7 @@ book quotes adds one line here (rule 13 in section 2, the book rule) and leaves 
   `docs/TODO.md` or `docs/TODO_ARCHIVE.md`.
 - Change (only these files): the chapter files named by the list lines; `docs/DOCUMENTATION_BOOK_OUTLINE.md`
   (only when a section or artefact changes); `docs/TODO.md`; `docs/MASTER_EXECUTION_PLAN.md`.
-- Do not touch: repository counts (H02); placeholders (H05 to H07); the DC-15 paragraph (H03).
+- Do not touch: repository counts (H02); placeholders (H05 to H07); the DC-15 paragraph (owner wording of 2026-12-31).
 - Steps:
   1. For each line, find the closing evidence in the tracker. A line whose session is still open
      stays on the list. -> check: each line is marked "ready" or "waits on Snn" in a note.
@@ -3969,7 +3969,7 @@ book quotes adds one line here (rule 13 in section 2, the book rule) and leaves 
   measured and say the run is partial).
 
 <a id="h02"></a>
-**H02 · 63.8, 84.35 · S**
+**H02 · 63.8 · S**
 - Goal: every repository count the book quotes matches the tree on one stated date, and the strict
   build reports no count drift.
 - Before you start: H01 closed (test totals come from the same day's runs). Run
@@ -3981,8 +3981,7 @@ book quotes adds one line here (rule 13 in section 2, the book rule) and leaves 
   `docs/book/07-implementation.md`; `docs/book/11-project-management.md`; `docs/book/README.md`;
   `docs/DOCUMENTATION_BOOK_OUTLINE.md`; `docs/book/build/wbs.py` (only the component-to-area map);
   `docs/TODO.md`.
-- Do not touch: chapter 5's analysis-time count of seventy-two `DbSet` properties (a figure for that
-  stage); placeholders.
+- Do not touch: the 432 endpoints in chapters 11 and 12, which are dated 21 December 2026.
 - Steps:
   1. Run `python docs/book/build/wbs.py --check </dev/null`; map any unmapped area. -> check: exit 0.
   2. Re-take each README count with its command (`DbSet`, configurations, enumerations, endpoint
@@ -3997,40 +3996,10 @@ book quotes adds one line here (rule 13 in section 2, the book rule) and leaves 
 - Contract: none.
 - Tests: `python -m unittest discover -s docs/book/build -p test_wbs.py` stays green.
 - Run: `python docs/book/build/wbs.py --check </dev/null`; `python docs/book/build/build.py --pdf --strict </dev/null`.
-- Done when: no count drift; 84.35 DONE with the build line as evidence; 63.8 stays TODO with a note
+- Done when: no count drift; 63.8 stays TODO with a note
   of today's re-take, since it is re-taken again just before submission.
 - Stop and ask if: a count moves enough to change an argument in the text (default: change the
   number only and ask about the sentence).
-
-<a id="h03"></a>
-**H03 · 84.96, 64.8 · S**
-- Goal: chapter 3's DC-15 paragraph agrees with §8.8 and §12.6, and §4.7 carries the 1 to 5 impact
-  scale and RE = P × C in the §4.7 risk table.
-- Before you start: no card dependency. `grep -n "does nothing else" docs/book/03-requirements.md`
-  shows the paragraph.
-- Read (only these): `docs/book/03-requirements.md` (the DC-15 row and the Authority-class paragraph
-  after it); `docs/book/08-security.md` §8.8, governance integrity; `docs/book/12-results.md` §12.6,
-  where the research questions are answered; `docs/book/04-methodology.md` §4.7 and its risk table;
-  `docs/book/11-project-management.md` §11.9, the project risk register (RE = P × C already used).
-- Change (only these files): `docs/book/03-requirements.md`; `docs/book/04-methodology.md`;
-  `docs/TODO.md`.
-- Do not touch: the DC-15 table row itself, which already says the conduct of a ballot rests with
-  the Election Commission; §11.9.
-- Steps:
-  1. Ask the owner how the "does nothing else" claim is restated (84.96 says the owner decides).
-     Offer the default: the platform runs the ballot mechanics the Commission directs; authority
-     over conduct and result stays with the Commission. -> check: the answer is noted on 84.96.
-  2. Rewrite only that paragraph to the answer. -> check: the paragraph and §8.8 name the same
-     boundary; `prose.py refs` reports no broken reference.
-  3. Add an impact column on the 1 to 5 scale and an RE column to the §4.7 risk table, using the 1 to 5
-     values and the method of §11.9. -> check: each row's RE equals P × C.
-  4. Build. -> check: strict build clean of new findings.
-- Contract: none.
-- Tests: none; strict build and `prose.py refs`.
-- Run: `python docs/book/build/prose.py refs </dev/null`; `python docs/book/build/build.py --pdf --strict </dev/null`.
-- Done when: 84.96 DONE with the owner's wording date; 64.8 DONE with the §4.7 risk table as evidence.
-- Stop and ask if: a §4.7 risk has no probability in §11.9 to reuse (default: ask for it; do
-  not invent one).
 
 <a id="h04"></a>
 **H04 · 64.9, 67.3 · M**
@@ -4062,139 +4031,23 @@ book quotes adds one line here (rule 13 in section 2, the book rule) and leaves 
   2026-09-27) and the critical-path graph, and set the rest as tables or drop them; then any
   diagram that will not print after the README fix order (default: set it as a table).
 
-<a id="h05"></a>
-**H05 · 67.2 (chapters 7, 10) · M**
-- Goal: chapters 7 and 10 hold no open placeholder and carry the figures H04 kept for them.
-- Before you start: H01 and H04 closed. `grep -c '\*\[' docs/book/07-implementation.md docs/book/10-deployment.md`
-  prints 6 and 5.
-- Read (only these): `docs/book/07-implementation.md` (the dependency table);
-  `docs/book/10-deployment.md`; `docs/book/measurements.md`; `docs/RECOVERY_RUNBOOK.md`;
-  `docs/RENDER_DEPLOYMENT.md`; the chapter 7 and 10 lists in `docs/DOCUMENTATION_BOOK_OUTLINE.md`.
-- Change (only these files): `docs/book/07-implementation.md`; `docs/book/10-deployment.md`;
-  `docs/DOCUMENTATION_BOOK_OUTLINE.md` (only if a figure is cut); `docs/TODO.md`.
-- Do not touch: the backup statement in chapter 10 unless the owner gives the Neon plan's terms;
-  library versions in the dependency table (they come from the project files).
-- Steps:
-  1. Ask the owner, in one question set, for the six "alternative considered" answers in the dependency table
-     and the chapter 10 facts: production host, Neon backup terms with the date checked, monthly
-     costs, maintenance hours. Default for a missing answer: "none recorded". -> check: each answer
-     is noted on 67.2 with its date.
-  2. Replace each placeholder with the answer or the H01 figure. -> check: the grep prints 0 for both.
-  3. Draw the kept figures for both chapters and run `renumber.py --apply`. -> check: `build.py --audit`
-     passes for them.
-  4. Build. -> check: strict build shows no placeholder in these files.
-- Contract: none.
-- Tests: none; strict build.
-- Run: `python docs/book/build/build.py --pdf --strict </dev/null`.
-- Done when: both chapters have no placeholder; 67.2 stays PARTIAL with chapters 9, 11, 12 and 13 left.
-- Stop and ask if: the owner's backup answer contradicts the runbook (default: the runbook is
-  updated in a separate tracker item and the book quotes the owner's checked fact with its date).
-
-<a id="h06"></a>
-**H06 · 67.2 (chapter 9) · M**
-- Goal: chapter 9's placeholders that do not need participants are filled from tests and the H01
-  record, and its kept figures are drawn.
-- Before you start: H05 closed. `grep -c '\*\[' docs/book/09-verification.md` prints 16.
-- Read (only these): `docs/book/09-verification.md`; `docs/book/measurements.md`;
-  `docs/book/05-system-analysis.md` §5.5, the rules catalogue; test names found by
-  `grep -rn "Category(\"FR-" GHCAA.Tests --include=*.cs`; `docs/book/instruments/README.md`.
-- Change (only these files): `docs/book/09-verification.md`; `docs/DOCUMENTATION_BOOK_OUTLINE.md`
-  (only if a figure is cut); `docs/TODO.md`.
-- Do not touch: the usability and expert review placeholders (method detail and participants);
-  they wait on gate G-EVAL (78.9) and stay open.
-- Steps:
-  1. Fill the boundary tests, decision table, state-transition counts and constitutional-rule
-     counts from test files, naming each test by file and name. -> check: every named test exists.
-  2. Fill metrics and coverage from the H01 record. -> check: each value matches the record.
-  3. For the exploratory charters, ask the owner whether to reconstruct a list from the tracker
-     (default: say they were not recorded as charters, plainly). -> check: the paragraph says which.
-  4. Draw the kept figures and run `renumber.py --apply`. -> check: `build.py --audit` passes.
-- Contract: none.
-- Tests: none; strict build.
-- Run: `python docs/book/build/build.py --pdf --strict </dev/null`.
-- Done when: only the G-EVAL placeholders remain in chapter 9, each naming the gate; 67.2 stays PARTIAL.
-- Stop and ask if: a counted figure needs a script that does not exist (default: count by `grep`
-  and record the command in the record).
-
-<a id="h07"></a>
-**H07 · 67.2 (chapters 11 to 13), 67.4, 67.10 · M**
-- Goal: chapters 11 to 13 hold no placeholder except those waiting on G-EVAL, every reference in
-  `docs/book/99-references.md` is cited or removed with a reason, and 67.10's numbers pass is done.
-- Before you start: H06 closed. The strict build lists 15 uncited references.
-- Read (only these): `docs/book/11-project-management.md` (the hours-per-function-point placeholder);
-  `docs/book/12-results.md`; `docs/book/13-conclusion.md`; `docs/book/measurements.md`;
-  `docs/book/99-references.md`; the chapter 12 and 13 lists in `docs/DOCUMENTATION_BOOK_OUTLINE.md`;
-  the open items in `docs/TODO.md` (for §13's ranked list).
-- Change (only these files): `docs/book/11-project-management.md`; `docs/book/12-results.md`;
-  `docs/book/13-conclusion.md`; `docs/book/99-references.md`; `docs/DOCUMENTATION_BOOK_OUTLINE.md`;
-  `docs/TODO.md`.
-- Do not touch: chapter 2's literature text; references cited elsewhere.
-- Steps:
-  1. Ask the owner for the hours-per-function-point source and the ranked open items for §13
-     (default: no rate; the paragraph says the cost is not converted, and the list is the five P1
-     items with the oldest dates). -> check: answers noted on 67.2.
-  2. Fill §12.2 to §12.8 from H01, H02 and the H00 traceability line; answer each research question
-     in §12.6 from those results only. -> check: no result in chapter 12 lacks a source in the
-     record or an earlier chapter.
-  3. Fill chapter 13's costs and list. -> check: grep prints no placeholder outside G-EVAL ones.
-  4. For each uncited reference, cite it where its chapter uses it, or remove it and write the
-     reason on 67.4. -> check: the strict build lists no uncited reference.
-  5. Draw the kept chapter 12 and 13 figures; `renumber.py --apply`. -> check: `build.py --audit` passes.
-- Contract: none.
-- Tests: none; strict build and `prose.py refs`.
-- Run: `python docs/book/build/prose.py refs </dev/null`; `python docs/book/build/build.py --pdf --strict </dev/null`.
-- Done when: 67.4 DONE; 67.10 DONE; 67.2 DONE if no G-EVAL placeholder is left, else PARTIAL
-  naming the gate.
-- Stop and ask if: a research question cannot be answered from the evidence (default: say so in
-  §12.6 and in the threats to validity, §12.9).
-
-<a id="h08"></a>
-**H08 · 67.7, 67.5 · M**
-- Goal: the prose reads as one text at each merged heading, and the book prints in 80 to 90 pages
-  from chapter 1 to the references.
-- Before you start: H07 closed. `python docs/book/build/pages.py </dev/null` gives the page count.
-- Read (only these): the 24 merged headings named in 67.7; the page budget block of
-  `docs/DOCUMENTATION_BOOK_OUTLINE.md`; the output of `python docs/book/build/prose.py prose NN`
-  for each chapter.
-- Change (only these files): `docs/book/01-introduction.md` to `docs/book/13-conclusion.md`;
-  `docs/DOCUMENTATION_BOOK_OUTLINE.md`; `docs/TODO.md`.
-- Do not touch: figures and tables (cut only with the owner's yes); numbers taken in H01 and H02.
-- Steps:
-  1. At each merged heading, join the two parts into one passage. -> check: no paragraph repeats
-     its neighbour; `prose.py refs` clean.
-  2. Tighten chapter by chapter, worst over budget first. -> check: `pages.py` after each chapter.
-  3. List each cut by name and ask the owner before making it (owner rule, 2026-09-27). -> check:
-     each cut is noted on 67.5 with the answer.
-- Contract: none.
-- Tests: none; `pages.py` and the strict build.
-- Run: `python docs/book/build/pages.py </dev/null`; `python docs/book/build/build.py --pdf --strict </dev/null`.
-- Done when: 80 to 90 pages; 67.7 and 67.5 DONE.
-- Stop and ask if: 90 pages cannot be reached without a cut (default: present the cut list and wait).
-
 <a id="h09"></a>
-**H09 · 63.34, 63.18, 74.3 · S**
-- Goal: every chapter fits its page budget or the budget is changed with a reason; 63.18 is decided;
-  wbs markers are backfilled only where real dates differ from commit dates.
+**H09 · 74.3 · S**
+- Goal: wbs markers are backfilled only where real dates differ from commit dates.
 - Before you start: H08 closed.
-- Read (only these): the page budget block of `docs/DOCUMENTATION_BOOK_OUTLINE.md`; the output of
-  `python docs/book/build/pages.py </dev/null`; the U1 to U5 rows of chapter 11;
+- Read (only these): the U1 to U5 rows of chapter 11;
   `docs/book/build/wbs.py` (how a `wbs:` marker is read).
 - Change (only these files): `docs/DOCUMENTATION_BOOK_OUTLINE.md`; `docs/TODO.md`;
-  `docs/book/11-project-management.md` (only if step 3 moves a figure).
-- Do not touch: `docs/book/build/build.py` and its print templates (63.18 needs a PDF library; only
-  if the owner asks).
+  `docs/book/11-project-management.md` (only if step 1 moves a figure).
+- Do not touch: `docs/book/build/build.py` and its print templates.
 - Steps:
-  1. Compare pages per chapter to budget; change any budget that no longer fits, with the reason.
-     -> check: `pages.py` shows no chapter over budget.
-  2. Ask the owner about 63.18 (default: leave it open; it is worth doing only if a supervisor
-     asks). -> check: answer noted on 63.18.
-  3. Add `wbs:` markers for U1 to U5 areas whose real dates differ from commit dates, then re-run
+  1. Add `wbs:` markers for U1 to U5 areas whose real dates differ from commit dates, then re-run
      `wbs.py --markdown`; refresh chapter 11 and the outline's Chapter 11 block if a figure moved.
      -> check: `wbs.py --check` exit 0.
 - Contract: none.
 - Tests: `python -m unittest discover -s docs/book/build -p test_wbs.py`.
 - Run: `python docs/book/build/wbs.py --check </dev/null`; `python docs/book/build/build.py --pdf --strict --no-placeholders </dev/null`.
-- Done when: 63.34 and 74.3 DONE; 63.18 per the owner; the strict build passes with
+- Done when: 74.3 DONE; the strict build passes with
   `--no-placeholders` unless a G-EVAL placeholder is still open.
 - Stop and ask if: a backfilled date moves the critical path (default: record it and ask before
   changing chapter 11's argument).
@@ -4228,7 +4081,6 @@ From `python scripts/backlog_inventory.py --state ONHOLD`. Never placed in a ses
 | Items | Waiting for |
 |---|---|
 | 91.3, 91.4, 91.5, 91.6 | A second host or a second consuming app. |
-| 98.34 | A fixed undici that works with the Angular toolchain. |
 | 82.31 | The data-protection decision (also G2 of the seed plan). |
 | 7.21 | The domain. |
 | 72.4 | The first Dependabot pull requests. |
@@ -4592,7 +4444,12 @@ brief asks for it.
 | 2026-12-27 | 88.5 backend (S17), PARTIAL | `POST api/admin/members/import/preview` returns columns, rows and cell errors and writes nothing. Preview and import share one check, and import now refuses the whole file (400 `{ errors }`) when any row or payment has an error; before, it saved the good rows. `MemberImport` tests 49 of 49, backend tests 2406 passed and 1 skipped, contract 4 of 4 after adding the route to the swagger snapshot. ci-local backend 6 of 7: format-verify fails on CRLF line endings in 56 working-copy files, none of them changed here. Diff reviewed inline, no reviewer agent. Web still shows a generic message for the 400 until S18 | `MemberImportController.cs`, `IMemberImportService.cs`, `MemberImportService.cs`, `MemberImportDtos.cs`, import and authorization tests, `swagger.json`, authorization catalog, `docs/API_CONTRACT_REGISTRY.md`, `docs/TODO.md`, this file |
 | 2026-12-30 | 88.5 grid (S18), DONE | New `DataGridComponent` in `common/data-grid` marks each invalid cell and allows editing. The member import modal previews the file, rechecks after each edit, keeps Import disabled while errors remain and sends the edited rows as a csv. Web: type-check, 1250 of 1250 unit tests and build pass (Node 26 needs `NODE_OPTIONS=--no-experimental-webstorage`); the npm audit step fails on 30 advisories in existing packages. Browser check in light and dark with two bad cells, using stubbed API responses. | `common/data-grid/`, `member-import-modal`, `admin.service.ts`, `app.constants.ts` |
 | 2026-12-30 | 37.1p backend (S29), PARTIAL | A seat with one accepted nomination is elected unopposed and left off the ballot; an election with no contested seat is declared by two people; paper ballot counts are entered, approved by someone else and printed on the closing form. A code and security review found three faults, fixed with tests: every seat unopposed left the election stuck, paper counts could change after the count, and an uncontested declare ignored reopened nominations. `ci-local.py` backend (2436 passed, 1 skipped) and contract pass, run with a temporary .NET 9 SDK. The election walkthrough was updated and not run. Screens wait for S32 and S33. | `ElectionService.cs`, `ElectionsController.cs`, `AdminElectionsController.cs`, `ElectionApprovalService.cs`, `ElectionDocumentService.cs`, `docs/API_CONTRACT_REGISTRY.md` |
+<<<<<<< HEAD
+| 2026-12-31 | Book cut (H05 to H08), DONE | The book is one 11pt Word file with a PDF saved from it, 75 pages from Chapter 1 to the References. The requirement catalogue, the traceability matrix, the data dictionary and the long tables are appendices. Closed 63.18, 64.8, 67.2, 67.4, 67.5, 67.7, 67.10 and 84.35. 63.34 closed the same day by the owner, and 98.34 left the on-hold list | `docs/book/`, `docs/book/build/`, `docs/DOCUMENTATION_BOOK_OUTLINE.md` |
+| 2026-12-31 | 84.96 (H03), DONE | The book now says the platform runs the ballot mechanics the Commission directs, and authority over conduct and result stays with the Commission. Changed in chapters 1, 2, 3, 8 and 12 and in Figure 5.4. The Word export now stops when a diagram was not drawn. Strict build clean; 75 Word pages | `docs/book/`, `docs/book/build/export_docx.py` |
+=======
 | 2026-12-31 | 37.14f backend (S30), PARTIAL | `PurgeBallotData` is a two-person request on an election declared more than ten years ago (SuperAdmin approves only when no approver is live). The purge writes `ElectionPurgeRecord` and deletes ballots, votes, receipts, approvals and audit entries in one transaction; results, documents and the board read the record afterwards. Code and security review fixes: documents print from the record, user delete is blocked by every election key to a user, and a destroyed key cannot be recorded after a purge. Backend 2458 passed, 1 skipped (Debug), format clean. Contract compared by hand: the `ci-local.py` swagger step looks for `net11` output, the build writes `net11.0`. Follow-up on the owner's answers: the second approver cannot be tied to the requester by appointment, purge is checked against the Approve permission, the audit chain continues after a purge, and migration `20261231100000_UniqueElectionPurgeRecord` makes the purge record unique per election | election services, DTOs, controllers, `UserService.cs`, their tests, `docs/API_CONTRACT_REGISTRY.md`, the security document, `docs/TODO.md`, this file |
+>>>>>>> a4ee7f4f9ea4d3778fe3c27dcc7e08e205cd34fb
 <!-- backlog-check: on -->
 | 2026-12-31 | 37.1p, 37.12y, 37.14a web screens (S31), PARTIAL | Per-election limit fields, key holder choice and copy confirm, readiness `KeyCopies` item, polling extension request and paper count entry and approval on the web. GET key-copies now gives an official without `SetBallotKey` only their own row (owner approved). Code review pass done and its web findings fixed. `verify-election.py --only web` 2/2, `ci-local.py --only web` 4/4. The election walkthrough passed later the same day (200 steps, no findings) on a throwaway PostgreSQL, after fixes to `local-election.py` (key holders, candidate consent, purge order, sender address). The light and dark browser check was not run. Mobile gaps found were fixed early from S33: form details keep the limits, `KeyCopies` has a label, the admin picks key holders when setting a key and a holder confirms their copy. `flutter analyze` clean, 458 tests pass without goldens; not tried on a device. | `election.models.ts`, `elections.service.ts`, `admin-elections`, `election-form-records`, `election-limit-fields/`, `officials-dashboard` and its `key-copies/`, `polling-extension/`, `paper-count/`, `ElectionsController.cs`, `ElectionService.cs`, `election.walkthrough.ts`, `verify-election.py` |
 

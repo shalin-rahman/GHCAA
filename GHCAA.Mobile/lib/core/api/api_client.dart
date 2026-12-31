@@ -124,7 +124,7 @@ final dioProvider = Provider<Dio>((ref) {
           invalidateSessionCaches(ref);
         }
 
-        String message = 'The GHCAA portal encountered a connection hiccup.';
+        String message = 'Something went wrong. Please try again.';
 
         final serverMessage = ApiException.serverMessage(e.response?.data);
         if (serverMessage != null) {
@@ -134,10 +134,11 @@ final dioProvider = Provider<Dio>((ref) {
         } else {
           // Otherwise map common Dio/HTTP failures to a friendly message.
           if (e.type == DioExceptionType.connectionTimeout ||
-              e.type == DioExceptionType.receiveTimeout) {
-            message = 'The server is taking too long to respond. Please check your internet.';
+              e.type == DioExceptionType.receiveTimeout ||
+              e.type == DioExceptionType.sendTimeout) {
+            message = 'The server is taking too long to respond. Check your internet connection and try again.';
           } else if (e.type == DioExceptionType.connectionError) {
-            message = 'Unable to reach the GHCAA API Engine. Is it running?';
+            message = 'The server could not be reached. Check your internet connection and try again.';
           } else if (e.response?.statusCode == 401) {
             message = 'Your session has expired. Please sign in again for security.';
           } else if (e.response?.statusCode == 403) {

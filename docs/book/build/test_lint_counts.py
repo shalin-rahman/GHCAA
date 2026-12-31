@@ -2,8 +2,10 @@
 
 Run: python -m unittest discover -s docs/book/build -p 'test_*.py'
 """
+import io
 import os
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -72,6 +74,24 @@ class StructureDrift(unittest.TestCase):
         counts = lint.structure_counts()
         self.assertEqual(set(counts), set(LIVE))
         self.assertTrue(all(counts.values()), counts)
+
+
+class WrappedNumbers(unittest.TestCase):
+    def found(self, text):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "05-x.md")
+            with io.open(path, "w", encoding="utf-8") as fh:
+                fh.write(text)
+            return [item[1] for item in lint.wrapped_numbers([path])]
+
+    def test_number_wrapped_to_a_line_start_is_reported(self):
+        self.assertEqual(self.found("The run ended in\n2025. The next began later.\n"), [2])
+
+    def test_list_after_a_blank_line_passes(self):
+        self.assertEqual(self.found("Three steps follow.\n\n1. One\n2. Two\n   carried on\n3. Three\n"), [])
+
+    def test_fences_tables_and_headings_pass(self):
+        self.assertEqual(self.found("```\ntext\n1. x\n```\n| a |\n1. x\n# Head\n1. y\n"), [])
 
 
 if __name__ == "__main__":

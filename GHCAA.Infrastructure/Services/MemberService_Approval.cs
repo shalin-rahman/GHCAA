@@ -77,13 +77,14 @@ namespace GHCAA.Infrastructure.Services
                     membershipNumber = member.MembershipNumber ?? $"{prefix}{nextId:D3}";
 
                     // Update member
-                    member.Status = Enums.MembershipStatus.Active;
+                    ChangeStatus(member, Enums.MembershipStatus.Active, approvedByAdminId, "Application approved");
                     member.IsVerified = true; // Mark as verified upon admin approval
                     member.MembershipNumber = membershipNumber;
                     member.ApprovedDate = DateTime.UtcNow;
                     member.ApprovedBy = approvedByAdminId;
 
                     await _db.SaveChangesAsync(cancellationToken);
+                    await _financialService.RaiseFirstDueAsync(memberId, member.MembershipType, now, cancellationToken);
 
                     // Award points for verification
                     await _gamification.AwardPointsAsync(memberId, "PROFILE_VERIFIED", metadata: "Initial approval", cancellationToken: cancellationToken);
@@ -156,7 +157,7 @@ namespace GHCAA.Infrastructure.Services
                 if (member.Status != Enums.MembershipStatus.Active)
                     throw new InvalidOperationException("Only active members can have approval reverted.");
 
-                member.Status = Enums.MembershipStatus.Applied;
+                ChangeStatus(member, Enums.MembershipStatus.Applied, adminId, "Approval reverted");
                 member.IsVerified = false;
                 member.ApprovedDate = null;
                 member.ApprovedBy = null;
@@ -226,7 +227,7 @@ namespace GHCAA.Infrastructure.Services
             }
 
             // 24.30: Soft-delete preserves audit trail and prevents FK cascade failures.
-            member.Status = Enums.MembershipStatus.Rejected;
+            ChangeStatus(member, Enums.MembershipStatus.Rejected, adminId, reason);
             member.IsArchived = true;
             await _db.SaveChangesAsync(cancellationToken);
             await _activityService.LogActivityAsync(id, "Rejected", $"Application rejected by Admin {adminId}. Reason: {reason}", adminId, cancellationToken: cancellationToken);
@@ -309,14 +310,14 @@ namespace GHCAA.Infrastructure.Services
             return true;
         }
 
-        public async Task<bool> ReactivateMemberAsync(int memberId, CancellationToken cancellationToken = default)
+        public async Task<bool> ReactivateMemberAsync(int memberId, int? adminId, string reason, CancellationToken cancellationToken = default)
         {
             var member = await _db.Members.FindAsync(new object[] { memberId }, cancellationToken);
             if (member == null) return false;
 
-            member.Status = Enums.MembershipStatus.Active;
+            ChangeStatus(member, Enums.MembershipStatus.Active, adminId, reason);
             await _db.SaveChangesAsync(cancellationToken);
-            await _activityService.LogActivityAsync(memberId, "Reactivated", "Member reactivated to Active status.", cancellationToken: cancellationToken);
+            await _activityService.LogActivityAsync(memberId, "Reactivated", $"Member reactivated to Active status. Reason: {reason}", adminId, cancellationToken: cancellationToken);
             _logger.LogInformation("Member {MemberId} reactivated to Active status", memberId);
             return true;
         }

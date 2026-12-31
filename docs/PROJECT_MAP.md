@@ -501,7 +501,7 @@ not block a build yet). For the full mechanism and where it stands, see
 | `GetMemberDocumentsAsync(memberId, ct)` | `Task<object?>` | Member |
 | `ArchiveMemberAsync(memberId, ct)` | `Task<bool>` | Admin |
 | `RestoreMemberAsync(memberId, ct)` | `Task<bool>` | Admin |
-| `ReactivateMemberAsync(memberId, ct)` | `Task<bool>` | Admin |
+| `ReactivateMemberAsync(memberId, adminId, reason, ct)` | `Task<bool>` | Admin |
 | `GetAllMembersAsync(page, pageSize, search, status, category, type, includeArchived, isSuperAdmin, ct)` | `Task<object>` | Admin |
 | `AdminUpdateMemberAsync(id, dto, adminId, isPrivilegedCaller, ct)` | `Task<bool>` | Admin |
 | `RejectMemberAsync(id, adminId, reason, ct)` | `Task<bool>` | Admin |
@@ -556,7 +556,6 @@ not block a build yet). For the full mechanism and where it stands, see
 |---|---|
 | `GetMemberPaymentHistoryAsync(memberId, ct)` | `IEnumerable<PaymentHistoryDto>` |
 | `RecordPaymentAsync(dto, ct)` | `PaymentHistoryDto` |
-| `UpdatePaymentStatusAsync(paymentId, status, notes, ct)` | `bool` |
 | `GetMemberMembershipHistoryAsync(memberId, ct)` | `IEnumerable<MembershipHistoryDto>` |
 | `RecordMembershipChangeAsync(memberId, from, to, adminId, reason, ct)` | `Task` |
 | `GetMemberDuesAsync(memberId, ct)` | `IEnumerable<MembershipDueDto>` |
@@ -583,8 +582,7 @@ not block a build yet). For the full mechanism and where it stands, see
 | `GetRecordsAsync(page, size, year, search, type, ct)` | `object` |
 | `GetAllRecordsForExportAsync(year, ct)` | `IEnumerable<FinancialRecord>` |
 | `AddRecordAsync(record, ct)` | `FinancialRecord` |
-| `UpdateRecordAsync(record, ct)` | `FinancialRecord` |
-| `DeleteRecordAsync(id, ct)` | `bool` |
+| `ReverseRecordAsync(id, reason, adminId, ct)` | `LedgerReversalResult` |
 | `GetSummaryAsync(year, ct)` | `LedgerSummaryDto` |
 | `ExportRecordsAsync(year, ct)` | `byte[]` |
 
@@ -610,7 +608,11 @@ not block a build yet). For the full mechanism and where it stands, see
 | `GetConstitutionHistoryAsync(ct)` | `IEnumerable<Constitution>` |
 | `CreateConstitutionVersionAsync(version, content, summary, ct)` | `bool` |
 | `ActivateConstitutionAsync(id, ct)` | `bool` |
-| `VoteOnConstitutionAsync(id, memberId, isFor, comments, ct)` | `bool` |
+| `VoteOnConstitutionAsync(id, memberId, isFor, comments, ct)` | `AmendmentVoteOutcome` |
+| `OpenAmendmentAsync(request, ct)` | `AmendmentProposalDto` |
+| `GetAmendmentsAsync(ct)` | `IReadOnlyList<AmendmentProposalDto>` |
+| `GetAmendmentTallyAsync(id, ct)` | `AmendmentTallyDto?` |
+| `GetQuorumAsync(periodId, ct)` | `QuorumDto?` |
 
 ---
 

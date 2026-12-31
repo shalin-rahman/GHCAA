@@ -88,7 +88,7 @@ void main() {
   group('Major Functionalities Tests (Mobile)', () {
     
     group('Authentication Flow', () {
-      test('Successful Login returns null and saves tokens', () async {
+      test('FR-48: Successful Login returns null and saves tokens', () async {
         final storage = FakeStorage();
         final dio = FakeDio(
           onPost: (path, data) async {
@@ -137,7 +137,7 @@ void main() {
     });
 
     group('Networking & Events Flow', () {
-       test('Fetching upcoming events returns mapped list', () async {
+       test('FR-48: Fetching upcoming events returns mapped list', () async {
         final dio = FakeDio(
           onGet: (path) async {
             if (path == '/events') {

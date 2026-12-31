@@ -53,6 +53,19 @@ namespace GHCAA.API.Extensions
                     });
                 });
 
+                // The routes that take a password or a social token, kept apart from the other auth routes.
+                options.AddPolicy<string>(RateLimitPolicies.SignIn, httpContext =>
+                {
+                    var ip = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+                    var key = isTestEnv ? "__test__" : ip;
+                    return RateLimitPartition.GetFixedWindowLimiter(key, _ => new FixedWindowRateLimiterOptions
+                    {
+                        Window = TimeSpan.FromMinutes(1),
+                        PermitLimit = isTestEnv ? 500 : 5,
+                        QueueLimit = 0
+                    });
+                });
+
                 // 3c: Refresh policy — keyed per IP, bounded for token replay protection.
                 options.AddPolicy<string>(RateLimitPolicies.Refresh, httpContext =>
                 {

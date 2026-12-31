@@ -306,6 +306,21 @@ describe('AdminElections ballot key', () => {
             expect(component.unfreezeOpenId()).toBeNull();
         });
 
+        it('downloads the roll with every column, blank ones included', () => {
+            const csv = vi.spyOn(ExportUtil, 'toCsv').mockImplementation(() => undefined);
+            electionsMock.getVoterRoll = vi.fn().mockReturnValue(of([{ fullName: 'Asha', isEligible: true, frozenAt: '2026-12-01T06:00:00.000' }]));
+
+            component.downloadRoll(rolled);
+
+            expect(electionsMock.getVoterRoll).toHaveBeenCalledWith(7);
+            const [rows, name] = csv.mock.calls[0];
+            expect(Object.keys(rows[0])).toEqual(['Membership number', 'Name', 'Can vote', 'Reason', 'Frozen on']);
+            expect(rows[0]['Can vote']).toBe('Yes');
+            expect(rows[0]['Frozen on']).toBe('01-12-2026');
+            expect(name).toBe('voter-roll-7');
+            csv.mockRestore();
+        });
+
         it('shows the server message when the unfreeze is refused', () => {
             electionsMock.unfreezeVoterRoll.mockReturnValue(throwError(() => ({ error: { detail: 'The unfreeze window has closed.' } })));
             component.openUnfreeze(rolled);
@@ -654,6 +669,13 @@ describe('AdminElections ballot key', () => {
         it('accepts without a reason when none is given', () => {
             component.scrutinise(nomination, true);
             expect(electionsMock.scrutinise).toHaveBeenCalledWith(41, { accepted: true });
+        });
+
+        it('says what is missing when a reserved position is refused', () => {
+            electionsMock.scrutinise.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409, error: { detail: 'founding-check-missing' } })));
+            component.scrutinise(nomination, true);
+
+            expect(notifyMock.error).toHaveBeenCalledWith(expect.stringContaining('reserved for Founding Members'));
         });
 
         it('reports a failed decision and frees the buttons', () => {

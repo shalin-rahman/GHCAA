@@ -133,6 +133,16 @@ describe('AdminMembers Component', () => {
         expect(component.submitting()).toBe(false);
     });
 
+    it('shows why the server refused an update', () => {
+        adminServiceMock.updateMember = vi.fn().mockReturnValue(throwError(() => ({ error: { detail: 'Give a reason for this status change.' } })));
+        component.selectedMember.set({ id: 7, fullName: 'Test User', mobileNo: '01712345678', email: 't@example.com' });
+
+        component.saveMember();
+
+        expect(notificationServiceMock.error).toHaveBeenCalledWith('Give a reason for this status change.');
+        expect(component.submitting()).toBe(false);
+    });
+
     // The public directory's admin Edit button lands here with ?edit=<id>.
     it('opens the member in edit mode when the edit query param is set', () => {
         adminServiceMock.getMemberById = vi.fn().mockReturnValue(of({ id: 7, fullName: 'Test User' }));

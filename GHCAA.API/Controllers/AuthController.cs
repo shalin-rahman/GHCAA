@@ -39,6 +39,7 @@ namespace GHCAA.API.Controllers
         }
 
         [HttpPost("login")]
+        [EnableRateLimiting(Constants.RateLimitPolicies.SignIn)]
         [AllowAnonymous]
         public async Task<IActionResult> Login([FromBody] LoginDto loginDto, CancellationToken cancellationToken)
         {
@@ -51,6 +52,7 @@ namespace GHCAA.API.Controllers
         }
 
         [HttpPost("google")]
+        [EnableRateLimiting(Constants.RateLimitPolicies.SignIn)]
         [AllowAnonymous]
         public async Task<IActionResult> GoogleLogin([FromBody] SocialLoginRequest request, CancellationToken cancellationToken)
         {
@@ -61,6 +63,7 @@ namespace GHCAA.API.Controllers
         }
 
         [HttpPost("facebook")]
+        [EnableRateLimiting(Constants.RateLimitPolicies.SignIn)]
         [AllowAnonymous]
         public async Task<IActionResult> FacebookLogin([FromBody] SocialLoginRequest request, CancellationToken cancellationToken)
         {
@@ -256,6 +259,7 @@ namespace GHCAA.API.Controllers
         // 95.6: a user with no email on file cannot pass an email step-up, so they re-enter
         // their password instead. Anyone with an email still goes through step-up.
         [HttpPost("authenticator/setup-with-password")]
+        [EnableRateLimiting(Constants.RateLimitPolicies.SignIn)]
         [Authorize]
         public async Task<IActionResult> SetupAuthenticatorWithPassword([FromBody] AuthenticatorPasswordDto dto, [FromServices] IAuthenticatorService authenticatorService, [FromServices] IUserService userService, [FromServices] IActivityService activityService, CancellationToken cancellationToken)
         {

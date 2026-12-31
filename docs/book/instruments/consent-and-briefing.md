@@ -28,7 +28,7 @@ most of them.
 >
 > Do you agree to take part on that basis?
 
-Record the answer as yes or no in the response log. Consent is verbal, as §4.9 states. Do not collect
+Record the answer as yes or no in the response log. Consent is verbal, as §4.8 states. Do not collect
 a signature: a signed form in a small association creates a named record of participation, which is
 more personal data than the study needs.
 

@@ -9,6 +9,7 @@ namespace GHCAA.Infrastructure.Data.Configurations
         public void Configure(EntityTypeBuilder<AmendmentVote> builder)
         {
             builder.HasKey(v => v.Id);
+            builder.Property(v => v.EligibilityBasis).HasMaxLength(200);
 
             builder.HasOne(v => v.Constitution)
                 .WithMany(c => c.Votes)

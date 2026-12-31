@@ -198,6 +198,28 @@ namespace GHCAA.API.Controllers
             }
         }
 
+        // FR-35: puts an amendment to the vote. The text goes live only when it is published.
+        [HttpPost("amendments")]
+        public async Task<IActionResult> OpenAmendment([FromBody] OpenAmendmentRequest request, CancellationToken cancellationToken)
+        {
+            try
+            {
+                return Ok(await _governanceService.OpenAmendmentAsync(request, cancellationToken));
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Problem(detail: ex.Message, statusCode: StatusCodes.Status409Conflict);
+            }
+        }
+
+        [HttpGet("amendments/{id:int}/tally")]
+        public async Task<IActionResult> GetAmendmentTally(int id, CancellationToken cancellationToken)
+            => await _governanceService.GetAmendmentTallyAsync(id, cancellationToken) is { } tally ? Ok(tally) : NotFound();
+
+        [HttpGet("periods/{id:int}/quorum")]
+        public async Task<IActionResult> GetQuorum(int id, CancellationToken cancellationToken)
+            => await _governanceService.GetQuorumAsync(id, cancellationToken) is { } quorum ? Ok(quorum) : NotFound();
+
         // 37.14m: ER-34 handover checklist for a committee term.
         [HttpGet("periods/{id:int}/handover-checks")]
         public async Task<IActionResult> GetHandoverChecks(int id, CancellationToken cancellationToken)

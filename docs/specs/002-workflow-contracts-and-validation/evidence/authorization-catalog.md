@@ -44,22 +44,22 @@ script found 443 routes. That matches the 443 `[Http*]` attributes in the folder
 |---|---|---|
 | Anonymous | 76 | Archive, Auth, Campaigns, Contact, CredentialVerification, ElectionContent, Elections, Events, Financials, Gallery, Gateways, Governance, Health, JobHub, Lookups, Networking, News, OrgConfig, PaymentConfig, Registration, Scholarships, SiteContent, Theme, Unsubscribe |
 | Anonymous + in-body Admin or SuperAdmin | 1 | News |
-| Authenticated | 81 | Activity, Assistant, Auth, Campaigns, ElectionAppointments, ElectionPersonasRead, Elections, Events, FamilyLink, Financials, Forum, Governance, MemberCommunications, Mentorship, Messaging, Networking, News, Notification, PendingApprovals, Poll, Profile |
+| Authenticated | 82 | Activity, Assistant, Auth, Campaigns, ElectionAppointments, ElectionPersonasRead, Elections, Events, FamilyLink, Financials, Forum, Governance, MemberCommunications, Mentorship, Messaging, Networking, News, Notification, PendingApprovals, Poll, Profile |
 | Authenticated + in-body Admin | 1 | Events |
 | Authenticated + in-body Admin or SuperAdmin | 10 | Archive, FamilyLink, Financials, JobHub, News, SecureFiles |
 | Authenticated + in-body SuperAdmin | 5 | Events, Financials, Forum |
 | Authenticated + step-up | 5 | Auth, ElectionAppointments, Elections |
 | MemberOnly | 6 | Gallery, Scholarships |
 | MemberOnly + in-body Admin or SuperAdmin | 1 | Gallery |
-| ElectionStaff | 8 | ElectionAppointments, Elections |
+| ElectionStaff | 9 | ElectionAppointments, Elections |
 | ElectionStaff + step-up | 39 | AdminElections, ElectionAppointments, Elections |
-| AdminOnly | 153 | Activity, Admin, AdminGovernance, AdminPoll, AdminSocialAuth, Archive, Campaigns, Communication, ElectionContent, Elections, Events, Financials, Gallery, JobHub, Lookups, MemberImport, Mentorship, News, PendingApprovals, Scholarships, SiteContent, Theme |
+| AdminOnly | 155 | Activity, Admin, AdminGovernance, AdminPoll, AdminSocialAuth, Archive, Campaigns, Communication, ElectionContent, Elections, Events, Financials, Gallery, JobHub, Lookups, MemberImport, Mentorship, News, PendingApprovals, Scholarships, SiteContent, Theme |
 | AdminOnly + in-body SuperAdmin | 4 | Admin |
 | AdminOnly + step-up | 9 | Admin, AdminElections, AdminGovernance, CredentialVerification, Elections |
 | AdminOnly + step-up + in-body SuperAdmin | 1 | Admin |
 | SuperAdminOnly | 17 | Activity, Admin, AdminDevTracker, AdminErrorLogs, ElectionPersonas, FinancialLedger, Financials, OrgConfig, PaymentConfig, Roles |
 | SuperAdminOnly + in-body SuperAdmin | 2 | PaymentConfig |
-| SuperAdminOnly + step-up | 24 | Admin, ElectionPersonas, ElectionRulesUnlock, Elections, FinancialLedger, PaymentConfig, Roles |
+| SuperAdminOnly + step-up | 23 | Admin, ElectionPersonas, ElectionRulesUnlock, Elections, FinancialLedger, PaymentConfig, Roles |
 
 "In-body" means the policy lets the caller in and the method then branches on
 `User.IsInRole(...)`, usually to widen what an Admin can see or do. 25 routes do this.
@@ -69,11 +69,17 @@ Where the policy was set:
 | Policy | On the action | On the controller | Fallback only |
 |---|---|---|---|
 | Anonymous | 77 | 0 | 0 |
-| Authenticated | 24 | 78 | 0 |
+| Authenticated | 24 | 79 | 0 |
 | MemberOnly | 7 | 0 | 0 |
+<<<<<<< HEAD
+| ElectionStaff | 30 | 18 | 0 |
+| AdminOnly | 99 | 67 | 0 |
+| SuperAdminOnly | 15 | 27 | 0 |
+=======
 | ElectionStaff | 29 | 18 | 0 |
 | AdminOnly | 103 | 64 | 0 |
 | SuperAdminOnly | 15 | 28 | 0 |
+>>>>>>> a4ee7f4f9ea4d3778fe3c27dcc7e08e205cd34fb
 
 No route relies on the fallback policy alone. Every action or its controller names its rule.
 
@@ -95,16 +101,16 @@ Base policy: `[AllowAnonymous]`, no sign-in.
 | GET | `/api/Theme/active` | `ThemeController.GetActiveTheme` (line 23) |  |
 | GET | `/api/archive/items/{id:int}` | `ArchiveController.PublicItem` (line 24) |  |
 | GET | `/api/archive/public` | `ArchiveController.PublicCollections` (line 19) |  |
-| POST | `/api/auth/facebook` | `AuthController.FacebookLogin` (line 65) | Auth |
-| POST | `/api/auth/forgot-password` | `AuthController.ForgotPassword` (line 379) | Auth, PasswordReset |
-| POST | `/api/auth/google` | `AuthController.GoogleLogin` (line 55) | Auth |
-| POST | `/api/auth/login` | `AuthController.Login` (line 43) | Auth |
+| POST | `/api/auth/facebook` | `AuthController.FacebookLogin` (line 68) | Auth, SignIn |
+| POST | `/api/auth/forgot-password` | `AuthController.ForgotPassword` (line 383) | Auth, PasswordReset |
+| POST | `/api/auth/google` | `AuthController.GoogleLogin` (line 57) | Auth, SignIn |
+| POST | `/api/auth/login` | `AuthController.Login` (line 44) | Auth, SignIn |
 | GET | `/api/auth/providers` | `AuthController.GetProviders` (line 35) | Auth |
-| POST | `/api/auth/refresh` | `AuthController.Refresh` (line 77) | Auth, Refresh |
-| POST | `/api/auth/refresh-mobile` | `AuthController.RefreshMobile` (line 111) | Auth, Refresh |
+| POST | `/api/auth/refresh` | `AuthController.Refresh` (line 80) | Auth, Refresh |
+| POST | `/api/auth/refresh-mobile` | `AuthController.RefreshMobile` (line 114) | Auth, Refresh |
 | POST | `/api/auth/register` | `RegistrationController.Register` (line 28) | Registration |
 | POST | `/api/auth/resend-otp` | `RegistrationController.ResendOtp` (line 121) | Registration, Auth |
-| POST | `/api/auth/reset-password` | `AuthController.ResetPassword` (line 389) | Auth |
+| POST | `/api/auth/reset-password` | `AuthController.ResetPassword` (line 393) | Auth |
 | GET | `/api/auth/status/{id:int}` | `RegistrationController.GetStatus` (line 88) | Registration |
 | POST | `/api/auth/verify-email` | `RegistrationController.VerifyEmail` (line 106) | Registration, Auth |
 | GET | `/api/campaigns/public` | `CampaignsController.GetPublicCampaigns` (line 23) |  |
@@ -117,13 +123,22 @@ Base policy: `[AllowAnonymous]`, no sign-in.
 | GET | `/api/election-content/{kind}/{key}` | `ElectionContentController.GetPublishedByKey` (line 36) |  |
 | GET | `/api/elections/current` | `ElectionsController.GetCurrent` (line 138) |  |
 | GET | `/api/elections/latest-declared` | `ElectionsController.GetLatestDeclared` (line 145) |  |
+<<<<<<< HEAD
+| GET | `/api/elections/print-records/{printId:guid}/verification` | `ElectionsController.VerifyPrint` (line 683) | PrintVerification |
+=======
 | GET | `/api/elections/print-records/{printId:guid}/verification` | `ElectionsController.VerifyPrint` (line 674) | PrintVerification |
+>>>>>>> a4ee7f4f9ea4d3778fe3c27dcc7e08e205cd34fb
 | GET | `/api/elections/{id:int}` | `ElectionsController.Get` (line 52) |  |
 | GET | `/api/elections/{id:int}/audit/verify` | `ElectionsController.VerifyAudit` (line 110) |  |
 | GET | `/api/elections/{id:int}/board` | `ElectionsController.Board` (line 63) |  |
 | GET | `/api/elections/{id:int}/candidate-list` | `ElectionsController.CandidateList` (line 70) |  |
+<<<<<<< HEAD
+| GET | `/api/elections/{id:int}/documents/{formCode}/verification` | `ElectionsController.VerifyDocument` (line 727) | CredentialVerification |
+| GET | `/api/elections/{id:int}/nominations` | `ElectionsController.Nominations` (line 264) |  |
+=======
 | GET | `/api/elections/{id:int}/documents/{formCode}/verification` | `ElectionsController.VerifyDocument` (line 718) | CredentialVerification |
 | GET | `/api/elections/{id:int}/nominations` | `ElectionsController.Nominations` (line 255) |  |
+>>>>>>> a4ee7f4f9ea4d3778fe3c27dcc7e08e205cd34fb
 | GET | `/api/elections/{id:int}/opened-ballots` | `ElectionsController.OpenedBallots` (line 100) |  |
 | GET | `/api/elections/{id:int}/results` | `ElectionsController.Results` (line 89) |  |
 | GET | `/api/elections/{id:int}/tracking-codes` | `ElectionsController.TrackingCodes` (line 128) |  |
@@ -140,12 +155,12 @@ Base policy: `[AllowAnonymous]`, no sign-in.
 | POST | `/api/gateways/callback/sslcommerz` | `GatewaysController.SSLCommerzCallback` (line 188) |  |
 | POST | `/api/gateways/initiate` | `GatewaysController.InitiatePayment` (line 50) |  |
 | POST | `/api/gateways/webhook/{gateway}` | `GatewaysController.GatewayWebhook` (line 272) |  |
-| GET | `/api/governance/constitution` | `GovernanceController.GetCurrentConstitution` (line 53) |  |
-| GET | `/api/governance/constitution/history` | `GovernanceController.GetConstitutionHistory` (line 62) |  |
-| GET | `/api/governance/current` | `GovernanceController.GetCurrentEC` (line 26) |  |
-| GET | `/api/governance/ec/current` | `GovernanceController.GetCurrentEC` (line 26) |  |
-| GET | `/api/governance/ec/history` | `GovernanceController.GetECHistory` (line 44) |  |
-| GET | `/api/governance/positions` | `GovernanceController.GetPositions` (line 38) |  |
+| GET | `/api/governance/constitution` | `GovernanceController.GetCurrentConstitution` (line 54) |  |
+| GET | `/api/governance/constitution/history` | `GovernanceController.GetConstitutionHistory` (line 63) |  |
+| GET | `/api/governance/current` | `GovernanceController.GetCurrentEC` (line 27) |  |
+| GET | `/api/governance/ec/current` | `GovernanceController.GetCurrentEC` (line 27) |  |
+| GET | `/api/governance/ec/history` | `GovernanceController.GetECHistory` (line 45) |  |
+| GET | `/api/governance/positions` | `GovernanceController.GetPositions` (line 39) |  |
 | GET | `/api/jobs` | `JobHubController.GetActiveJobs` (line 26) |  |
 | GET | `/api/jobs/{id}` | `JobHubController.GetJob` (line 69) |  |
 | GET | `/api/lookups` | `LookupsController.GetAllLookups` (line 35) |  |
@@ -193,23 +208,23 @@ Base policy: any signed-in user (`[Authorize]` or the fallback policy).
 | POST | `/api/Forum/topics/{topicId}/posts` | `ForumController.CreatePost` (line 70) |  |
 | GET | `/api/activity/me` | `ActivityController.GetMyActivity` (line 22) |  |
 | POST | `/api/assistant/ask` | `AssistantController.Ask` (line 20) |  |
-| POST | `/api/auth/admin/step-up/request` | `AuthController.RequestStepUp` (line 172) | Auth |
-| POST | `/api/auth/admin/step-up/verify` | `AuthController.VerifyStepUp` (line 195) | Auth |
-| GET | `/api/auth/authenticator` | `AuthController.GetAuthenticator` (line 235) | Auth |
-| POST | `/api/auth/authenticator/confirm` | `AuthController.ConfirmAuthenticator` (line 293) | Auth |
-| POST | `/api/auth/authenticator/setup-with-password` | `AuthController.SetupAuthenticatorWithPassword` (line 260) | Auth |
-| POST | `/api/auth/logout` | `AuthController.Logout` (line 155) |  |
-| GET | `/api/auth/me` | `AuthController.Me` (line 132) |  |
-| POST | `/api/auth/step-up/request` | `AuthController.RequestStepUp` (line 172) | Auth |
-| POST | `/api/auth/step-up/verify` | `AuthController.VerifyStepUp` (line 195) | Auth |
+| POST | `/api/auth/admin/step-up/request` | `AuthController.RequestStepUp` (line 175) | Auth |
+| POST | `/api/auth/admin/step-up/verify` | `AuthController.VerifyStepUp` (line 198) | Auth |
+| GET | `/api/auth/authenticator` | `AuthController.GetAuthenticator` (line 238) | Auth |
+| POST | `/api/auth/authenticator/confirm` | `AuthController.ConfirmAuthenticator` (line 297) | Auth |
+| POST | `/api/auth/authenticator/setup-with-password` | `AuthController.SetupAuthenticatorWithPassword` (line 264) | Auth, SignIn |
+| POST | `/api/auth/logout` | `AuthController.Logout` (line 158) |  |
+| GET | `/api/auth/me` | `AuthController.Me` (line 135) |  |
+| POST | `/api/auth/step-up/request` | `AuthController.RequestStepUp` (line 175) | Auth |
+| POST | `/api/auth/step-up/verify` | `AuthController.VerifyStepUp` (line 198) | Auth |
 | GET | `/api/campaigns/my-pledges` | `CampaignsController.GetMyPledges` (line 72) |  |
 | GET | `/api/communications/me` | `MemberCommunicationsController.GetMine` (line 14) |  |
 | GET | `/api/election-personas` | `ElectionPersonasReadController.List` (line 76) |  |
-| POST | `/api/elections/nominations/{nominationId:int}/withdraw` | `ElectionsController.Withdraw` (line 388) |  |
+| POST | `/api/elections/nominations/{nominationId:int}/withdraw` | `ElectionsController.Withdraw` (line 397) |  |
 | GET | `/api/elections/{id:int}/ballot` | `ElectionsController.Ballot` (line 78) |  |
-| POST | `/api/elections/{id:int}/nominations` | `ElectionsController.Nominate` (line 260) |  |
-| POST | `/api/elections/{id:int}/nominations/{nominationId:int}/photo` | `ElectionsController.UploadNominationPhoto` (line 334) |  |
-| GET | `/api/elections/{id:int}/seats` | `ElectionsController.Seats` (line 246) |  |
+| POST | `/api/elections/{id:int}/nominations` | `ElectionsController.Nominate` (line 269) |  |
+| POST | `/api/elections/{id:int}/nominations/{nominationId:int}/photo` | `ElectionsController.UploadNominationPhoto` (line 343) |  |
+| GET | `/api/elections/{id:int}/seats` | `ElectionsController.Seats` (line 255) |  |
 | POST | `/api/events/registrations/{id:int}/cancel` | `EventsController.CancelRegistration` (line 174) |  |
 | GET | `/api/family-links/my-family` | `FamilyLinkController.GetFamily` (line 96) |  |
 | GET | `/api/family-links/received` | `FamilyLinkController.GetReceived` (line 85) |  |
@@ -220,10 +235,11 @@ Base policy: any signed-in user (`[Authorize]` or the fallback policy).
 | GET | `/api/family-links/sent` | `FamilyLinkController.GetSent` (line 76) |  |
 | POST | `/api/family-links/{requestId}/cancel` | `FamilyLinkController.Cancel` (line 66) |  |
 | POST | `/api/financials/record-payment` | `FinancialsController.RecordPayment` (line 50) |  |
-| GET | `/api/financials/saved-methods` | `FinancialsController.GetSavedPaymentMethods` (line 275) |  |
-| POST | `/api/financials/saved-methods` | `FinancialsController.AddSavedPaymentMethod` (line 285) |  |
-| DELETE | `/api/financials/saved-methods/{id}` | `FinancialsController.DeleteSavedPaymentMethod` (line 295) |  |
-| POST | `/api/governance/constitution/{id:int}/vote` | `GovernanceController.VoteOnAmendment` (line 69) |  |
+| GET | `/api/financials/saved-methods` | `FinancialsController.GetSavedPaymentMethods` (line 268) |  |
+| POST | `/api/financials/saved-methods` | `FinancialsController.AddSavedPaymentMethod` (line 278) |  |
+| DELETE | `/api/financials/saved-methods/{id}` | `FinancialsController.DeleteSavedPaymentMethod` (line 288) |  |
+| GET | `/api/governance/amendments` | `GovernanceController.GetAmendments` (line 70) |  |
+| POST | `/api/governance/constitution/{id:int}/vote` | `GovernanceController.VoteOnAmendment` (line 74) |  |
 | GET | `/api/me/election-appointments` | `ElectionAppointmentsController.Mine` (line 52) |  |
 | POST | `/api/me/election-appointments/{id:int}/decline` | `ElectionAppointmentsController.Decline` (line 73) |  |
 | GET | `/api/members/family` | `FamilyLinkController.GetFamily` (line 96) |  |
@@ -281,8 +297,8 @@ Base policy: any signed-in user (`[Authorize]` or the fallback policy).
 |---|---|---|---|
 | POST | `/api/archive/items` | `ArchiveController.CreateItem` (line 63) |  |
 | GET | `/api/family-links/{memberId}/family` | `FamilyLinkController.GetPublicFamily` (line 105) |  |
-| GET | `/api/financials/membership-history/{memberId}` | `FinancialsController.GetMembershipHistory` (line 240) |  |
-| GET | `/api/financials/receipt/{paymentId}` | `FinancialsController.DownloadReceipt` (line 133) |  |
+| GET | `/api/financials/membership-history/{memberId}` | `FinancialsController.GetMembershipHistory` (line 233) |  |
+| GET | `/api/financials/receipt/{paymentId}` | `FinancialsController.DownloadReceipt` (line 126) |  |
 | POST | `/api/jobs` | `JobHubController.PostJob` (line 37) |  |
 | PATCH | `/api/jobs/deactivate/{id}` | `JobHubController.DeactivateJob` (line 78) |  |
 | DELETE | `/api/jobs/{id}` | `JobHubController.DeactivateJob` (line 78) |  |
@@ -299,7 +315,7 @@ Base policy: any signed-in user (`[Authorize]` or the fallback policy).
 | DELETE | `/api/Forum/posts/{postId}` | `ForumController.DeletePost` (line 106) |  |
 | DELETE | `/api/Forum/topics/{topicId}` | `ForumController.DeleteTopic` (line 94) |  |
 | GET | `/api/events/my-registrations` | `EventsController.GetMyRegistrations` (line 130) |  |
-| GET | `/api/financials/my-dues` | `FinancialsController.GetMyDues` (line 156) |  |
+| GET | `/api/financials/my-dues` | `FinancialsController.GetMyDues` (line 149) |  |
 | GET | `/api/financials/my-history` | `FinancialsController.GetMyPaymentHistory` (line 33) |  |
 
 ### 3.7 Authenticated + step-up
@@ -308,10 +324,10 @@ Base policy: any signed-in user (`[Authorize]` or the fallback policy).
 
 | Verb | Path | Action | Rate limit |
 |---|---|---|---|
-| DELETE | `/api/auth/authenticator` | `AuthController.RemoveAuthenticator` (line 321) | Auth |
-| POST | `/api/auth/authenticator/recovery-codes` | `AuthController.RegenerateRecoveryCodes` (line 307) | Auth |
-| POST | `/api/auth/authenticator/setup` | `AuthController.SetupAuthenticator` (line 247) | Auth |
-| POST | `/api/elections/{id:int}/vote` | `ElectionsController.Vote` (line 402) |  |
+| DELETE | `/api/auth/authenticator` | `AuthController.RemoveAuthenticator` (line 325) | Auth |
+| POST | `/api/auth/authenticator/recovery-codes` | `AuthController.RegenerateRecoveryCodes` (line 311) | Auth |
+| POST | `/api/auth/authenticator/setup` | `AuthController.SetupAuthenticator` (line 250) | Auth |
+| POST | `/api/elections/{id:int}/vote` | `ElectionsController.Vote` (line 411) |  |
 | POST | `/api/me/election-appointments/{id:int}/accept` | `ElectionAppointmentsController.Accept` (line 62) |  |
 
 ### 3.8 MemberOnly
@@ -343,12 +359,21 @@ Base policy: `ElectionStaff`: SuperAdmin, Admin or ElectionOfficial.
 |---|---|---|---|
 | GET | `/api/elections/{id:int}/appointments` | `ElectionAppointmentsController.List` (line 18) |  |
 | GET | `/api/elections/{id:int}/audit` | `ElectionsController.Audit` (line 122) |  |
+<<<<<<< HEAD
+| GET | `/api/elections/{id:int}/conflicts` | `ElectionsController.Conflicts` (line 335) |  |
+| POST | `/api/elections/{id:int}/conflicts` | `ElectionsController.DeclareConflict` (line 315) |  |
+| GET | `/api/elections/{id:int}/documents/{formCode}` | `ElectionsController.Document` (line 658) |  |
+| GET | `/api/elections/{id:int}/key-copies` | `ElectionsController.KeyCopies` (line 598) |  |
+| GET | `/api/elections/{id:int}/print-records` | `ElectionsController.ListPrints` (line 691) |  |
+=======
 | GET | `/api/elections/{id:int}/conflicts` | `ElectionsController.Conflicts` (line 326) |  |
 | POST | `/api/elections/{id:int}/conflicts` | `ElectionsController.DeclareConflict` (line 306) |  |
 | GET | `/api/elections/{id:int}/documents/{formCode}` | `ElectionsController.Document` (line 649) |  |
 | GET | `/api/elections/{id:int}/key-copies` | `ElectionsController.KeyCopies` (line 589) |  |
 | GET | `/api/elections/{id:int}/print-records` | `ElectionsController.ListPrints` (line 682) |  |
+>>>>>>> a4ee7f4f9ea4d3778fe3c27dcc7e08e205cd34fb
 | GET | `/api/elections/{id:int}/readiness` | `ElectionsController.Readiness` (line 174) |  |
+| GET | `/api/elections/{id:int}/voter-roll` | `ElectionsController.GetVoterRoll` (line 249) |  |
 
 ### 3.11 ElectionStaff + step-up
 
@@ -357,6 +382,42 @@ Base policy: `ElectionStaff`: SuperAdmin, Admin or ElectionOfficial.
 | Verb | Path | Action | Rate limit |
 |---|---|---|---|
 | GET | `/api/admin/elections` | `AdminElectionsController.List` (line 22) |  |
+<<<<<<< HEAD
+| POST | `/api/admin/elections/{id:int}/ballot-key` | `AdminElectionsController.SetBallotKey` (line 155) |  |
+| POST | `/api/admin/elections/{id:int}/candidates` | `AdminElectionsController.AddCandidate` (line 208) |  |
+| DELETE | `/api/admin/elections/{id:int}/candidates/{candidateId:int}` | `AdminElectionsController.RemoveCandidate` (line 229) |  |
+| POST | `/api/admin/elections/{id:int}/close` | `AdminElectionsController.Close` (line 191) |  |
+| POST | `/api/admin/elections/{id:int}/declare-uncontested` | `AdminElectionsController.DeclareUncontested` (line 104) |  |
+| PUT | `/api/admin/elections/{id:int}/form-details` | `AdminElectionsController.UpdateFormDetails` (line 246) |  |
+| GET | `/api/admin/elections/{id:int}/nominations` | `AdminElectionsController.Nominations` (line 258) |  |
+| PUT | `/api/admin/elections/{id:int}/nominations/{nominationId:int}/consent` | `AdminElectionsController.RecordConsent` (line 264) |  |
+| GET | `/api/admin/elections/{id:int}/nominations/{nominationId:int}/scrutiny-checks` | `AdminElectionsController.GetScrutinyChecks` (line 277) |  |
+| PUT | `/api/admin/elections/{id:int}/nominations/{nominationId:int}/scrutiny-checks` | `AdminElectionsController.SetScrutinyCheck` (line 282) |  |
+| POST | `/api/admin/elections/{id:int}/polling-extension` | `AdminElectionsController.ExtendPolling` (line 132) |  |
+| POST | `/api/admin/elections/{id:int}/publish` | `AdminElectionsController.Publish` (line 98) |  |
+| GET | `/api/admin/elections/{id:int}/recounts` | `AdminElectionsController.ListRecounts` (line 295) |  |
+| POST | `/api/admin/elections/{id:int}/recounts` | `AdminElectionsController.RecordRecount` (line 300) |  |
+| PUT | `/api/admin/elections/{id:int}/recounts/{recountId:int}/decision` | `AdminElectionsController.DecideRecount` (line 310) |  |
+| PUT | `/api/admin/elections/{id:int}/recounts/{recountId:int}/figures` | `AdminElectionsController.RecordRecountFigures` (line 321) |  |
+| POST | `/api/admin/elections/{id:int}/seats/{seatId:int}/reopen-nominations` | `AdminElectionsController.ReopenNominations` (line 178) |  |
+| POST | `/api/elections/appointments/{id:int}/revoke` | `ElectionAppointmentsController.Revoke` (line 42) |  |
+| POST | `/api/elections/approvals/{approvalId:int}/approve` | `ElectionsController.Approve` (line 606) |  |
+| POST | `/api/elections/approvals/{approvalId:int}/reject` | `ElectionsController.Reject` (line 646) |  |
+| POST | `/api/elections/nominations/{nominationId:int}/photo/approve` | `ElectionsController.ApproveNominationPhoto` (line 370) |  |
+| POST | `/api/elections/nominations/{nominationId:int}/photo/reject` | `ElectionsController.RejectNominationPhoto` (line 378) |  |
+| POST | `/api/elections/nominations/{nominationId:int}/scrutiny` | `ElectionsController.Scrutinise` (line 293) |  |
+| POST | `/api/elections/{id:int}/appointments` | `ElectionAppointmentsController.Appoint` (line 30) |  |
+| GET | `/api/elections/{id:int}/approvals` | `ElectionsController.Approvals` (line 548) |  |
+| POST | `/api/elections/{id:int}/count` | `ElectionsController.Count` (line 445) |  |
+| POST | `/api/elections/{id:int}/declare` | `ElectionsController.Declare` (line 519) |  |
+| POST | `/api/elections/{id:int}/key-copy/confirm` | `ElectionsController.ConfirmKeyCopy` (line 580) |  |
+| POST | `/api/elections/{id:int}/key-destroyed` | `ElectionsController.KeyDestroyed` (line 562) |  |
+| GET | `/api/elections/{id:int}/paper-count` | `ElectionsController.PaperCount` (line 474) |  |
+| POST | `/api/elections/{id:int}/paper-count` | `ElectionsController.RecordPaperCount` (line 482) |  |
+| POST | `/api/elections/{id:int}/paper-count/approve` | `ElectionsController.ApprovePaperCount` (line 495) |  |
+| POST | `/api/elections/{id:int}/phase` | `ElectionsController.SetPhase` (line 154) |  |
+| POST | `/api/elections/{id:int}/print-records/{printId:guid}/revoke` | `ElectionsController.RevokePrint` (line 699) |  |
+=======
 | POST | `/api/admin/elections/{id:int}/ballot-key` | `AdminElectionsController.SetBallotKey` (line 185) |  |
 | POST | `/api/admin/elections/{id:int}/candidates` | `AdminElectionsController.AddCandidate` (line 238) |  |
 | DELETE | `/api/admin/elections/{id:int}/candidates/{candidateId:int}` | `AdminElectionsController.RemoveCandidate` (line 259) |  |
@@ -391,6 +452,7 @@ Base policy: `ElectionStaff`: SuperAdmin, Admin or ElectionOfficial.
 | POST | `/api/elections/{id:int}/paper-count/approve` | `ElectionsController.ApprovePaperCount` (line 486) |  |
 | POST | `/api/elections/{id:int}/phase` | `ElectionsController.SetPhase` (line 154) |  |
 | POST | `/api/elections/{id:int}/print-records/{printId:guid}/revoke` | `ElectionsController.RevokePrint` (line 690) |  |
+>>>>>>> a4ee7f4f9ea4d3778fe3c27dcc7e08e205cd34fb
 | POST | `/api/elections/{id:int}/readiness/attest` | `ElectionsController.AttestReadiness` (line 182) |  |
 | POST | `/api/elections/{id:int}/seats` | `ElectionsController.AddSeat` (line 201) |  |
 | POST | `/api/elections/{id:int}/voter-roll/freeze` | `ElectionsController.FreezeRoll` (line 218) |  |
@@ -418,14 +480,17 @@ Base policy: `AdminOnly`: SuperAdmin or Admin.
 | POST | `/api/admin/comm/templates` | `CommunicationController.CreateTemplate` (line 55) |  |
 | DELETE | `/api/admin/comm/templates/{id}` | `CommunicationController.DeleteTemplate` (line 62) |  |
 | PUT | `/api/admin/comm/templates/{id}` | `CommunicationController.UpdateTemplate` (line 47) |  |
-| GET | `/api/admin/contact-messages` | `AdminController.GetContactMessages` (line 332) |  |
-| DELETE | `/api/admin/contact-messages/{id}` | `AdminController.DeleteContactMessage` (line 347) |  |
-| POST | `/api/admin/contact-messages/{id}/read` | `AdminController.MarkMessageAsRead` (line 339) |  |
+| GET | `/api/admin/contact-messages` | `AdminController.GetContactMessages` (line 334) |  |
+| DELETE | `/api/admin/contact-messages/{id}` | `AdminController.DeleteContactMessage` (line 349) |  |
+| POST | `/api/admin/contact-messages/{id}/read` | `AdminController.MarkMessageAsRead` (line 341) |  |
+| POST | `/api/admin/governance/amendments` | `AdminGovernanceController.OpenAmendment` (line 203) |  |
+| GET | `/api/admin/governance/amendments/{id:int}/tally` | `AdminGovernanceController.GetAmendmentTally` (line 216) |  |
 | POST | `/api/admin/governance/members/{ecMemberId}/end-term` | `AdminGovernanceController.EndTerm` (line 107) |  |
 | GET | `/api/admin/governance/periods` | `AdminGovernanceController.GetPeriods` (line 25) |  |
 | POST | `/api/admin/governance/periods` | `AdminGovernanceController.CreatePeriod` (line 32) |  |
-| GET | `/api/admin/governance/periods/{id:int}/handover-checks` | `AdminGovernanceController.GetHandoverChecks` (line 203) |  |
-| PUT | `/api/admin/governance/periods/{id:int}/handover-checks` | `AdminGovernanceController.SetHandoverCheck` (line 207) |  |
+| GET | `/api/admin/governance/periods/{id:int}/handover-checks` | `AdminGovernanceController.GetHandoverChecks` (line 225) |  |
+| PUT | `/api/admin/governance/periods/{id:int}/handover-checks` | `AdminGovernanceController.SetHandoverCheck` (line 229) |  |
+| GET | `/api/admin/governance/periods/{id:int}/quorum` | `AdminGovernanceController.GetQuorum` (line 220) |  |
 | PUT | `/api/admin/governance/periods/{id}` | `AdminGovernanceController.UpdatePeriod` (line 46) |  |
 | POST | `/api/admin/governance/periods/{id}/activate` | `AdminGovernanceController.ActivatePeriod` (line 61) |  |
 | GET | `/api/admin/governance/periods/{id}/members` | `AdminGovernanceController.GetCommitteeMembers` (line 76) |  |
@@ -443,18 +508,18 @@ Base policy: `AdminOnly`: SuperAdmin or Admin.
 | GET | `/api/admin/members/import/export` | `MemberImportController.Export` (line 90) |  |
 | POST | `/api/admin/members/import/preview` | `MemberImportController.Preview` (line 26) |  |
 | POST | `/api/admin/members/{id}/approve` | `AdminController.ApproveMember` (line 91) |  |
-| GET | `/api/admin/members/{id}/certificate` | `AdminController.GetMemberCertificate` (line 318) |  |
-| GET | `/api/admin/members/{id}/certificate/pdf` | `AdminController.GetMemberCertificatePdf` (line 325) |  |
+| GET | `/api/admin/members/{id}/certificate` | `AdminController.GetMemberCertificate` (line 320) |  |
+| GET | `/api/admin/members/{id}/certificate/pdf` | `AdminController.GetMemberCertificatePdf` (line 327) |  |
 | GET | `/api/admin/members/{id}/credentials` | `AdminController.GetCredentials` (line 84) |  |
 | GET | `/api/admin/members/{id}/documents` | `AdminController.GetDocuments` (line 76) |  |
-| PATCH | `/api/admin/members/{id}/documents` | `AdminController.UpdateMemberDocuments` (line 243) |  |
-| GET | `/api/admin/members/{id}/id-card` | `AdminController.GetMemberIDCard` (line 279) |  |
-| GET | `/api/admin/members/{id}/id-card/pdf` | `AdminController.GetMemberIDCardPdf` (line 286) |  |
-| POST | `/api/admin/members/{id}/photo` | `AdminController.UpdateMemberPhoto` (line 223) |  |
+| PATCH | `/api/admin/members/{id}/documents` | `AdminController.UpdateMemberDocuments` (line 245) |  |
+| GET | `/api/admin/members/{id}/id-card` | `AdminController.GetMemberIDCard` (line 281) |  |
+| GET | `/api/admin/members/{id}/id-card/pdf` | `AdminController.GetMemberIDCardPdf` (line 288) |  |
+| POST | `/api/admin/members/{id}/photo` | `AdminController.UpdateMemberPhoto` (line 225) |  |
 | POST | `/api/admin/members/{id}/reactivate` | `AdminController.ReactivateMember` (line 182) |  |
 | POST | `/api/admin/members/{id}/reject` | `AdminController.RejectMember` (line 135) |  |
 | POST | `/api/admin/members/{id}/revert-approval` | `AdminController.RevertMemberApproval` (line 118) |  |
-| POST | `/api/admin/members/{id}/signature` | `AdminController.UpdateMemberSignature` (line 233) |  |
+| POST | `/api/admin/members/{id}/signature` | `AdminController.UpdateMemberSignature` (line 235) |  |
 | GET | `/api/admin/polls` | `AdminPollController.GetAllPolls` (line 32) |  |
 | POST | `/api/admin/polls` | `AdminPollController.CreatePoll` (line 39) |  |
 | PUT | `/api/admin/polls/{id:int}/comments` | `AdminPollController.SetAllowComments` (line 62) |  |
@@ -483,7 +548,11 @@ Base policy: `AdminOnly`: SuperAdmin or Admin.
 | GET | `/api/election-content/admin` | `ElectionContentController.GetAll` (line 44) |  |
 | GET | `/api/election-content/admin/{id:int}` | `ElectionContentController.GetById` (line 51) |  |
 | PUT | `/api/election-content/{id:int}` | `ElectionContentController.Update` (line 70) |  |
+<<<<<<< HEAD
+| GET | `/api/elections/forms/{code}/blank` | `ElectionsController.BlankForm` (line 714) |  |
+=======
 | GET | `/api/elections/forms/{code}/blank` | `ElectionsController.BlankForm` (line 705) |  |
+>>>>>>> a4ee7f4f9ea4d3778fe3c27dcc7e08e205cd34fb
 | POST | `/api/events/admin` | `EventsController.CreateEvent` (line 202) |  |
 | GET | `/api/events/admin/all` | `EventsController.GetAllEventsForAdmin` (line 194) |  |
 | POST | `/api/events/admin/approve-registration` | `EventsController.ApproveRegistration` (line 258) |  |
@@ -501,13 +570,12 @@ Base policy: `AdminOnly`: SuperAdmin or Admin.
 | DELETE | `/api/events/admin/{id}` | `EventsController.DeleteEvent` (line 219) |  |
 | PUT | `/api/events/admin/{id}` | `EventsController.UpdateEvent` (line 210) |  |
 | POST | `/api/events/admin/{id}/logo` | `EventsController.UploadEventLogo` (line 227) |  |
-| POST | `/api/financials/dues/generate` | `FinancialsController.GenerateAnnualDues` (line 183) |  |
-| GET | `/api/financials/member/{memberId}/history` | `FinancialsController.GetMemberPaymentHistory` (line 268) |  |
-| DELETE | `/api/financials/payment/{id}` | `FinancialsController.DeletePayment` (line 255) |  |
-| GET | `/api/financials/pending` | `FinancialsController.GetPendingPayments` (line 87) |  |
-| PATCH | `/api/financials/update-status/{id}` | `FinancialsController.UpdateStatus` (line 79) |  |
-| POST | `/api/financials/{id:int}/reject` | `FinancialsController.RejectPayment` (line 111) |  |
-| POST | `/api/financials/{id:int}/verify` | `FinancialsController.VerifyPayment` (line 96) |  |
+| POST | `/api/financials/dues/generate` | `FinancialsController.GenerateAnnualDues` (line 176) |  |
+| GET | `/api/financials/member/{memberId}/history` | `FinancialsController.GetMemberPaymentHistory` (line 261) |  |
+| DELETE | `/api/financials/payment/{id}` | `FinancialsController.DeletePayment` (line 248) |  |
+| GET | `/api/financials/pending` | `FinancialsController.GetPendingPayments` (line 79) |  |
+| POST | `/api/financials/{id:int}/reject` | `FinancialsController.RejectPayment` (line 104) |  |
+| POST | `/api/financials/{id:int}/verify` | `FinancialsController.VerifyPayment` (line 88) |  |
 | POST | `/api/gallery/admin` | `GalleryController.CreateGallery` (line 106) |  |
 | GET | `/api/gallery/admin/pending` | `GalleryController.GetPendingApprovals` (line 229) |  |
 | DELETE | `/api/gallery/admin/photos/{photoId}` | `GalleryController.RemovePhoto` (line 154) |  |
@@ -564,7 +632,7 @@ Base policy: `AdminOnly`: SuperAdmin or Admin.
 |---|---|---|---|
 | GET | `/api/admin/members` | `AdminController.GetAllMembers` (line 45) |  |
 | GET | `/api/admin/members/{id}` | `AdminController.GetMemberById` (line 67) |  |
-| PUT | `/api/admin/members/{id}` | `AdminController.UpdateMemberAdmin` (line 190) |  |
+| PUT | `/api/admin/members/{id}` | `AdminController.UpdateMemberAdmin` (line 192) |  |
 | GET | `/api/admin/stats` | `AdminController.GetStats` (line 29) |  |
 
 ### 3.14 AdminOnly + step-up
@@ -574,10 +642,14 @@ Base policy: `AdminOnly`: SuperAdmin or Admin.
 | Verb | Path | Action | Rate limit |
 |---|---|---|---|
 | POST | `/api/admin/elections` | `AdminElectionsController.Create` (line 43) |  |
+<<<<<<< HEAD
+| DELETE | `/api/admin/governance/members/{ecMemberId}/hard-delete` | `AdminGovernanceController.DeleteECMember` (line 250) |  |
+=======
 | GET | `/api/admin/elections/purge-candidates` | `AdminElectionsController.PurgeCandidates` (line 133) |  |
 | POST | `/api/admin/elections/{id:int}/purge` | `AdminElectionsController.Purge` (line 139) |  |
 | GET | `/api/admin/elections/{id:int}/purge-record` | `AdminElectionsController.PurgeRecord` (line 156) |  |
 | DELETE | `/api/admin/governance/members/{ecMemberId}/hard-delete` | `AdminGovernanceController.DeleteECMember` (line 228) |  |
+>>>>>>> a4ee7f4f9ea4d3778fe3c27dcc7e08e205cd34fb
 | POST | `/api/admin/sync-members` | `AdminController.SyncMembers` (line 38) |  |
 | POST | `/api/elections` | `ElectionsController.Create` (line 28) |  |
 | POST | `/api/verify/{shortCode}/reissue` | `CredentialVerificationController.Reissue` (line 53) |  |
@@ -589,7 +661,7 @@ Base policy: `AdminOnly`: SuperAdmin or Admin.
 
 | Verb | Path | Action | Rate limit |
 |---|---|---|---|
-| POST | `/api/admin/members/{id}/reset-password-admin` | `AdminController.ResetPasswordAdmin` (line 294) |  |
+| POST | `/api/admin/members/{id}/reset-password-admin` | `AdminController.ResetPasswordAdmin` (line 296) |  |
 
 ### 3.16 SuperAdminOnly
 
@@ -603,12 +675,12 @@ Base policy: `SuperAdminOnly`: SuperAdmin only.
 | GET | `/api/admin/error-logs` | `AdminErrorLogsController.GetErrorLogs` (line 22) |  |
 | POST | `/api/admin/members/{id}/restore` | `AdminController.RestoreMember` (line 174) |  |
 | PUT | `/api/config` | `OrgConfigController.UpdateConfig` (line 24) |  |
-| GET | `/api/financials/fees/config` | `FinancialsController.GetFeeConfigs` (line 191) |  |
-| POST | `/api/financials/fees/config` | `FinancialsController.AddFeeConfig` (line 199) |  |
-| PUT | `/api/financials/fees/config` | `FinancialsController.UpdateFeeConfig` (line 220) |  |
-| GET | `/api/ledger` | `FinancialLedgerController.GetRecords` (line 23) |  |
-| GET | `/api/ledger/export/csv` | `FinancialLedgerController.ExportCsv` (line 79) |  |
-| GET | `/api/ledger/summary` | `FinancialLedgerController.GetSummary` (line 30) |  |
+| GET | `/api/financials/fees/config` | `FinancialsController.GetFeeConfigs` (line 184) |  |
+| POST | `/api/financials/fees/config` | `FinancialsController.AddFeeConfig` (line 192) |  |
+| PUT | `/api/financials/fees/config` | `FinancialsController.UpdateFeeConfig` (line 213) |  |
+| GET | `/api/ledger` | `FinancialLedgerController.GetRecords` (line 24) |  |
+| GET | `/api/ledger/export/csv` | `FinancialLedgerController.ExportCsv` (line 73) |  |
+| GET | `/api/ledger/summary` | `FinancialLedgerController.GetSummary` (line 31) |  |
 | POST | `/api/payment-config/admin` | `PaymentConfigController.CreateConfig` (line 75) |  |
 | POST | `/api/payment-config/admin/seed-defaults` | `PaymentConfigController.SeedDefaults` (line 157) |  |
 | POST | `/api/payment-config/admin/{id}/toggle` | `PaymentConfigController.ToggleConfig` (line 109) |  |
@@ -639,10 +711,16 @@ Base policy: `SuperAdminOnly`: SuperAdmin only.
 | POST | `/api/admin/elections/rules-unlock/close` | `ElectionRulesUnlockController.Close` (line 50) |  |
 | POST | `/api/admin/members/bulk-archive-inactive` | `AdminController.BulkArchiveInactive` (line 166) |  |
 | DELETE | `/api/admin/members/{id}` | `AdminController.ArchiveMember` (line 156) |  |
+<<<<<<< HEAD
+| POST | `/api/elections/appointments/{appointmentId:int}/emergency-revoke` | `ElectionsController.EmergencyRevoke` (line 633) |  |
+| POST | `/api/ledger` | `FinancialLedgerController.AddRecord` (line 39) |  |
+| POST | `/api/ledger/{id:int}/reverse` | `FinancialLedgerController.ReverseRecord` (line 56) |  |
+=======
 | POST | `/api/elections/appointments/{appointmentId:int}/emergency-revoke` | `ElectionsController.EmergencyRevoke` (line 624) |  |
 | POST | `/api/ledger` | `FinancialLedgerController.AddRecord` (line 38) |  |
 | DELETE | `/api/ledger/{id}` | `FinancialLedgerController.DeleteRecord` (line 69) |  |
 | PUT | `/api/ledger/{id}` | `FinancialLedgerController.UpdateRecord` (line 54) |  |
+>>>>>>> a4ee7f4f9ea4d3778fe3c27dcc7e08e205cd34fb
 | DELETE | `/api/payment-config/admin/{id}` | `PaymentConfigController.DeleteConfig` (line 120) |  |
 | POST | `/api/roles` | `RolesController.CreateRole` (line 86) |  |
 | POST | `/api/roles/assign` | `RolesController.AssignRole` (line 94) |  |

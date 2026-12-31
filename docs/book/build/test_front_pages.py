@@ -110,6 +110,15 @@ class WordTests(unittest.TestCase):
     def test_the_logo_is_on_the_cover(self):
         self.assertEqual(len(self.doc.inline_shapes), 1)
 
+    def test_signature_page_details_line_up_in_a_column_of_their_own(self):
+        import export_docx
+        doc = export_docx.new_document()
+        builder = export_docx.DocxBuilder(doc, tempfile.gettempdir())
+        lines = [l.replace("**PROJECT:** A longer title", "**SUPERVISED BY:** A Name<br>Professor") for l in FRONT]
+        builder.render(build.parse_blocks(lines))
+        self.assertIn("SUPERVISED BY:\tA Name\nProfessor", [p.text for p in doc.paragraphs])
+        self.assertIn("A Name<br>Professor", build.inline("**SUPERVISED BY:** A Name<br>Professor"))
+
     def test_front_headings_start_a_page_in_capitals(self):
         heads = [p for p in self.doc.paragraphs if p.text in ("Signature Page", "Abstract")]
         self.assertEqual(len(heads), 2)

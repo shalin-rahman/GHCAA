@@ -179,9 +179,11 @@ namespace GHCAA.API.Controllers
         }
 
         [HttpPost("members/{id}/reactivate")]
-        public async Task<IActionResult> ReactivateMember(int id, CancellationToken cancellationToken)
+        public async Task<IActionResult> ReactivateMember(int id, [FromBody] ReactivateMemberRequest request, CancellationToken cancellationToken)
         {
-            var success = await _memberService.ReactivateMemberAsync(id, cancellationToken);
+            // The system administrator has no member record, so there may be no member id to record.
+            int? adminId = int.TryParse(this.CurrentMemberIdRaw(), out var parsed) ? parsed : null;
+            var success = await _memberService.ReactivateMemberAsync(id, adminId, request.Reason.Trim(), cancellationToken);
             if (!success) return NotFound();
             return Ok(new { Message = "Member reactivated to Active status successfully" });
         }

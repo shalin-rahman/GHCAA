@@ -17,6 +17,12 @@ namespace GHCAA.Infrastructure.Data.Configurations
             // optionally, RecordType/FinancialCategory on every ledger page load and CSV export.
             builder.HasIndex(r => new { r.Year, r.RecordType, r.FinancialCategory });
 
+            // Both allow many nulls and one row per value, on PostgreSQL and SQLite alike.
+            builder.HasIndex(r => r.PaymentHistoryId).IsUnique();
+            builder.HasIndex(r => r.ReversesRecordId).IsUnique();
+            builder.HasOne<PaymentHistory>().WithMany().HasForeignKey(r => r.PaymentHistoryId).OnDelete(DeleteBehavior.Restrict);
+            builder.HasOne<FinancialRecord>().WithMany().HasForeignKey(r => r.ReversesRecordId).OnDelete(DeleteBehavior.Restrict);
+
             // Deliberately NOT setting Amount's precision here. It reads as an obvious improvement
             // — money should be numeric(18,2) — but the column is currently unconstrained `numeric`
             // with live rows in it, so constraining it silently rounds anything holding more than
@@ -24,9 +30,8 @@ namespace GHCAA.Infrastructure.Data.Configurations
             // change meant to protect financial records would be self-defeating. If it is wanted,
             // it needs its own item, a check for out-of-range values first, and its own migration.
 
-            // 82.16: a soft-deleted ledger row stays in the table as evidence but must not reach a
-            // caller that did not deliberately ask for it. Every existing read of FinancialRecords
-            // keeps working unchanged; only the delete path's meaning changed.
+            // Rows archived before the ledger became append-only stay in the table as evidence but
+            // must not reach a caller that did not deliberately ask for them.
             builder.HasQueryFilter(r => !r.IsArchived);
         }
     }

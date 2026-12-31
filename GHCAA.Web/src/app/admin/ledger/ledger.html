@@ -116,6 +116,7 @@
                     <th>Category</th>
                     <th>Type</th>
                     <th>Amount</th>
+                    <th>Action</th>
                 </tr>
             </thead>
             <tbody>
@@ -130,14 +131,21 @@
                             {{ tr.recordType === 'Income' ? 'Income' : 'Expense' }}
                         </span>
                     </td>
-                    <td [ngClass]="tr.recordType === 'Income' ? 'credit' : 'debit'">
-                        <strong>{{ tr.recordType === 'Expense' ? '-' : '' }}{{ tr.amount | appCurrency }}</strong>
+                    <td [ngClass]="signedAmount(tr) < 0 ? 'debit' : 'credit'">
+                        <strong>{{ signedAmount(tr) | appCurrency }}</strong>
                     </td>
-
+                    <td>
+                        @if (isReversible(tr)) {
+                        <button type="button" class="btn btn-secondary btn-sm" [attr.data-testid]="'reverse-' + tr.id"
+                            (click)="openReverse(tr)">Reverse</button>
+                        } @else {
+                        <span class="text-muted">{{ tr.reversesRecordId ? 'Reversal' : 'Reversed' }}</span>
+                        }
+                    </td>
                 </tr>
                 } @empty {
                 <tr>
-                    <td colspan="6">
+                    <td colspan="7">
                         <div class="empty-state py-12">
                             <span class="text-3xl mb-2 block">💸</span>
                             <p class="text-muted italic">{{ searchQuery() ? 'No records match your search.' : 'No financial records found.' }}</p>
@@ -154,3 +162,27 @@
         }
     </div>
 </div>
+
+@if (reversing(); as r) {
+<div class="modal-overlay" (click)="closeReverse()">
+    <div class="modal-box reveal-top" (click)="$event.stopPropagation()">
+        <app-modal-header title="Reverse ledger entry" (closed)="closeReverse()"></app-modal-header>
+        <div class="modal-body">
+            <p class="mb-4">{{ r.description }}, {{ signedAmount(r) | appCurrency }}. A new entry cancels this one. Neither can be edited or deleted.</p>
+            <div class="reason-box">
+                <label for="reverse-reason">Reason (kept in the ledger)</label>
+                <textarea id="reverse-reason" [ngModel]="reverseReason()" (ngModelChange)="reverseReason.set($event)"
+                    [maxlength]="reasonMax" placeholder="For example: entered twice"></textarea>
+                @if (reverseError()) {
+                <p class="reason-error" role="alert">{{ reverseError() }}</p>
+                }
+            </div>
+        </div>
+        <div class="modal-footer flex justify-between">
+            <button type="button" class="btn btn-secondary" (click)="closeReverse()">Cancel</button>
+            <button type="button" class="btn btn-danger" data-testid="confirm-reverse" (click)="reverse()"
+                [disabled]="!canReverse()">{{ submitting() ? 'Reversing...' : 'Reverse entry' }}</button>
+        </div>
+    </div>
+</div>
+}

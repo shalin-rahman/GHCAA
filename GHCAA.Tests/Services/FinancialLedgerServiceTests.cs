@@ -18,58 +18,9 @@ public class FinancialLedgerServiceTests : TestBase
         // GetSummaryAsync now also reads PaymentHistories (46.5); clear the seed fixture's rows so
         // income totals are deterministic instead of drifting with whatever demo data ships.
         _context.MembershipDues.RemoveRange(_context.MembershipDues);
-        _context.PaymentHistories.RemoveRange(_context.PaymentHistories);
         _context.FinancialRecords.RemoveRange(_context.FinancialRecords);
+        _context.PaymentHistories.RemoveRange(_context.PaymentHistories);
         await _context.SaveChangesAsync();
-    }
-
-    [Test]
-    public async Task UpdateRecordAsync_ShouldUpdateAllFields()
-    {
-        var existing = new FinancialRecord
-        {
-            Year = 2023,
-            RecordType = Enums.FinancialRecordType.Income,
-            FinancialCategory = Enums.FinancialCategory.MembershipFee,
-            Date = new DateTime(2023, 1, 1, 0, 0, 0, DateTimeKind.Utc),
-            Amount = 100,
-            Description = "Old Description",
-            Reference = "OLD-REF"
-        };
-        _context.FinancialRecords.Add(existing);
-        await _context.SaveChangesAsync();
-
-        var update = new FinancialRecord
-        {
-            Id = existing.Id,
-            Year = 2024,
-            RecordType = Enums.FinancialRecordType.Expense,
-            FinancialCategory = Enums.FinancialCategory.Utilities,
-            Date = new DateTime(2024, 6, 15, 0, 0, 0, DateTimeKind.Utc),
-            Amount = 750.50m,
-            Description = "New Description",
-            Reference = "NEW-REF"
-        };
-
-        var result = await _service.UpdateRecordAsync(update, adminId: 1);
-
-        result.Should().NotBeNull();
-        result!.Year.Should().Be(2024);
-        result.RecordType.Should().Be(Enums.FinancialRecordType.Expense);
-        result.FinancialCategory.Should().Be(Enums.FinancialCategory.Utilities);
-        result.Date.Should().Be(new DateTime(2024, 6, 15, 0, 0, 0, DateTimeKind.Utc));
-        result.Amount.Should().Be(750.50m);
-        result.Description.Should().Be("New Description");
-        result.Reference.Should().Be("NEW-REF");
-
-        var saved = await _context.FinancialRecords.FindAsync(existing.Id);
-        saved!.Year.Should().Be(2024);
-        saved.RecordType.Should().Be(Enums.FinancialRecordType.Expense);
-        saved.FinancialCategory.Should().Be(Enums.FinancialCategory.Utilities);
-        saved.Date.Should().Be(new DateTime(2024, 6, 15, 0, 0, 0, DateTimeKind.Utc));
-        saved.Amount.Should().Be(750.50m);
-        saved.Description.Should().Be("New Description");
-        saved.Reference.Should().Be("NEW-REF");
     }
 
     [Test]
@@ -94,8 +45,8 @@ public class FinancialLedgerServiceTests : TestBase
     [Test]
     public async Task GetSummaryAsync_IncludesCompletedMemberPayments_NotJustLedgerRecords()
     {
-        // 46.5: membership/event fees never write a FinancialRecord, only a PaymentHistory row —
-        // a year with real fee income but no manually-entered ledger rows must not report near-zero.
+        // Payments settled before verification wrote a ledger row have only a PaymentHistory row,
+        // and they must still count.
         _context.FinancialRecords.Add(new FinancialRecord
         {
             Year = 2024,
@@ -120,5 +71,18 @@ public class FinancialLedgerServiceTests : TestBase
         result.TotalIncome.Should().Be(1700);
         result.Details.Should().Contain(d => d.Type == "Income (Payment History)" && d.FinancialCategory == "MembershipFee" && d.Total == 1000);
         result.Details.Should().Contain(d => d.Type == "Income (Payment History)" && d.FinancialCategory == "Event" && d.Total == 200);
+    }
+
+    [Category("FR-25")]
+    [Test]
+    public async Task GetSummaryAsync_CountsAPaymentOnce_WhenALedgerRowLinksIt()
+    {
+        var payment = new PaymentHistory { TransactionId = "TXN-L", Amount = 1000, PaidAt = new DateTime(2024, 1, 15), Status = Enums.PaymentStatus.Completed, FinancialCategory = Enums.FinancialCategory.MembershipFee };
+        _context.PaymentHistories.Add(payment);
+        await _context.SaveChangesAsync();
+        _context.FinancialRecords.Add(new FinancialRecord { Year = 2024, RecordType = Enums.FinancialRecordType.Income, Amount = 1000, FinancialCategory = Enums.FinancialCategory.MembershipFee, Date = payment.PaidAt, Description = "Verified", PaymentHistoryId = payment.Id });
+        await _context.SaveChangesAsync();
+
+        (await _service.GetSummaryAsync(2024)).TotalIncome.Should().Be(1000);
     }
 }

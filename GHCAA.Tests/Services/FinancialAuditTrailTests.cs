@@ -1,4 +1,5 @@
 using FluentAssertions;
+using GHCAA.Application.DTOs;
 using GHCAA.Domain;
 using GHCAA.Domain.Models;
 using GHCAA.Infrastructure.Services;
@@ -7,14 +8,8 @@ using Microsoft.EntityFrameworkCore;
 namespace GHCAA.Tests.Services;
 
 /// <summary>
-/// Work Package 82.16 — the audit trail on the two entities that record money.
-///
-/// Before this, FinancialLedgerService.DeleteRecordAsync called Remove() on a ledger row and
-/// FinancialService.DeletePaymentAsync called Remove() on a payment, and neither update path
-/// recorded who changed a value. A row recording money received could be altered or destroyed with
-/// nothing left behind. These tests pin the three things that fixes: updates stamp an actor and a
-/// time, deletes are soft, and a soft-deleted row stops appearing in ordinary reads while still
-/// existing in the table.
+/// The ledger is append-only. A wrong entry is cancelled by a second entry that names the first,
+/// so the original row and its author stay as they were written.
 /// </summary>
 [TestFixture]
 public class FinancialAuditTrailTests : TestBase
@@ -45,89 +40,188 @@ public class FinancialAuditTrailTests : TestBase
     [Category("FR-43")]
     [Category("DC-14")]
     [Test]
-    public async Task UpdateRecord_RecordsWhoChangedItAndWhen()
-    {
-        var record = await SeedRecordAsync();
-        record.UpdatedAt.Should().BeNull("a freshly created row has never been updated");
-
-        var before = DateTime.UtcNow;
-        record.Amount = 750m;
-        record.Description = "Corrected amount";
-        await NewLedgerService().UpdateRecordAsync(record, ActingAdminId);
-
-        var saved = await _context.FinancialRecords.FindAsync(record.Id);
-        saved!.Amount.Should().Be(750m);
-        saved.UpdatedByAdminId.Should().Be(ActingAdminId);
-        saved.UpdatedAt.Should().NotBeNull().And.BeOnOrAfter(before);
-        saved.CreatedByAdminId.Should().Be(7, "the original author is not overwritten by an edit");
-    }
-
-    [Category("FR-25")]
-    [Category("FR-44")]
-    [Category("DC-14")]
-    [Test]
-    public async Task DeleteRecord_KeepsTheRow_AndRecordsWhoDeletedIt()
+    public async Task Reverse_AddsOppositeEntry_AndLeavesTheOriginalUntouched()
     {
         var record = await SeedRecordAsync();
 
-        var deleted = await NewLedgerService().DeleteRecordAsync(record.Id, ActingAdminId);
-        deleted.Should().BeTrue();
-
-        // The row survives. This is the whole point: a deleted ledger entry is still evidence that
-        // it once existed, and of who removed it.
-        var stillThere = await _context.FinancialRecords
-            .IgnoreQueryFilters()
-            .FirstOrDefaultAsync(r => r.Id == record.Id);
-
-        stillThere.Should().NotBeNull("a financial record must never be physically removed");
-        stillThere!.IsArchived.Should().BeTrue();
-        stillThere.DeletedByAdminId.Should().Be(ActingAdminId);
-        stillThere.DeletedAt.Should().NotBeNull();
-        stillThere.Amount.Should().Be(500m, "the deleted row keeps its values, or it is not evidence");
-    }
-
-    [Category("FR-25")]
-    [Category("FR-44")]
-    [Category("DC-14")]
-    [Test]
-    public async Task DeletedRecord_DisappearsFromOrdinaryReads()
-    {
-        var kept = await SeedRecordAsync(100m);
-        var removed = await SeedRecordAsync(200m);
-
-        await NewLedgerService().DeleteRecordAsync(removed.Id, ActingAdminId);
+        var result = await NewLedgerService().ReverseRecordAsync(record.Id, "Entered twice", ActingAdminId);
         _context.ChangeTracker.Clear();
 
-        // Callers that never asked about deletion must see exactly what they saw before 82.16 —
-        // otherwise "soft delete" silently changes the meaning of every existing ledger query.
-        var visible = await _context.FinancialRecords.ToListAsync();
-        visible.Should().Contain(r => r.Id == kept.Id);
-        visible.Should().NotContain(r => r.Id == removed.Id);
+        result.Outcome.Should().Be(LedgerReversalOutcome.Done);
+        var rows = await _context.FinancialRecords.Where(r => r.Id == record.Id || r.ReversesRecordId == record.Id).ToListAsync();
+        rows.Should().HaveCount(2);
+        var original = rows.Single(r => r.Id == record.Id);
+        original.Amount.Should().Be(500m);
+        original.Description.Should().Be("Original description");
+        original.CreatedByAdminId.Should().Be(7);
+        original.UpdatedAt.Should().BeNull();
+        var reversal = rows.Single(r => r.ReversesRecordId == record.Id);
+        reversal.Amount.Should().Be(-500m);
+        reversal.Year.Should().Be(record.Year);
+        reversal.RecordType.Should().Be(record.RecordType);
+        reversal.FinancialCategory.Should().Be(record.FinancialCategory);
+        reversal.CreatedByAdminId.Should().Be(ActingAdminId);
+        reversal.Description.Should().Contain("Entered twice").And.Contain(record.Id.ToString());
     }
 
+    [Category("FR-25")]
+    [Category("FR-44")]
+    [Category("DC-14")]
     [Test]
-    public async Task DeleteRecord_Twice_ReportsNotFoundTheSecondTime()
+    public async Task Reverse_BringsTheYearTotalBackToWhatItWas()
+    {
+        var service = NewLedgerService();
+        var before = (await service.GetSummaryAsync(2026)).NetBalance;
+        var record = await SeedRecordAsync();
+
+        await service.ReverseRecordAsync(record.Id, "Wrong year", ActingAdminId);
+
+        (await service.GetSummaryAsync(2026)).NetBalance.Should().Be(before);
+    }
+
+    [Category("FR-25")]
+    [Category("DC-14")]
+    [Test]
+    public async Task Reverse_Twice_IsRefused()
     {
         var record = await SeedRecordAsync();
         var service = NewLedgerService();
+        await service.ReverseRecordAsync(record.Id, "Entered twice", ActingAdminId);
 
-        (await service.DeleteRecordAsync(record.Id, ActingAdminId)).Should().BeTrue();
+        var second = await service.ReverseRecordAsync(record.Id, "Again", ActingAdminId);
 
-        // In production a fresh request gets a fresh scoped DbContext, so the second call's
-        // FindAsync always runs a real query against the (now-filtered) DbSet and gets null there —
-        // record.IsArchived is never actually read on that path. Without clearing the tracker here,
-        // this assertion would pass for the wrong reason: through the still-tracked, still-`false`
-        // second delete, in a state production never reaches.
-        _context.ChangeTracker.Clear();
+        second.Outcome.Should().Be(LedgerReversalOutcome.AlreadyReversed);
+        (await _context.FinancialRecords.CountAsync(r => r.ReversesRecordId == record.Id)).Should().Be(1);
+    }
 
-        (await service.DeleteRecordAsync(record.Id, ActingAdminId)).Should().BeFalse(
-            "an already-deleted row must not be re-stamped with a new deleter, which would "
-            + "overwrite the record of who actually deleted it");
+    [Category("FR-25")]
+    [Category("DC-14")]
+    [Test]
+    public async Task Reverse_OfAReversal_IsRefused()
+    {
+        var record = await SeedRecordAsync();
+        var service = NewLedgerService();
+        var first = await service.ReverseRecordAsync(record.Id, "Entered twice", ActingAdminId);
+
+        var second = await service.ReverseRecordAsync(first.Record!.Id, "Undo", ActingAdminId);
+
+        second.Outcome.Should().Be(LedgerReversalOutcome.IsReversal);
+    }
+
+    [Category("FR-25")]
+    [Test]
+    public async Task Reverse_OfAPaymentEntry_IsRefused()
+    {
+        var record = await SeedRecordAsync();
+        var payment = new PaymentHistory
+        {
+            Amount = 500m,
+            TransactionId = "TRX-REVERSE-1",
+            PaidAt = DateTime.UtcNow,
+            Status = Enums.PaymentStatus.Completed,
+            FinancialCategory = Enums.FinancialCategory.Donation
+        };
+        _context.PaymentHistories.Add(payment);
+        await _context.SaveChangesAsync();
+        record.PaymentHistoryId = payment.Id;
+        await _context.SaveChangesAsync();
+
+        var result = await NewLedgerService().ReverseRecordAsync(record.Id, "Wrong amount", ActingAdminId);
+
+        result.Outcome.Should().Be(LedgerReversalOutcome.IsPayment);
+        (await _context.FinancialRecords.AnyAsync(r => r.ReversesRecordId == record.Id)).Should().BeFalse();
+    }
+
+    [Category("FR-25")]
+    [Test]
+    public async Task Reverse_OfAPledgeReceipt_PutsThePledgeBackToUnpaid()
+    {
+        var record = await SeedRecordAsync();
+        var pledge = new CampaignPledge
+        {
+            Campaign = new Campaign { Title = "Library", Slug = "library", Story = "Books", TargetAmount = 1000m, StartsOn = DateTime.UtcNow },
+            DonorName = "Donor",
+            Amount = 500m,
+            AmountReceived = 500m,
+            Status = Enums.PledgeStatus.Paid,
+            FinancialRecordId = record.Id
+        };
+        _context.CampaignPledges.Add(pledge);
+        await _context.SaveChangesAsync();
+
+        await NewLedgerService().ReverseRecordAsync(record.Id, "Cheque returned", ActingAdminId);
+
+        var saved = await _context.CampaignPledges.AsNoTracking().SingleAsync(p => p.Id == pledge.Id);
+        saved.AmountReceived.Should().Be(0);
+        saved.Status.Should().Be(Enums.PledgeStatus.Pledged);
+        saved.FinancialRecordId.Should().BeNull();
+    }
+
+    [Category("FR-25")]
+    [Test]
+    public async Task Reverse_OfAScholarshipPayment_LetsTheAwardBePaidAgain()
+    {
+        var record = await SeedRecordAsync();
+        var award = new ScholarshipAward
+        {
+            ScholarshipApplication = new ScholarshipApplication
+            {
+                ScholarshipCall = new ScholarshipCall
+                {
+                    ScholarshipFund = new ScholarshipFund { Name = "Fund", Description = "Fund" },
+                    AcademicYear = "2026",
+                    EligibilityCriteria = "Need"
+                },
+                ApplicantName = "A",
+                ApplicantEmail = "a@example.com",
+                ApplicantPhone = "01700000000",
+                InstitutionName = "GHC",
+                Class = "11",
+                GuardianName = "G",
+                NeedStatement = "N",
+                MeritStatement = "M",
+                ReferenceCode = "SCH-1"
+            },
+            Amount = 500m,
+            AwardedOn = DateTime.UtcNow,
+            DisbursementStatus = Enums.DisbursementStatus.Paid,
+            FinancialRecordId = record.Id
+        };
+        _context.ScholarshipAwards.Add(award);
+        await _context.SaveChangesAsync();
+
+        await NewLedgerService().ReverseRecordAsync(record.Id, "Wrong account", ActingAdminId);
+
+        var saved = await _context.ScholarshipAwards.AsNoTracking().SingleAsync(a => a.Id == award.Id);
+        saved.DisbursementStatus.Should().Be(Enums.DisbursementStatus.Approved);
+        saved.FinancialRecordId.Should().BeNull();
     }
 
     [Test]
-    public async Task DeleteRecord_UnknownId_ReturnsFalse()
+    public async Task Reverse_UnknownId_ReportsNotFound()
     {
-        (await NewLedgerService().DeleteRecordAsync(999999, ActingAdminId)).Should().BeFalse();
+        (await NewLedgerService().ReverseRecordAsync(999999, "Any", ActingAdminId))
+            .Outcome.Should().Be(LedgerReversalOutcome.NotFound);
+    }
+
+    [Category("FR-25")]
+    [Category("DC-14")]
+    [Test]
+    public async Task AddRecord_IgnoresLinksSentByTheClient()
+    {
+        var saved = await NewLedgerService().AddRecordAsync(new FinancialRecord
+        {
+            Year = 2026,
+            RecordType = Enums.FinancialRecordType.Income,
+            FinancialCategory = Enums.FinancialCategory.Donation,
+            Date = DateTime.UtcNow,
+            Amount = 10m,
+            Description = "Manual",
+            PaymentHistoryId = 12345,
+            ReversesRecordId = 12345
+        });
+
+        saved.PaymentHistoryId.Should().BeNull();
+        saved.ReversesRecordId.Should().BeNull();
     }
 }

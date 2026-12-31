@@ -16,7 +16,7 @@ template.
 |---|---|---|---|---|---|
 | (none) | `Pending` | Record a manual payment | Member (self, `dto.MemberId` forced from claim) | `POST /api/financials/record-payment` → `FinancialService.RecordPaymentAsync` (`FinancialService.cs:77-164`) | Row created; receipt uploaded to `FileStorageService`/`FileUploads` if `MemberId` set; email (`PaymentReceived` template) + in-app notification sent (skipped for guest/no-MemberId payments) |
 | (none) | `Pending` | Gateway payment initiation | Anonymous (member optional; required unless `EVT-REG` reference) | `POST /api/gateways/initiate` → `GatewaysController.cs:158` calls `FinancialService.RecordPaymentAsync` with a generated `TransactionId` | Same as above, `FinancialCategory` set to `RegistrationFee` or `MembershipFee` based on reference prefix |
-| `Pending` | `Completed` | Admin manually verifies | Admin (`AdminOnly` policy) | `PATCH /api/financials/update-status/{id}` → `FinancialService.UpdatePaymentStatusAsync` (`FinancialService.cs:166`) | Sends `PaymentStatusUpdated` notification (member only); fires `SendAdminAlertAsync("NEW_PAYMENT", ...)` real-time alert |
+| `Pending` | `Completed` | Admin manually verifies | Admin (`AdminOnly` policy) | `POST /api/financials/{id}/verify` | Refused with 409 when the member has open dues and none equals the amount. Settles the matching due, posts one linked ledger entry and notifies the member |
 | `Pending`/`Failed` | `Completed` | Gateway callback verified (SSLCommerz form callback, bKash GET callback, DGePay GET callback, generic webhook) | Anonymous (gateway) | `POST /api/gateways/callback/sslcommerz`, `GET /api/gateways/callback/bkashgateway`, `GET /api/gateways/callback/dgepay`, `POST /api/gateways/webhook/{gateway}` → all call `IPaymentCallbackOrchestrator.HandleSuccessfulPaymentAsync` → `UpdatePaymentStatusAsync(..., Completed, ...)` (`PaymentCallbackOrchestrator.cs:74-76`) | Idempotency guard on `gatewayPaymentId` (short-circuits if already processed); notification/alert as above; then event-registration auto-approval if `FinancialCategory == RegistrationFee` and amount sufficient (`EventService.AutoApproveRegistrationAfterPaymentAsync`); membership auto-induction if `FinancialCategory == MembershipFee`, member status `Applied`, and amount sufficient (`MemberService.ApproveMemberAsync`) |
 | `Pending` | `Failed` | Gateway callback reports amount mismatch | Gateway (system) | Same callback/webhook endpoints → `PaymentCallbackOrchestrator.cs:61-71` | Notes annotated with mismatch detail; no further auto-approval runs |
 | `Completed` | (terminal) | Any repeat callback/admin update | — | Guarded at `PaymentCallbackOrchestrator.cs:53` and `FinancialService.cs:218` (`if (payment.Status == Completed) return`) | No-op — `Completed → Failed` and `Completed → Refunded` are unreachable; no code path re-opens a completed payment |
@@ -71,7 +71,6 @@ Auth base: `FinancialsController` is `[Authorize]` (overridable per-action);
 | `/api/financials/fees/applicable` | GET | query params (`category`,`type`,`date?`) | `{ Amount }` | 200 | — | Anonymous |
 | `/api/financials/my-history` | GET | — | `PaymentHistoryDto[]` | 200 | 400 (invalid session, non-SuperAdmin) | Authenticated |
 | `/api/financials/record-payment` (multipart) | POST | `CreatePaymentHistoryDto` + `IFormFile? Receipt` | `PaymentHistoryDto` | 200 | 401 (no member claim), 400 (bad receipt file) | Authenticated (member self) |
-| `/api/financials/update-status/{id}` | PATCH | query params (`status`,`notes?`) | — | 200 | 404 | AdminOnly |
 | `/api/financials/receipt/{paymentId}` | GET | — | PDF file stream | 200 | 401, 403 (not owner), 404 | Authenticated |
 | `/api/financials/my-dues` | GET | — | dues list (not read in this pass for exact shape) | 200 | 401 | Authenticated |
 | `/api/financials/dues/generate` | POST | query `year` | `{ Message }` | 200 | — | AdminOnly |
@@ -87,8 +86,7 @@ Auth base: `FinancialsController` is `[Authorize]` (overridable per-action);
 | `/api/ledger` | GET | query (`page`,`pageSize`,`year?`,`search?`,`type?`,`includeDeleted?`) | not read in this pass (likely `PagedResult<T>`-shaped) | 200 | — | SuperAdminOnly |
 | `/api/ledger/summary` | GET | query `year` | not read in this pass | 200 | — | SuperAdminOnly |
 | `/api/ledger` | POST | `FinancialRecord` | `FinancialRecord` | 201 (`CreatedAtAction`) | 401 (no admin claim) | SuperAdminOnly + `RequireStepUp` filter |
-| `/api/ledger/{id}` | PUT | `FinancialRecord` | `FinancialRecord` | 200 | 401, 404 | SuperAdminOnly + `RequireStepUp` |
-| `/api/ledger/{id}` | DELETE | — | — | 200 | 401, 404 | SuperAdminOnly + `RequireStepUp` |
+| `/api/ledger/{id}/reverse` | POST | `{ reason }` | `FinancialRecord` | 200 | 401, 404, 409 | SuperAdminOnly + `RequireStepUp` |
 | `/api/ledger/export/csv` | GET | query `year?` | CSV file | 200 | — | SuperAdminOnly |
 | `/api/payment-config/active` | GET | — | anonymous projection (masked fields excluded) | 200 | — | Anonymous |
 | `/api/payment-config/admin/all` | GET | — | `PaymentConfiguration[]` (secrets masked for non-SuperAdmin) | 200 | — | SuperAdminOnly |

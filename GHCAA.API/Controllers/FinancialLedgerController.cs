@@ -1,4 +1,5 @@
 ﻿using GHCAA.API.Extensions;
+using GHCAA.Application.DTOs;
 using GHCAA.Application.Interfaces;
 using GHCAA.Domain;
 using GHCAA.Domain.Models;
@@ -49,30 +50,23 @@ namespace GHCAA.API.Controllers
             return CreatedAtAction(nameof(GetRecords), new { year = result.Year }, result);
         }
 
-        [HttpPut("{id}")]
+        // The ledger is append-only: a wrong entry is cancelled by a second entry, never edited or deleted.
+        [HttpPost("{id:int}/reverse")]
         [GHCAA.API.Filters.RequireStepUp]
-        public async Task<IActionResult> UpdateRecord(int id, [FromBody] FinancialRecord record, CancellationToken cancellationToken)
-        {
-            // 82.16: the ledger records who edited a row, so an unidentifiable caller is refused
-            // rather than written as admin 0. Same claim AddRecord already reads.
-            if (!int.TryParse(this.CurrentUserIdRaw(), out var adminId))
-                return Unauthorized();
-
-            record.Id = id;
-            var result = await _ledgerService.UpdateRecordAsync(record, adminId, cancellationToken);
-            if (result == null) return NotFound();
-            return Ok(result);
-        }
-
-        [HttpDelete("{id}")]
-        [GHCAA.API.Filters.RequireStepUp]
-        public async Task<IActionResult> DeleteRecord(int id, CancellationToken cancellationToken)
+        public async Task<IActionResult> ReverseRecord(int id, [FromBody] ReverseLedgerRecordDto dto, CancellationToken cancellationToken)
         {
             if (!int.TryParse(this.CurrentUserIdRaw(), out var adminId))
                 return Unauthorized();
 
-            var success = await _ledgerService.DeleteRecordAsync(id, adminId, cancellationToken);
-            return success ? Ok() : NotFound();
+            var result = await _ledgerService.ReverseRecordAsync(id, dto.Reason, adminId, cancellationToken);
+            return result.Outcome switch
+            {
+                LedgerReversalOutcome.Done => Ok(result.Record),
+                LedgerReversalOutcome.NotFound => NotFound(),
+                LedgerReversalOutcome.IsReversal => Problem(detail: "A reversal entry cannot be reversed. Add a new entry instead.", statusCode: StatusCodes.Status409Conflict),
+                LedgerReversalOutcome.IsPayment => Problem(detail: "This entry belongs to a member payment. Delete the payment instead, and its entry is reversed with it.", statusCode: StatusCodes.Status409Conflict),
+                _ => Problem(detail: "This entry has already been reversed.", statusCode: StatusCodes.Status409Conflict)
+            };
         }
 
         [HttpGet("export/csv")]

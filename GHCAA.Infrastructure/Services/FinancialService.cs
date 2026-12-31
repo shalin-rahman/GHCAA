@@ -168,7 +168,27 @@ namespace GHCAA.Infrastructure.Services
                 payment.Notes = string.IsNullOrEmpty(payment.Notes) ? notes : $"{payment.Notes} | {notes}";
             }
 
-            await _db.SaveChangesAsync(cancellationToken);
+            FinancialRecord? ledgerRow = null;
+            if (status == Enums.PaymentStatus.Completed
+                && !await _db.FinancialRecords.IgnoreQueryFilters().AnyAsync(r => r.PaymentHistoryId == paymentId, cancellationToken))
+            {
+                ledgerRow = LedgerEntries.ForPayment(payment, adminId: 0);
+                _db.FinancialRecords.Add(ledgerRow);
+            }
+
+            try
+            {
+                await _db.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateException) when (ledgerRow != null)
+            {
+                // Two callbacks for one payment can arrive together. The one that lost the unique
+                // index has nothing left to do.
+                _db.Entry(ledgerRow).State = EntityState.Detached;
+                _db.Entry(payment).State = EntityState.Detached;
+                if (!await _db.FinancialRecords.IgnoreQueryFilters().AnyAsync(r => r.PaymentHistoryId == paymentId, cancellationToken)) throw;
+                return true;
+            }
 
             if (status == Enums.PaymentStatus.Completed)
             {
@@ -269,9 +289,13 @@ namespace GHCAA.Infrastructure.Services
             if (payment == null) return new PaymentReviewResult { Outcome = PaymentReviewOutcome.NotFound };
             if (payment.Status != Enums.PaymentStatus.Pending) return new PaymentReviewResult { Outcome = PaymentReviewOutcome.Settled };
 
+            if (await MatchesNoOpenDueAsync(payment, cancellationToken))
+                return new PaymentReviewResult { Outcome = PaymentReviewOutcome.AmountMismatch };
+
             var now = DateTime.UtcNow;
             int? dueId = null;
-            // One transaction, so a payment is never left Completed with its due still open.
+            // One transaction, so a payment is never left Completed with its due still open or its
+            // ledger row missing.
             await using (var transaction = await _db.Database.BeginTransactionAsync(cancellationToken))
             {
                 // The Status guard in the WHERE makes a second admin acting at the same moment get Settled
@@ -296,6 +320,9 @@ namespace GHCAA.Infrastructure.Services
                             .SetProperty(d => d.PaymentHistoryId, payment.Id), cancellationToken);
                     if (linked == 1) dueId = candidateDueId;
                 }
+
+                _db.FinancialRecords.Add(LedgerEntries.ForPayment(payment, adminUserId));
+                await _db.SaveChangesAsync(cancellationToken);
 
                 await transaction.CommitAsync(cancellationToken);
             }
@@ -342,6 +369,19 @@ namespace GHCAA.Infrastructure.Services
                 .Take(2)
                 .ToListAsync(cancellationToken);
             return fits.Count == 1 ? fits[0] : null;
+        }
+
+        // A membership fee must equal one of the member's open dues. A member with no open due is
+        // let through, because an applicant pays before the first due is raised.
+        private async Task<bool> MatchesNoOpenDueAsync(PaymentHistory payment, CancellationToken cancellationToken)
+        {
+            if (!payment.MemberId.HasValue || payment.FinancialCategory != Enums.FinancialCategory.MembershipFee) return false;
+
+            var openAmounts = await _db.MembershipDues
+                .Where(d => d.MemberId == payment.MemberId.Value && !d.IsPaid && d.PaymentHistoryId == null)
+                .Select(d => d.Amount)
+                .ToListAsync(cancellationToken);
+            return openAmounts.Count > 0 && !openAmounts.Contains(payment.Amount);
         }
 
         // The status change is already saved, so a failed audit row or notification is logged
@@ -586,6 +626,45 @@ namespace GHCAA.Infrastructure.Services
             return config?.Amount ?? 0;
         }
 
+        // FR-19. The admission fee is already paid by now, because approval refuses without it.
+        public async Task RaiseFirstDueAsync(int memberId, Enums.MembershipType type, DateTime approvedAt, CancellationToken cancellationToken = default)
+        {
+            if (await _db.MembershipDues.AnyAsync(d => d.MemberId == memberId && d.Year == approvedAt.Year, cancellationToken)) return;
+
+            var amount = await GetApplicableFeeAsync(Enums.FinancialCategory.MembershipFee, type, approvedAt, cancellationToken);
+            if (amount == 0) return;
+
+            // Most approvals fall after 31 March, and a new member must not start in arrears.
+            var annualDueDate = AnnualDueDate(approvedAt.Year);
+            var earliestDueDate = approvedAt.Date.AddDays(Constants.Membership.FirstDueGraceDays);
+            var due = new MembershipDue
+            {
+                MemberId = memberId,
+                Year = approvedAt.Year,
+                Amount = amount,
+                DueDate = annualDueDate > earliestDueDate ? annualDueDate : earliestDueDate
+            };
+
+            // An applicant may have paid the subscription, not the admission fee, before approval.
+            var paid = await _db.PaymentHistories
+                .Where(p => p.MemberId == memberId && p.FinancialCategory == Enums.FinancialCategory.MembershipFee
+                    && p.Status == Enums.PaymentStatus.Completed && p.Amount == amount
+                    && !_db.MembershipDues.Any(d => d.PaymentHistoryId == p.Id))
+                .OrderBy(p => p.Id)
+                .FirstOrDefaultAsync(cancellationToken);
+            if (paid != null)
+            {
+                due.IsPaid = true;
+                due.PaymentDate = paid.PaidAt;
+                due.PaymentHistoryId = paid.Id;
+            }
+
+            _db.MembershipDues.Add(due);
+            await _db.SaveChangesAsync(cancellationToken);
+        }
+
+        private static DateTime AnnualDueDate(int year) => new(year, 3, 31, 0, 0, 0, DateTimeKind.Utc);
+
         public async Task GenerateAnnualDuesAsync(int year, CancellationToken cancellationToken = default)
         {
             // Only generate for Active members
@@ -625,7 +704,7 @@ namespace GHCAA.Infrastructure.Services
                     MemberId = member.Id,
                     Year = year,
                     Amount = amount,
-                    DueDate = new DateTime(year, 3, 31, 0, 0, 0, DateTimeKind.Utc),
+                    DueDate = AnnualDueDate(year),
                     IsPaid = false
                 };
 
@@ -672,6 +751,10 @@ namespace GHCAA.Infrastructure.Services
             payment.IsArchived = true;
             payment.DeletedAt = DateTime.UtcNow;
             payment.DeletedByAdminId = adminId;
+
+            var ledgerRow = await _db.FinancialRecords.FirstOrDefaultAsync(r => r.PaymentHistoryId == paymentId, cancellationToken);
+            if (ledgerRow != null && !await _db.FinancialRecords.AnyAsync(r => r.ReversesRecordId == ledgerRow.Id, cancellationToken))
+                _db.FinancialRecords.Add(LedgerEntries.Reversal(ledgerRow, "the payment was removed", adminId));
 
             await _db.SaveChangesAsync(cancellationToken);
             return true;

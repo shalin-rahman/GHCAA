@@ -33,6 +33,7 @@ namespace GHCAA.Domain
         public static class RateLimitPolicies
         {
             public const string Auth = "auth";
+            public const string SignIn = "signIn";
             public const string Refresh = "refresh";
             public const string Registration = "registration";
             public const string Api = "api";
@@ -304,6 +305,9 @@ namespace GHCAA.Domain
                 public const string AlreadyPurged = "already-purged";
                 // 37.1p. The nominee has not recorded consent, so the nomination cannot be accepted.
                 public const string ConsentMissing = "consent-missing";
+                // DC-10. The seat is reserved for Founding Members, the candidate is not one, and no
+                // official has ticked the Founding Member item on the scrutiny checklist.
+                public const string FoundingCheckMissing = "founding-check-missing";
                 // 37.1p. Reopening is refused: the position has an accepted candidate, the phase is
                 // wrong, or the new end date falls after the roll freeze or polling start.
                 public const string SeatHasCandidate = "seat-has-candidate";
@@ -496,6 +500,12 @@ namespace GHCAA.Domain
             public const int MaxReasonLength = 500;
         }
 
+        public static class LedgerReversal
+        {
+            // The ledger description holds 500 and also names the reversed entry.
+            public const int MaxReasonLength = 400;
+        }
+
         // 84.80. A member cancels their own event registration.
         public static class EventCancellation
         {
@@ -645,6 +655,9 @@ namespace GHCAA.Domain
 
         public static class Membership
         {
+            public const int FirstDueGraceDays = 30;
+            public const int MaxChangeReasonLength = 500;
+
             // Constitution Article III Section K: Voting Members. Read it through MembershipRules.IsVotingMember.
             public static readonly IReadOnlyList<Enums.MembershipType> VotingTypes = new[]
             {
@@ -673,6 +686,10 @@ namespace GHCAA.Domain
 
         public static class Governance
         {
+            // Set by Articles VIII and IV of the constitution, so these two are not settings.
+            public const int AmendmentCirculationDays = 14;
+            public const int QuorumPercent = 50;
+
             // 95.3: longest note an admin can give when a committee term ends.
             public const int VacancyNoteMaxLength = 500;
 

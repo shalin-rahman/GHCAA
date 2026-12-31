@@ -12,6 +12,43 @@ remove or rename). This file is the *record* of each time that rule was
 applied — one entry per change, so a client left behind is visible at a
 glance.
 
+<<<<<<< HEAD
+### 2026-12-31 — POST /api/ledger/{id}/reverse; PUT and DELETE /api/ledger/{id} removed
+- Change: the ledger is append-only. `POST /api/ledger/{id}/reverse` (SuperAdmin, step-up) takes `{ reason }` (3 to 400 characters), adds a second entry that cancels the first and answers 200 with it. 404 for an unknown entry; 409 when the entry was already reversed, is itself a reversal, or belongs to a payment (delete the payment instead). Reversing a pledge or scholarship entry puts the pledge or award back to unpaid. `PUT` and `DELETE /api/ledger/{id}` are gone. `FinancialRecord` gains `paymentHistoryId` and `reversesRecordId`, both ignored when a client sends them on `POST /api/ledger`. A verified payment posts one linked entry, and `DELETE /api/financials/payment/{id}` posts a reversal of it.
+- Reason: TODO 84.109. FR-25, BR-07.
+- Web: the ledger page has a Reverse action with a reason in place of edit and delete.
+- Mobile: no change needed. The app has no ledger screen.
+
+### 2026-12-31 — POST /api/financials/{id}/verify, PATCH /api/financials/update-status/{id} removed
+- Change: verify answers 409 when the member has open dues and none equals the declared amount. The admin rejects the payment with a reason and the member declares it again, one payment per due. A member with no open due can still be verified. The deprecated `PATCH update-status/{id}` is removed; verify and reject replace it.
+- Reason: TODO 84.109. BR-13.
+- Web: the pending payments page shows the server's message; the last caller of the old route moved to verify.
+- Mobile: no change needed. The app has no verify screen.
+
+### 2026-12-31 — POST /api/admin/members/{id}/reactivate, MemberSummaryDto.hasArrears
+- Change: reactivate needs a body `{ reason }` (3 to 500 characters) and answers 400 without one. Every status change that needs a reason now writes a `MembershipHistories` row. The member list rows gain `hasArrears`, true when a due is unpaid past its date. Approval raises the first annual subscription, due on the usual annual date or 30 days after approval, whichever is later.
+- Reason: TODO 84.109. FR-19, FR-23, BR-06.
+- Web: `AdminService.reactivateMember` sends the reason, but no screen calls it yet. The member list shows an Arrears badge.
+- Mobile: no change needed. The app does not call the route.
+
+### 2026-12-31 — amendment and quorum routes, POST /api/governance/constitution/{id}/vote
+- Change: `POST /api/admin/governance/amendments` opens a proposal for voting (409 when a rule refuses it, such as under 14 days of circulation). `GET /api/admin/governance/amendments/{id}/tally` answers the count and whether two thirds is met. `GET /api/admin/governance/periods/{id}/quorum` answers the elected members, the advisors left out and the number required. `GET /api/governance/amendments` lists proposals for members. The vote route now answers 404 for an unknown proposal, 409 when voting is not open or the member has voted, and 403 for a member in arrears or in a tier without a vote. It answered 400 for all of these before.
+- Reason: TODO 84.109. FR-35 to FR-37, BR-01, BR-14.
+- Web: the governance page lists each amendment open for voting and takes the vote. Opening a proposal, the tally and the quorum have no screen; they belong with TODO 84.93.
+- Mobile: the constitution tab of the governance screen does the same.
+
+### 2026-12-31 — GET /api/elections/{id}/voter-roll, founding-check-missing
+- Change: `GET /api/elections/{id}/voter-roll` (staff with `ManageVoterRoll`) lists the frozen roll as `{ membershipNumber, fullName, isEligible, ineligibilityReason, frozenAt }`. It never says who voted. 404 for an unknown election. `POST /api/elections/{id}/nominations/{nominationId}/scrutinise` with `accepted: true` answers 409 `founding-check-missing` for President, General Secretary and Treasurer unless the candidate is a Founding Member or the founding-member item of the checklist is ticked. The checklist can now be ticked for a late filing on a reopened seat.
+- Reason: TODO 84.109. FR-38, DC-10.
+- Web: the elections page has a "Download voter roll" button; the scrutiny screen shows a message for the new code.
+- Mobile: the scrutiny sheet shows a message for the new code. The roll download is on the web only.
+
+### 2026-12-31 — sign-in rate limit
+- Change: `POST /api/auth/login`, `google`, `facebook` and `authenticator/setup-with-password` answer 429 after 5 requests a minute from one address. The limit was 10. The other auth routes stay at 10.
+- Reason: TODO 84.109. NFR-S3.
+- Web: no change needed.
+- Mobile: no change needed.
+=======
 ### 2026-12-31 — GET /api/elections/{id}/key-copies, own row for every official
 - Change: the route no longer needs `SetBallotKey`. An official with that permission still gets every row. Any other official gets only their own, or an empty list. Each row gains `isMine`.
 - Reason: TODO 37.14a. A second key holder could not see the row they have to confirm.
@@ -23,6 +60,7 @@ glance.
 - Reason: TODO 37.14f, plan session S30.
 - Web: not yet. The screen and the approval label come in S32; until then a pending purge approval shows no label.
 - Mobile: not applicable.
+>>>>>>> a4ee7f4f9ea4d3778fe3c27dcc7e08e205cd34fb
 
 ### 2026-12-30 — paper-count routes, POST /api/admin/elections/{id}/declare-uncontested, isUnopposed
 - Change: `POST /api/elections/{id}/paper-count` takes `{ issued, unused, spoiled }` (staff, step-up, `Count` permission) and answers 204. It is open in Polling and Counting, and a new entry replaces one that is not approved. 400 for negative numbers, unused plus spoiled above issued, or another phase; 409 once approved; 404 no election. `POST /api/elections/{id}/paper-count/approve` (staff, step-up, `Declare` permission) answers 204, or 409 when the caller entered the counts or nothing is waiting. `GET /api/elections/{id}/paper-count` (staff, step-up, `ViewDashboard`) answers `{ issued, unused, spoiled, enteredByUserId, enteredAt, approvedByUserId, approvedAt }`, 404 when none. `POST /api/admin/elections/{id}/declare-uncontested` (`Declare` permission) answers 202 with the pending approval and a second official approves it through the existing approve route; 409 when a seat is contested, 400 outside CandidateList or with no unopposed seat. The count route now refuses with 400 while entered paper counts are unapproved. A seat with one accepted nomination is left off the ballot, and a ballot that names it is refused. `ElectionResultDto` and `PublicSeatResultDto` gain `isUnopposed` (additive). `ElectionApprovalAction` gains `DeclareUncontested`.
@@ -158,7 +196,7 @@ glance.
 - A payment row has no due link. `dueId` is the one unpaid, unlinked membership due of the same member and amount, and only for a MembershipFee payment; it is null when none or several fit. Verify marks that due paid and links it, and leaves dues alone when `dueId` is null. Verify answers 200 with a body, not the 204 the plan card asked for, so the admin can see whether a due was settled. `submittedAt` is the payment's `PaidAt`, because the row keeps no created time.
 - Verify claims the payment and the due in one transaction. A due already linked to another payment is never relinked, so a second payment of the same amount gets `dueId: null`.
 - Reject's 400 is a validation problem with the message under `errors.Reason`, whether the empty or short reason was caught by the DTO rules or by the visible-character check.
-- Deprecated: `PATCH /api/financials/update-status/{id}` keeps working for one release and then goes. It writes no activity row and never touches a due. New callers use verify or reject.
+- Deprecated, and removed on 2026-12-31: `PATCH /api/financials/update-status/{id}`. It wrote no activity row and never touched a due. New callers use verify or reject.
 - Reason: TODO 84.92, plan session S10.
 - Web: done in plan session S11, see the my-history entry above.
 - Mobile: done in plan session S11 for the member view only, see the my-history entry above.

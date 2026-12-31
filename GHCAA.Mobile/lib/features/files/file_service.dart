@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import '../../core/api/api_client.dart';
+import '../../core/utils/image_size_limit.dart';
 import '../../core/utils/upload_file_naming.dart';
 
 final fileServiceProvider = Provider<FileService>((ref) {
@@ -25,7 +26,7 @@ class FileService {
       imageQuality: 85,
     );
     if (image != null) {
-      return File(image.path);
+      return File(await limitImageSize(image.path));
     }
     return null;
   }

@@ -32,9 +32,8 @@ export class ExportUtil {
     const csvRows = [
       headers.join(','),
       ...data.map(row => headers.map(header => {
-        const value = row[header];
-        const valStr = value === null || value === undefined ? '' : String(value);
-        return valStr.includes(',') || valStr.includes('"') || valStr.includes('\n')
+        const valStr = ExportUtil.csvText(row[header]);
+        return valStr.includes(',') || valStr.includes('"') || valStr.includes('\n') || valStr.includes('\r')
           ? `"${valStr.replace(/"/g, '""')}"` : valStr;
       }).join(','))
     ];
@@ -44,6 +43,14 @@ export class ExportUtil {
       new Blob([csvContent], { type: 'text/csv;charset=utf-8;' }),
       `${fileName}.csv`
     );
+  }
+
+  /** Spreadsheets run a cell that starts with = + - or @ as a formula, so such text gets a leading quote. */
+  private static csvText(value: unknown): string {
+    if (value === null || value === undefined) return '';
+    const text = String(value);
+    if (typeof value !== 'string' || /^[+-]?\d+(\.\d+)?$/.test(text)) return text;
+    return /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
   }
 
   /**

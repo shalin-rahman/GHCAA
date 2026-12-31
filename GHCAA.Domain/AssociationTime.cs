@@ -17,6 +17,13 @@ public static class AssociationTime
         }
     }
 
+    // The first moment of a Bangladesh calendar day, in UTC.
+    public static DateTime StartOfDayUtc(DateTime day)
+    {
+        var midnight = DateTime.SpecifyKind(day.Date, DateTimeKind.Utc);
+        return midnight - (FromUtc(midnight) - midnight);
+    }
+
     public static string FormatReceiptTimestamp(DateTime utc) =>
         FromUtc(utc).ToString("dd-MM-yyyy HH:mm", CultureInfo.InvariantCulture);
 }

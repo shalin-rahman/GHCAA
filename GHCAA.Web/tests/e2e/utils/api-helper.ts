@@ -67,12 +67,12 @@ export async function completeRegistrationPayment(
     return memberId;
   }
 
-  const patchRes = await request.patch(
-    `${API_BASE}/api/financials/update-status/${pending.id}?status=Completed&notes=E2E+payment+verified`,
+  const verifyRes = await request.post(
+    `${API_BASE}/api/financials/${pending.id}/verify`,
     { headers }
   );
-  if (!patchRes.ok()) {
-    throw new Error(`Payment completion failed: ${patchRes.status()} ${await patchRes.text()}`);
+  if (!verifyRes.ok()) {
+    throw new Error(`Payment completion failed: ${verifyRes.status()} ${await verifyRes.text()}`);
   }
   return memberId;
 }

@@ -82,11 +82,12 @@ describe('AdminService', () => {
     });
 
     it('should reactivate member', () => {
-        service.reactivateMember(5).subscribe(res => {
+        service.reactivateMember(5, 'Dues cleared').subscribe(res => {
             expect(res.success).toBe(true);
         });
         const req = httpMock.expectOne(`${API_ENDPOINTS.ADMIN.MEMBERS}/5/reactivate`);
         expect(req.request.method).toBe('POST');
+        expect(req.request.body).toEqual({ reason: 'Dues cleared' });
         req.flush({ success: true });
     });
 

@@ -19,25 +19,25 @@ overwrite the edits. Rebuild from the repo root:
     python docs/presentation/deck/build_deck.py
     python docs/book/build/export_presentation.py
 
-The first command needs python-pptx. The second reads the requirements chapter of the book and
+The first command needs python-pptx. The second reads Appendix A of the book and
 docs/SRS.md, removes references that only make sense inside the book, and stops if any are left.
 
 ## Numbers on the slides
 
-Every count was taken from the repository on 2026-10-31:
+Every count was taken from the repository on 2026-12-31:
 
 | What | Count |
 | --- | --- |
-| API controllers | 49 |
-| HTTP endpoints | 406 |
-| Entity types | 83, of which 24 are for elections and polls |
-| PostgreSQL migrations | 34 |
-| Commits | 378 |
-| Backend tests, `[Test]` and `[TestCase]` | 1,530 and 292 |
-| Angular specs | 905 |
-| Flutter tests | 372 |
-| Election test attributes in the backend | 517, in 37 files |
-| Tracker | 86 TODO, 28 PARTIAL |
+| API controllers | 50 |
+| HTTP endpoints | 443 |
+| Entity types | 93, of which 28 are for elections and polls |
+| PostgreSQL migrations | 45 |
+| Commits | 451 |
+| Backend tests, `[Test]` and `[TestCase]` | 1,922 and 499 |
+| Angular specs | 1,280 |
+| Flutter tests | 465 |
+| Election test attributes in the backend | 687, in 19 files: `[Test]` and `[TestCase]` in files with `Election` in the name |
+| Tracker | 86 TODO, 18 PARTIAL, 5 IN PROGRESS |
 
 These figures are written into build_deck.py. If code has landed since that date, recount them
 and change the script before the talk. The test figures count declarations, not passing tests.

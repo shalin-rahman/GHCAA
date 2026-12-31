@@ -1,10 +1,9 @@
 #!/usr/bin/env python
 """Print the requirement catalogue and the SRS to A4 PDFs in docs/presentation.
 
-The catalogue is built from the tables of Chapter 3, sections 3.3 and 3.4. The chapter prose
-is left out, and references that only make sense inside the book (section signs, table and
+The catalogue is built from the tables of Appendix A of the book, sections A.1 to A.11, and references that only make sense inside the book (section signs, table and
 figure numbers, citation brackets) are rewritten or removed. The run stops if any are left,
-so a new reference in the chapter shows up here instead of reaching the printout.
+so a new reference in the appendix shows up here instead of reaching the printout.
 
     python docs/book/build/export_presentation.py
 """
@@ -52,26 +51,28 @@ hr { display: none; }
 
 # Book-only references, rewritten in order. Exact strings first, then the general patterns.
 EXACT = [
-    ("Criterion: coverage demonstrated in Table 3.4 with no M-priority requirement unmapped.",
+    ("Criterion: coverage demonstrated in Appendix B with no M-priority requirement unmapped.",
      "Criterion: the traceability matrix leaves no M-priority requirement unmapped."),
     ("without a corresponding DC entry, and no DC entry of priority M shall be unimplemented. "
-     "Criterion: the DC column of Table 3.4 is complete in both directions.",
+     "Criterion: the DC column of Appendix B is complete in both directions.",
      "without a recorded domain constraint, and no must-have domain constraint shall be "
      "unimplemented. Criterion: traceability from constraint to code is complete in both directions."),
     ("A routine change of the kind catalogued in §9.12, being the addition",
      "A routine change, such as the addition"),
     (" to DC-03 to ", " to its domain constraint to "),
-    (" (§8.4)", ""),
+    ("testing with users. §9.10 records which of these were run.", "testing with users."),
 ]
 PATTERNS = [
     (r" \[\d+(, ?\d+)*\]", ""),
-    (r" (recorded|reported) in §[\d.]+", r" \1"),
-    (r" (of|in) §[\d.]+", ""),
+    (r" \(§[\d.]+\)", ""),
+    (r" (recorded|reported) in (?:§|Section )\d+(\.\d+)*", r" \1"),
+    (r" (of|in) (?:§|Section )\d+(\.\d+)*", ""),
 ]
 # Constitution clauses such as "Art. III §B" are real sources and stay.
-LEFTOVER = re.compile(r"§|\[\d+\]|Table \d|Figure \d|Chapter \d|docs/|\.md\b|DC-\d|FR-\d{3}")
+LEFTOVER = re.compile(r"§|\bSections? \d+\.\d|\[\d+\]|Table \d|Figure \d|Appendix [A-Z]|Chapter \d|docs/|\.md\b|DC-\d|FR-\d{3}")
 CLAUSE = re.compile(r"Art\. [IVX]+ §[A-Z]+")
 
+REQUIREMENTS = ("docs", "book", "99-appendices.md")
 PRIORITY = ("M", "S", "C")
 SOURCES = ("Source: D document analysis, with the constitution article cited where it applies; "
            "I interview; O observation; C competitor analysis; R dated stakeholder request.")
@@ -125,14 +126,14 @@ def page(title, meta, body):
             "<p class='meta'>%s</p>%s</body></html>" % (title, CSS, title, meta, body))
 
 
-def requirement_groups(ch3):
+def requirement_groups(text):
     """Return the FR areas, NFR groups and QAS rows as lists of (title, header, rows)."""
-    start = ch3.index("## 3.3 Requirements Specification")
-    lines = ch3[start:ch3.index("## 3.5 ", start)].splitlines()
+    start = text.index("# Appendix A")
+    lines = text[start:text.index("## A.12 ", start)].splitlines()
     fr, nfr, qas = [], [], []
     current = None
     for line in lines:
-        heading = re.match(r"### 3\.3\.\d+ (.+)", line)
+        heading = re.match(r"## A\.[1-9] (.+)", line)
         group = re.match(r"\*\*(.+?)\*\* \*\(", line)
         if heading:
             current = (heading.group(1), [], [])
@@ -140,20 +141,20 @@ def requirement_groups(ch3):
         elif group:
             current = (group.group(1), [], [])
             nfr.append(current)
-        elif line.startswith("| ID | NFR |"):
+        elif line.startswith("| ID and NFR |"):
             current = ("Quality-attribute scenarios", [], [])
             qas.append(current)
         if current and line.startswith("|") and not line.startswith("| ---"):
             row = cells(clean(line))
-            if row[0] == "ID":
+            if row[0] in ("ID", "ID and NFR"):
                 current[1].extend(row)
             else:
                 current[2].append(row)
     return fr, nfr, qas
 
 
-def catalogue(ch3, today):
-    fr, nfr, qas = requirement_groups(ch3)
+def catalogue(text, today):
+    fr, nfr, qas = requirement_groups(text)
     n_fr = sum(len(rows) for _, _, rows in fr)
     n_nfr = sum(len(rows) for _, _, rows in nfr)
     n_qas = len(qas[0][2])
@@ -218,7 +219,7 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     today = datetime.date.today().isoformat()
 
-    cat_body, cat_meta = catalogue(read("docs", "book", "03-requirements.md"), today)
+    cat_body, cat_meta = catalogue(read(*REQUIREMENTS), today)
     srs_body, srs_meta = srs(read("docs", "SRS.md"), today)
     docs = {
         "GHCAA-FR-NFR-List": ("GHCAA Requirements Catalogue", cat_meta, "".join(cat_body)),

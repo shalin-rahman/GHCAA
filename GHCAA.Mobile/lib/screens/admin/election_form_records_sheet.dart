@@ -1,5 +1,7 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/api/api_exception.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/services/org_config_service.dart';
 import '../../core/theme/app_theme.dart';
@@ -323,7 +325,8 @@ class _ElectionFormRecordsSheetState
       await _service.scrutinise(n.id, accepted, reason: reason);
       await _loadNominations();
     } catch (e) {
-      _tell('Failed to record the scrutiny decision.');
+      final code = e is DioException ? ApiException.serverMessage(e.response?.data) : null;
+      _tell(ElectionConstants.scrutinyRefusals[code] ?? 'Failed to record the scrutiny decision.');
     } finally {
       if (mounted) setState(() => _decideBusyId = null);
     }

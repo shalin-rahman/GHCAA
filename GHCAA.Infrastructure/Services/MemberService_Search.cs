@@ -20,12 +20,8 @@ namespace GHCAA.Infrastructure.Services
             decimal? balance = null;
             if (isPrivileged)
             {
-                // Two separate income sources feed the org's actual funds: the general ledger
-                // (FinancialRecords — donations/grants/manually-recorded income and expenses) and
-                // member payment collection (PaymentHistories — registration/membership/event
-                // fees taken through the payment flow). Summing only FinancialRecords understates
-                // the real balance whenever it's sparse/empty and PaymentHistories carries the
-                // actual transaction volume, which is the normal case for this org.
+                // A verified payment posts its own ledger row. Payments completed before that rule
+                // have no row, so they are added from PaymentHistories below.
                 var ledgerIncome = await _db.FinancialRecords
                     .Where(r => r.RecordType == Enums.FinancialRecordType.Income)
                     .SumAsync(r => r.Amount, cancellationToken);
@@ -42,7 +38,8 @@ namespace GHCAA.Infrastructure.Services
                 // reapplied by hand since that half of the filter is still correct here.
                 var memberPayments = await _db.PaymentHistories
                     .IgnoreQueryFilters()
-                    .Where(p => p.Status == Enums.PaymentStatus.Completed && !p.IsArchived)
+                    .Where(p => p.Status == Enums.PaymentStatus.Completed && !p.IsArchived
+                        && !_db.FinancialRecords.Any(r => r.PaymentHistoryId == p.Id))
                     .SumAsync(p => p.Amount, cancellationToken);
 
                 balance = ledgerIncome + memberPayments - ledgerExpense;
@@ -158,6 +155,12 @@ namespace GHCAA.Infrastructure.Services
             var members = await membersQuery.ToListAsync(cancellationToken);
             var memberDtos = new List<MemberSummaryDto>();
             var ranks = await GetRanksAsync(members.Select(m => m.ContributionPoints).ToList(), cancellationToken);
+            var pageIds = members.Select(m => m.Id).ToList();
+            var inArrears = (await _db.MembershipDues
+                .Where(d => pageIds.Contains(d.MemberId))
+                .Where(MembershipRules.OverdueAt(DateTime.UtcNow))
+                .Select(d => d.MemberId)
+                .ToListAsync(cancellationToken)).ToHashSet();
 
             foreach (var member in members)
             {
@@ -166,6 +169,7 @@ namespace GHCAA.Infrastructure.Services
                     Id = member.Id,
                     FullName = member.FullName,
                     Status = member.Status,
+                    HasArrears = inArrears.Contains(member.Id),
                     AppliedDate = member.AppliedDate.ToLocalTime(),
                     MembershipNumber = member.MembershipNumber,
                     PhotoPath = member.PhotoPath,
@@ -267,6 +271,8 @@ namespace GHCAA.Infrastructure.Services
                 _logger.LogWarning("Admin update attempted to assign Lifelong Patron to a non-founding member {Id}.", id);
                 throw new InvalidOperationException("Only Founding members can be assigned as Lifelong Patrons.");
             }
+            if (MembershipRules.StatusChangeNeedsReason(member.Status, dto.Status) && string.IsNullOrWhiteSpace(dto.MembershipChangeReason))
+                throw new InvalidOperationException($"Give a reason for changing the status from {member.Status} to {dto.Status}.");
             if (dto.AcademicHistory != null)
             {
                 var institutionName = await GetConfiguredInstitutionNameAsync(cancellationToken);
@@ -303,7 +309,7 @@ namespace GHCAA.Infrastructure.Services
             if (!string.IsNullOrWhiteSpace(dto.SignaturePath)) member.SignaturePath = dto.SignaturePath;
 
             member.MembershipType = dto.MembershipType;
-            member.Status = dto.Status;
+            ChangeStatus(member, dto.Status, adminId, string.IsNullOrWhiteSpace(dto.MembershipChangeReason) ? "Administrative Update" : dto.MembershipChangeReason.Trim());
             member.Category = dto.Category;
             member.MembershipChangeReason = dto.MembershipChangeReason;
             member.ECChangeReason = dto.ECChangeReason;

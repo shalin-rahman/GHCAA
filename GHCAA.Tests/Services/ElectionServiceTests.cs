@@ -2652,6 +2652,7 @@ public sealed class ElectionServiceTests : TestBase
         var service = new ElectionService(_context);
 
         nominations[1].ConsentAt = DateTime.UtcNow;
+        TickFoundingCheck(nominations[1].Id, official.Id);
         await _context.SaveChangesAsync();
         await service.DecideNominationAsync(nominations[0].Id, official.Id, new ScrutinyDto(false, "  Dues unpaid  "));
         await service.DecideNominationAsync(nominations[1].Id, official.Id, new ScrutinyDto(true, "  "));
@@ -2698,6 +2699,8 @@ public sealed class ElectionServiceTests : TestBase
         n.ConsentAt = DateTime.UtcNow;
         var other = await CreateAndSaveTestMemberAsync("Other", "other@example.com", "01600000009", "6000000009");
         var official = await UserForMemberAsync("untied-official", other.Id);
+        TickFoundingCheck(n.Id, official);
+        await _context.SaveChangesAsync();
 
         var ok = await ServiceWithAccess().DecideNominationAsync(n.Id, official, new ScrutinyDto(true, null));
 
@@ -3283,6 +3286,42 @@ public sealed class ElectionServiceTests : TestBase
         (await act.Should().ThrowAsync<ElectionConflictException>()).WithMessage(Constants.Elections.Replies.ConsentMissing);
         _context.Nominations.Single().Status.Should().NotBe(NominationStatus.Accepted);
         _context.ScrutinyDecisions.Should().BeEmpty();
+    }
+
+    private void TickFoundingCheck(int nominationId, int userId, bool isChecked = true) =>
+        _context.NominationScrutinyChecks.Add(new NominationScrutinyCheck
+        {
+            NominationId = nominationId,
+            Item = ScrutinyCheckItem.FoundingMemberRequirement,
+            IsChecked = isChecked,
+            SetByUserId = userId,
+            SetAt = DateTime.UtcNow,
+        });
+
+    [TestCase(EcPositionIds.President, MembershipType.Executive, null, false)]
+    [TestCase(EcPositionIds.GeneralSecretary, MembershipType.General, false, false)]
+    [TestCase(EcPositionIds.Treasurer, MembershipType.Executive, null, false)]
+    [TestCase(EcPositionIds.President, MembershipType.Executive, true, true)]
+    [TestCase(EcPositionIds.President, MembershipType.Founding, null, true)]
+    [TestCase(EcPositionIds.VicePresident, MembershipType.Executive, null, true)]
+    [Category("DC-10")]
+    [Category("FR-34")]
+    public async Task DecideNomination_ReservedSeat_NeedsAFoundingMemberOrATick(int position, MembershipType type, bool? tick, bool accepted)
+    {
+        var (service, election, n, m) = await SubmittedNominationAsync();
+        election.Phase = ElectionPhase.Scrutiny;
+        n.ConsentAt = DateTime.UtcNow;
+        m[0].MembershipType = type;
+        _context.ElectionSeats.Single().Position = position;
+        var chief = await ChiefAsync();
+        if (tick is { } value) TickFoundingCheck(n.Id, chief, value);
+        await _context.SaveChangesAsync();
+
+        var act = () => service.DecideNominationAsync(n.Id, chief, new ScrutinyDto(true, null));
+
+        if (accepted) (await act()).Should().BeTrue();
+        else (await act.Should().ThrowAsync<ElectionConflictException>()).WithMessage(Constants.Elections.Replies.FoundingCheckMissing);
+        n.Status.Should().Be(accepted ? NominationStatus.Accepted : NominationStatus.Submitted);
     }
 
     [Test]

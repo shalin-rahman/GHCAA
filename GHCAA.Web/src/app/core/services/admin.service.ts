@@ -135,8 +135,8 @@ export class AdminService {
         return this.http.post(`${this.apiUrl}/${id}/restore`, {});
     }
 
-    reactivateMember(id: number): Observable<any> {
-        return this.http.post(`${this.apiUrl}/${id}/reactivate`, {});
+    reactivateMember(id: number, reason: string): Observable<any> {
+        return this.http.post(`${this.apiUrl}/${id}/reactivate`, { reason });
     }
 
     updateMember(id: number, data: any): Observable<any> {

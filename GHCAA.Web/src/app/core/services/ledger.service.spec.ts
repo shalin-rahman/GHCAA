@@ -54,4 +54,13 @@ describe('LedgerService', () => {
         expect(req.request.body).toEqual(newRecord);
         req.flush({ id: 2, ...newRecord });
     });
+
+    it('sends the reason when an entry is reversed', () => {
+        service.reverseRecord(4, 'Entered twice').subscribe();
+
+        const req = httpMock.expectOne(`${API_ENDPOINTS.LEDGER}/4/reverse`);
+        expect(req.request.method).toBe('POST');
+        expect(req.request.body).toEqual({ reason: 'Entered twice' });
+        req.flush({ id: 5, reversesRecordId: 4 });
+    });
 });

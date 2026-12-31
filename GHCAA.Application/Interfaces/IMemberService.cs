@@ -19,7 +19,7 @@ namespace GHCAA.Application.Interfaces
         // Admin/SuperAdmin Operations
         Task<bool> ArchiveMemberAsync(int memberId, CancellationToken cancellationToken = default);
         Task<bool> RestoreMemberAsync(int memberId, CancellationToken cancellationToken = default);
-        Task<bool> ReactivateMemberAsync(int memberId, CancellationToken cancellationToken = default);
+        Task<bool> ReactivateMemberAsync(int memberId, int? adminId, string reason, CancellationToken cancellationToken = default);
         Task<object> GetAllMembersAsync(int page = 1, int pageSize = 10, string searchQuery = "", string statusFilter = "all", string categoryFilter = "all", string membershipTypeFilter = "all", bool includeArchived = false, bool isSuperAdmin = false, CancellationToken cancellationToken = default);
         Task<bool> AdminUpdateMemberAsync(int id, AdminMemberUpdateDto dto, int adminId, bool isPrivilegedCaller, CancellationToken cancellationToken = default);
         Task<bool> RejectMemberAsync(int id, int adminId, string reason, CancellationToken cancellationToken = default);

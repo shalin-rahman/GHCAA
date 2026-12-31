@@ -42,7 +42,7 @@ def main():
         print(f"  ~ changed: {p}")
     print("\nIf this is deliberate, regenerate and commit docs/api/swagger.json:")
     print("  dotnet build GHCAA.API -c Release")
-    print("  cd GHCAA.API && dotnet tool run swagger tofile --output ../docs/api/swagger.json bin/Release/net11/GHCAA.API.dll v1")
+    print("  cd GHCAA.API && dotnet tool run swagger tofile --output ../docs/api/swagger.json bin/Release/net11.0/GHCAA.API.dll v1")
     return 1
 
 

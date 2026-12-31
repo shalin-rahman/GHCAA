@@ -1,459 +1,322 @@
 # Chapter 6 — System Architecture and Design
 
-Chapter 5 modelled what the system does. This chapter records how it is built to do it, and, because
-§6.2 argues the point in earnest rather than as a formality, why it is built that way rather than one
-of the alternatives a reviewer would reasonably ask about. The chapter ends, in §6.9, by
-naming every design principle and pattern the codebase actually uses and giving each one a place a
-reader can go and check.
+Chapter 5 modelled what the system does. This chapter says how it is built, and why it is built that
+way and not one of the other ways that were open. Section 6.9 names the design principles and patterns in the
+code and says where each can be checked.
 
 ## 6.1 Design Goals, Principles and Constraints
 
-Four goals governed every decision in this chapter, ranked in the order they were actually traded off
-against each other when they conflicted. The system must be operable by one volunteer with no on-call duty (NFR-M4). It must run at a cost the Association can sustain from subscription income (§10.6). It must meet the quality-attribute scenarios of §3.4, most of which are about correctness and auditability and not throughput. Only after those does speed matter, because a few hundred members do not stress a conventional web stack. Where a textbook recommendation would have improved a quality
-attribute the Association does not need at the cost of one it does, the textbook recommendation lost;
-§6.2 records the clearest instance of that trade.
+Four goals governed the design, ranked in the order they won when they conflicted. One volunteer with
+no on-call duty must be able to run the system (NFR-M4). Its cost must be one the Association can
+pay from subscriptions (§10.6, on operating cost). It must meet the quality-attribute scenarios of
+Section 3.4, most of which concern correctness and auditability. Speed comes last, because a few hundred
+members do not stress a conventional web stack.
 
 ## 6.2 Architectural Alternatives Considered and the Decision Taken
 
+Four alternatives were assessed against those scenarios and goals: a conventional layered
+architecture with no explicit dependency rule, clean architecture with the rule enforced [1], a modular monolith
+with service-style boundaries and one deployable, and microservices [17].
 
-Four alternatives were assessed against the quality-attribute scenarios of §3.4 and the sustainability
-constraint of §6.1: a conventional layered architecture without an explicit dependency rule, clean
-architecture with the dependency rule enforced [1], a modular monolith with service-style internal
-boundaries but a single deployable, and a microservices decomposition [17]. Full microservices was
-rejected first and least controversially: Newman's own case for the style rests on independent
-deployability and independent scaling paying for the operational cost of running several services
-[17], and neither benefit applies to a single maintainer deploying to a single small container.
-Fowler's advice to start monolithic and split later applies here in its strongest form, because there
-is no team boundary to relieve by splitting [16]. A conventional layered architecture without a dependency rule was rejected next. The DI registration comment in §6.10 below shows why. The project once let an infrastructure detail, the runtime type of a pooled `DbContext`, leak into a place where it silently broke migrations in every environment. Layering that nothing enforces would have made that kind of defect ordinary.
+Microservices went first. Newman's case for them is that independent deployment and scaling pay for the cost of
+running several services [17]. Neither helps one maintainer deploying to one small container. Fowler's
+advice to start with a monolith and split later [16] applies strongly here, because there is no
+team boundary to relieve by splitting. Layering without a dependency rule went next. An infrastructure
+detail, the runtime type of a pooled `DbContext`, had once leaked and silently broken migrations in
+every environment (ADR-02 in Table 6.4). Layering that nothing enforces makes that kind of defect ordinary.
 
-Clean architecture was chosen over a modular monolith whose internal boundaries rest on convention alone. The dependency rule is enforced by project references, so a violation is a compile error and not a review finding. NFR-M1 asks for exactly the property a compiler can check: "no compile-time dependency shall point from an inner layer to an outer one." A convention can be broken by mistake. A project reference that does not exist cannot. The four assemblies of
-§6.3, `GHCAA.Domain`, `GHCAA.Application`, `GHCAA.Infrastructure` and `GHCAA.API`, are the mechanism,
-and §7.2 shows the reference graph that makes the rule enforceable rather than aspirational.
+Clean architecture was chosen over a modular monolith whose boundaries rest on convention.
+Project references enforce the rule, so breaking it is a compile error and not a review finding.
+NFR-M1 asks for a property a compiler can check: no compile-time dependency from an inner layer to an
+outer one.
 
-What this decision cost is stated rather than glossed. Clean architecture's ceremony, meaning an
-interface in `GHCAA.Application` for every service implemented in `GHCAA.Infrastructure`, is
-overhead when there is exactly one implementation and no plan for a second; §6.9.4 returns to this
-as the clearest instance of a principle applied further than its payoff in this project actually
-warrants.
+The decision has a cost. Every service needs an interface in `GHCAA.Application`, and most of those
+interfaces have one implementation and no planned second. That is overhead.
 
 ## 6.3 Architectural Design — Clean Architecture
 
-Dependencies point one way only, inward from the Infrastructure and API layers to Application and Domain.
+Figure 6.1 shows the four layers, the two clients and the stores. Dependencies point inward only.
 
-### 6.3.1 Domain layer
+**Domain.** `GHCAA.Domain` holds the classes behind 92 of the 93 entity sets, which extend the analysis model
+of Section 5.6, with the enumerations and constants. It references no other project.
 
-`GHCAA.Domain` holds 93 entity sets, which extend the analysis model of §5.6, the 48 enumerations
-of `Enums.cs`, and constants. The attributes and multiplicities the analysis model of Figure 3.3 left out are in the ER sub-models below. It references nothing else in the solution, which is the dependency rule's
-starting point: if the domain depended on anything, the rule would already be broken at its centre.
+**Application.** `GHCAA.Application` holds 64 service interfaces and the data transfer objects (DTOs) that
+cross the API boundary. It depends only on `GHCAA.Domain`.
 
-### 6.3.2 Application layer
+**Infrastructure.** `GHCAA.Infrastructure` holds the service implementations, the payment gateway
+adapters, the file stores and `ApplicationDbContext`. It depends on the two inner layers. Entity Framework Core, outgoing
+HTTP calls and stored files are its concern.
 
-`GHCAA.Application` holds the service interfaces (sixty are declared, and the fifty-two
-implementations in `GHCAA.Infrastructure/Services` are bound to them by the assembly-scanning
-registration of §6.9.9) and the data transfer objects that cross the API boundary. It depends only on
-`GHCAA.Domain`.
+**API.** `GHCAA.API` holds the 50 controllers, two SignalR hubs and the middleware pipeline. It joins
+the other layers at startup. `RealTimeService` also lives here, because it needs a SignalR hosting type. Its interface
+is in the Application layer, so the services that push notifications still depend inwards, and the arrow
+from them to the hubs in Figure 6.1 is a call at run time.
 
-### 6.3.3 Infrastructure layer
+**Clients.** `GHCAA.Web` is an Angular 21 single-page application that serves the public site, the
+member portal, the election officials' pages and the admin console. `GHCAA.Mobile` is a Flutter application for Android and
+iOS. Both depend only on the API's HTTP and SignalR contract.
 
-`GHCAA.Infrastructure` holds the service implementations, the two EF Core provider shims described
-in §6.5.4, the payment gateway adapters, and `ApplicationDbContext`. It depends on `GHCAA.Application`
-and `GHCAA.Domain`, and is the only layer that depends on Entity Framework Core, on `HttpClient`, and
-on the file system. The interface-to-implementation pairs across that boundary are where the dependency rule is kept or broken.
-
-### 6.3.4 API layer
-
-`GHCAA.API` holds the 50 controllers of Table 6.3, the two SignalR hubs, and the middleware
-pipeline of §6.4. It composes the other three layers at startup through `Program.cs` and the
-`AddInfrastructure` extension method, and depends on all of them.
-
-One implementation lives here rather than in Infrastructure, and the reason is worth stating because
-it looks like a violation of §6.3.6 and is not. `IRealTimeService` is declared in the Application
-layer, and the services that push notifications (member, financial, family and notification) depend
-on that interface like any other. Its implementation, `RealTimeService`, needs `IHubContext<T>`, which
-is an ASP.NET Core hosting type, so it sits in `GHCAA.API` beside the hubs it drives. The dependency
-still points inwards: Infrastructure knows only the interface, and the arrow from the service
-implementations to the hubs in Figure 6.1 is a call at run time, not a compile-time reference.
-
-### 6.3.5 Presentation layers
-
-Two independent clients consume the API and sit outside the solution's dependency graph. `GHCAA.Web` is an Angular 21 single-page application. It serves the public site, the member portal and the admin console from one codebase, with route guards separating the three. `GHCAA.Mobile` is a Flutter application that uses Riverpod for state and Dio for HTTP. It targets Android and iOS from one codebase. Neither client has a compile-time dependency on the API's implementation; both depend only
-on its HTTP and SignalR contract.
-
-### 6.3.6 The dependency rule and the mechanism that enforces it
-
-The compiler enforces the rule through `.csproj` project references, not a linter or a convention. `GHCAA.Domain.csproj` references no other project in the solution. No `.csproj` in an inner layer references one in an outer layer. §7.2's dependency structure matrix shows that this holds for the delivered solution, not only for its intended design.
+The `.csproj` project references enforce the rule. No project in an inner layer references an outer
+one, so the reverse dependency does not compile. No separate architecture test repeats the check.
 
 ## 6.4 Component and Interface Design
 
-Figure 6.8 draws the request path as a component diagram: a controller depends on a service
-interface it does not implement, the concrete service is supplied by the DI container built in
-§6.9.9, and the service depends on `ApplicationDbContext` as its persistence port. The middleware pipeline, drawn in Figure 6.9, is what a request crosses before it reaches a controller, and its order matters. `ExceptionMiddleware` wraps everything, so any unhandled exception below it reaches the client only as a JSON error. Rate limiting runs before authentication, so a flood of unauthenticated requests is rejected before any token is verified. `SecurityStampMiddleware` runs after authentication and before authorisation. That order makes BR-11 hold: a request must be authenticated before its security stamp can be checked, and the stamp must be checked before authorisation decides what the request may do.
-`WwwRedirectMiddleware` sits just after `CorrelationIdMiddleware` and before `ExceptionMiddleware`. It
-answers a request for `www.` plus the host of `AppSettings:ClientUrl` with a redirect to that origin,
-a 301 for `GET` and `HEAD` and a 308 for other methods so that a `POST` stays a `POST`. It does
-nothing when `ClientUrl` is unset, is a loopback or IP address, or is itself a `www` host. Figure 6.9
-leaves it out, as it leaves out the correlation-ID stage and CORS, to keep the checks that decide
-access in view.
+Figure 6.8 draws one request path as a component diagram. A controller depends on a service interface,
+the container supplies the service, and the service reads and writes through `ApplicationDbContext`.
 
-At the interface, the API resource model follows a `/api/[controller]` convention with sub-resources expressed as path
-segments, for example `/api/events/{id}/register`. Errors are returned as JSON with a consistent
-shape from `ExceptionMiddleware` rather than as provider stack traces, which is NFR-U4's requirement
-enforced at the one place that can guarantee it for every unhandled case. Table 6.3 catalogues every
-controller with its route and authorisation level; the full request and response shapes are in the
-generated OpenAPI document.
+Figure 6.9 gives the pipeline a request crosses first. Three points in its order matter.
+Forwarded headers are read at the start, because the host ends TLS at its edge and passes plain HTTP to the container;
+the HSTS header and the HTTPS redirect both rely on the corrected scheme. Rate limiting runs before
+authentication, so a flood of anonymous requests is refused before any token is checked.
+`SecurityStampMiddleware` runs after authentication and before authorisation, which is what makes
+BR-11, on ending sessions after a role or credential change, hold.
+
+Routes follow `/api/[controller]`, with sub-resources as path segments, for example
+`/api/events/{id}/register`. `ExceptionMiddleware` turns an unhandled exception into one JSON shape with no
+stack trace, as NFR-U4 requires. Table 6.1 lists the main controllers. The generated OpenAPI document
+has the full request and response shapes.
 
 ## 6.5 Data Design
 
 ### 6.5.1 Conceptual, logical and physical progression
 
-The conceptual model is Figure 3.3. The logical model is the ninety-three mapped entity sets that grew from §5.6. Eighty-one Fluent API configuration classes sit under `GHCAA.Infrastructure/Data/Configurations/`, which keeps persistence concerns out of the domain classes. Twelve entity sets have none and use EF Core's conventions alone. That is a gap and not a decision, and it is recorded as one. The physical model is whichever of the two schemas in §6.5.4 the running environment selects. Figures 6.2 to 6.7 draw that schema as six sub-models, being identity and
-records, standing and money, events and participation, governance, election roll and nominations, and
-voting and the count, each with its keys and cardinalities. They are split this way rather than drawn as one diagram because one diagram of
-ninety-three tables cannot be printed at a size anyone can read; the content, communication and
-configuration tables are in the generated schema documentation.
+The conceptual model is Figures 3.1 and 3.2, and the logical model is the 93 mapped entity sets. Eighty-one
+configuration classes keep persistence rules out of the domain classes. The other twelve sets rely on
+EF Core's conventions, which is a gap and not a decision.
 
-Figure 6.6 draws the election, its seats, the frozen voter roll, nominations and declared results.
-Figure 6.7 draws the voting tables, and it keeps who voted apart from what was voted. `SeatVote` records
-that a member voted for a seat and when. The choices go to `PendingBallot` in the same transaction,
-sealed with the election's public key, with no member column and no time column. At the count the
-sealed rows are opened with the returning officer's private key, shuffled, written to `Ballot` and
-`BallotVote` under random GUID keys, and deleted. No key joins a `SeatVote` row to a `Ballot` row, and
-`BallotReceipt` gives the voter a tracking code that is not linked to the ballot either.
-`ElectionAuditEntry` chains each entry to the hash of the one before it. The appointment and approval
-tables, which hold the officials and the two-person sign-off on each phase change, are left out of
-both figures to keep each to one page. §8.8, on governance integrity, sets this design against the
-attributable `PollVote` used for member polls. The design is checked by the test suite; it has not yet
-been used in a live election.
+One diagram of 93 tables cannot be read on a page, so the core of the schema is drawn as six
+sub-models: identity and records (Figure 6.2), standing and money (Figure 6.3), events and
+participation (Figure 6.4), governance (Figure 6.5), the election roll and nominations (Figure 6.6),
+and voting and the count (Figure 6.7). Appendix C lists the columns that carry a business rule. The remaining tables
+are in the EF Core model snapshot.
+
+Figure 6.7 keeps who voted apart from what was voted. `SeatVote` records that a member voted for a
+seat and when. The choices go to `PendingBallot` in the same transaction, sealed with the election's
+public key, with no member column and no time column. At the count the sealed rows are opened with the
+returning officer's private key, shuffled, written to `Ballot` and `BallotVote` under random keys, and
+deleted. No key joins a `SeatVote` row to a `Ballot` row, and the tracking code in `BallotReceipt` is
+not linked to the ballot. Each `ElectionAuditEntry` carries the hash of the one before it. The tables
+for appointments and two-person approvals are left out of both election figures to keep each to one
+page. Section 8.8, on governance integrity, compares this design with the attributable `PollVote` used for
+member polls. The test suite checks the design. It has not been used in a live election.
 
 ### 6.5.2 Normalisation and its deliberate exceptions
 
-Most of the schema sits at third normal form: an `EventRegistration` row does not repeat event
-attributes, a `PaymentHistory` row does not repeat member attributes. Two exceptions were made
-deliberately rather than found by accident. `OrganizationConfig` stores its whole configuration document as one JSON column, `ConfigJson`, and not as a table of key-value rows. The configuration schema changes shape as features are added. A key-value table would need a migration for every new setting, and a JSON column needs none. The cost is that the DTO layer enforces the schema inside that column, not the database. `NewsPost` merges news articles and official notices into one table, told apart by a `PostType` column. The two kinds share every other attribute. They differ only in who may create them, and that is the business rule BR-03, which the controller already enforces and not the schema.
+Most of the schema is in third normal form. Two exceptions are deliberate. `OrganizationConfig` keeps
+its whole document in one JSON column, `ConfigJson`, so a new setting needs no migration; the cost is
+that the DTO layer and not the database checks its shape. `NewsPost` holds both news and official notices, told
+apart by `PostType`, because they differ only in who may create them (BR-03), and the controller
+enforces that.
 
-The constitution invariant of DC-16, that exactly one row of `Constitutions` has `IsActive = true`,
-is not a database constraint at all; it is a procedural invariant maintained by
-`ConstitutionSeeder.SyncAsync`. A partial unique index, in providers that support one, would enforce
-it at the database rather than relying on the seeder's discipline, and its absence is recorded here
-as a real gap rather than implied to be intentional hardening.
+DC-16 requires exactly one active constitution. No database constraint enforces it;
+`ConstitutionSeeder.SyncAsync` and the activation service keep it true. A partial unique index would be stronger, and its absence is
+a real gap.
 
 ### 6.5.3 Indexing strategy
 
-Every unique business constraint stated as a non-functional requirement is enforced by a database
-index, not only by application-level validation, which is what NFR-S4 explicitly demands for national
-identity number, mobile number and email address. `MemberConfiguration` places a unique index on
-`Email`, `NID` and `MobileNo` individually, plus a composite index on `(Status, IsArchived)` for the
-query the administrative queue of FR-23 runs most often. `AmendmentVoteConfiguration` places a unique
-composite index on `(ConstitutionId, MemberId)`, which is BR-02's one-vote rule enforced at the
-database rather than only in `GovernanceService`. The same shape, a composite unique index preventing
-a double insert, recurs in `EventRegistrationConfiguration` on `(EventId, MemberId)`,
-`PollVoteConfiguration` on `(PollOptionId, MemberId)`, and `RefreshTokenConfiguration` on `TokenHash`.
-`PaymentHistoryConfiguration` uniquely indexes both `TransactionId` and `GatewayPaymentId`. This is
-the database-level half of BR-13's amount-matching rule. It cannot prevent a wrong amount, but it
-does prevent the same gateway transaction being credited twice.
+Unique business rules are held by the database as well as by the application. Email address, national
+identity number and mobile number each have a unique index, as NFR-S4 requires. A composite unique index on
+constitution and member enforces the one-vote rule (BR-02), and the same shape prevents a
+duplicate event registration or a repeated vote for the same poll option. Payment records have unique
+indexes on the transaction reference and the gateway payment identifier. These cannot catch a wrong
+amount, but they stop one gateway transaction being credited twice (BR-13). Two more on the ledger allow one entry for each
+payment and one reversal for each entry (BR-07). A composite index on
+status and archive flag serves the approval queue of FR-23.
 
 ### 6.5.4 Multi-provider portability
 
-`ApplicationDbContext` is abstract: two concrete subclasses, `PgSqlApplicationDbContext` and
-`SqliteApplicationDbContext`, are pooled behind it, selected at startup by a `DatabaseProvider`
-configuration value read in `GHCAA.Infrastructure.DependencyInjection`. Production runs PostgreSQL,
-the only provider with a migration tree; the test suite runs against the SQLite provider for a
-migration-free bootstrap path, and against EF Core's in-memory provider for unit-level service tests.
-A third subclass, `MySqlApplicationDbContext`, existed earlier and was removed once an audit found it
-advertised support it never had; see ADR-02 in §6.10.
-The cost of this portability is recorded in the source itself: the migrations assembly must be told
-which provider-specific shim type a migration is attributed to, and the DI registration comment
-explains, in the maintainer's own words, why pooling the base `ApplicationDbContext` type rather
-than the shim silently broke migration detection on every environment until it was found. That
-comment is treated in this dissertation as primary evidence, not paraphrased away, because it is a
-more honest record of the cost than a tidy retrospective claim would be.
+`ApplicationDbContext` is abstract, with one subclass for PostgreSQL and one for SQLite, chosen by a
+setting at startup. Production uses PostgreSQL, the only provider with migrations. Tests use SQLite and
+EF Core's in-memory provider. A MySQL subclass was removed after an audit found that it claimed support it never
+had. The cost of this portability is the defect recorded in ADR-02.
 
-### 6.5.5 Data dictionary
+### 6.5.5 Seeding and runtime data-synchronisation strategy
 
-Table 6.2 gives a representative slice of the ninety-three mapped entities; the full dictionary is
-generated from the schema and delivered beside this dissertation.
+Schema and reference data are handled separately at startup.
 
-### 6.5.6 Seeding and runtime data-synchronisation strategy
+**Schema.** `Database.EnsureCreated()` builds a schema on an empty database and does nothing on any
+other. The preprod database was built that way, had no migration history, and silently skipped every
+later migration. This surfaced on 27 August 2026 as HTTP 500 from two endpoints whose columns did not
+exist. `MigrationBootstrapper.EnsureMigratedAsync` now runs before anything else touches the database.
+If an object already exists, the migration is marked as applied; any other failure stops the start.
+If a migration is recorded but its column or table is missing, the record is dropped so that the
+next run applies it.
 
-Schema and reference data are handled by two mechanisms at boot.
+**Reference data.** A migration suits text that never changes, and the constitution is revised.
+`ConstitutionSeeder.SyncAsync` runs at every start. It adds a new version, refreshes one whose text
+changed, and supersedes an old one without deleting it.
 
-Schema first. `Database.EnsureCreated()` builds a schema on an empty database and does nothing on a non-empty one. Preprod was built that way, so it had no migration history and every later migration was silently skipped. This surfaced on 27 August 2026 as HTTP 500 from two endpoints whose columns had never been created. Schema management is now `MigrationBootstrapper.EnsureMigratedAsync`, called before anything else touches the database. The migration history was squashed on 8 September 2026 into one baseline, rehearsed against a mirror of production, with a manual history insert so existing databases do not re-run it. Where the database reports that an object already exists, the migration is marked applied without being re-run, and any other failure aborts the boot. Where a migration is recorded as applied but its column or table is absent, the history row is dropped so the next run applies it.
-
-Reference data second, because a migration is the wrong tool for content that is revised. `ConstitutionSeeder.SyncAsync` runs at every boot. It inserts a version it has not seen, refreshes one whose text changed, and supersedes without deleting one a newer version replaced, so an old production database still receives an amendment shipped today.
-
-`LoadSeed<T>` carries a separate risk: the JSON deserialiser silently drops any key that matches no property. A stale `Category` key left several thousand seeded records on the wrong enum value across three seed files. A reflection-based test, `SeedDataIntegrityTests`, now checks that every key matches a property and that every `*Path` or `*Url` value holds at least one alphanumeric character, which catches a placeholder such as `"..."`.
+Seed files carry their own risk: the JSON reader drops any key that matches no property. A
+stale `Category` key once left several thousand records with the wrong value. The test
+`SeedDataIntegrityTests` now checks every key against its class.
 
 ## 6.6 Security Architecture
 
-Summarised here as a design view; the threat model, control mapping and residual risk are Chapter 8's
-subject. Four mechanisms are structural decisions and not local checks. The first is `SecurityStampMiddleware`, which makes a credential or role change take effect within one request and not at token expiry. The second is the query-string token allowance in the middleware pipeline. It exists only so a file download can authenticate without a custom header, and in the pipeline order of Figure 6.9 it runs before the ordinary authentication step and does not replace it. The third is the payment-gateway posture of §8.7, under which the platform never stores a payment credential of its own. The fourth is step-up authentication. Destructive, financial and identity-changing admin actions re-verify an already signed-in Admin or SuperAdmin by email OTP before they reach one of five gated endpoints. The verification result is carried as a claim on the JWT and not as server-side session state, because the API has no session store. The access token is refreshed every hour. At each refresh the API checks the outgoing token's signature and issuer before it trusts the step-up claim forward. It does not run the OTP challenge again. The grace
-period since last verification was originally set to 30 days for admin usability, but a security
-review found this let the claim ride along on every hourly refresh for the full window, so a stolen
-or left-open session almost always already carried a valid one; defeating the control's own stated
-purpose. It was reduced to 30 minutes, the usability trade-off now resting on the claim surviving
-several refreshes within one working session rather than on a long calendar window.
+Chapter 8 holds the threat model, the controls and the residual risk. Four security decisions are
+structural.
 
-A fifth mechanism belongs alongside these for the same reason: which scheme a request arrived over is
-not a property Kestrel can observe directly once TLS is terminated at the hosting platform's edge and
-the request is forwarded to the container over plain HTTP. `ForwardedHeadersOptions` is registered as
-the first middleware in the pipeline, ahead of exception handling and CORS. It trusts
-the edge's `X-Forwarded-Proto` header so that `HttpContext.Request.IsHttps` reports correctly for
-every later stage: the HSTS header, the HTTPS redirect, and any authorization decision that might
-otherwise assume an unencrypted request. The structural point is that it sits ahead of
-`UseHsts()` and `UseHttpsRedirection()` and is not left as a platform concern. Three
-independent controls share one upstream dependency, and only one of them names it.
+1. **Session invalidation.** `SecurityStampMiddleware` compares each token with the user's current
+   security stamp. The stamp is cached for 30 seconds, and saving a changed stamp clears the cached copy,
+   so a role or credential change takes effect on the next request.
+2. **Two ways to carry the token.** The browser holds it in a cookie that scripts cannot read, and
+   `XsrfMiddleware` refuses a state-changing request without the matching anti-forgery header. The
+   mobile application sends an authorisation header. A token in the query string is accepted only on
+   the SignalR hub addresses.
+3. **No stored gateway credentials.** Section 8.7, on payment-related risk, explains this position.
+4. **Step-up authentication.** Seventy-five destructive, financial or identity-changing actions in
+   twelve controllers ask a signed-in administrator for a one-time code,
+   sent by email or taken from an authenticator application. The result is a claim
+   in the token, because the API keeps no session store, and hourly token refreshes carry it
+   forward. It first lasted 30 days. A security review found that a stolen session would almost always
+   hold a valid claim, so the limit is now 30 minutes.
 
 ## 6.7 Web and Mobile User-Interface Design
 
-### 6.7.1 Design principles and information architecture
+The web client is read here against Pressman and Maxim's design pyramid [44]. Its architecture layer is
+Figure 6.1.
 
-The public site, the member portal and the admin console are three route trees within one Angular
-application, separated by `PublicLayoutComponent`, `PortalLayoutComponent` and
-`AdminLayoutComponent` and by the `authGuard` and `adminGuard`/`superAdminGuard` route guards listed
-in Table 6.3's companion, the route map of Figure 6.10. A visitor never crosses from the public tree
-into a guarded one without authenticating, and the admin tree is itself split by guard between
-`Admin` and `SuperAdmin`, matching the role distinction §6.6 sets out.
+**Interface and navigation.** Figure 6.10 maps the route trees. The public tree is open. The portal,
+the officials' pages and the admin console each sit behind a guard, and a further guard keeps some admin
+pages for the SuperAdmin role.
 
-### 6.7.2 Design-token system, theming and the single-stylesheet decision
+**Aesthetics.** One global stylesheet of 3,960 lines holds the colour, spacing and type tokens for every tree. One
+maintainer can change a brand colour in one place instead of searching 123 component files.
 
-Presentation is governed by one stylesheet, `GHCAA.Web/src/styles.scss`, running to 3,363 lines on 7 September 2026. The site keeps one stylesheet and not one per component, for a reason that comes from having one maintainer. A shared design-token set for colour, spacing and type is resolved once and used everywhere. It lets one person change a brand colour in one place and see it apply to three route trees, without hunting through the eighty components that declare one. §6.9.19 records what this decision cost as well as what it bought.
+**Content.** Officers edit the `SiteContent` blocks without a deployment (FR-45).
 
-### 6.7.3 Shared control library and the duplication it eliminates, and where it does not yet
+**Components.** Pagination, notifications and the footer are each written once and shared. Editing a member's
+record is not. The member's profile page and the admin's member window show the same
+fields through two templates that had already drifted apart in order and labels. A set of shared
+editors has been designed and not built, so this duplication remains.
 
-Some presentation is genuinely shared: `PaginationComponent`, `ToastComponent`, `FooterComponent`
-and similar are each written once under `src/app/common/` and used from every route tree that needs
-them. Member-specific record editing is not yet shared to the same degree, and this is recorded
-honestly rather than smoothed over. A design for this exists but is not implemented. The member-facing profile page and
-the admin member-detail modal render the same `Member` fields (academic history, professional
-history, EC history, emergency contact, address) through two independent templates that had
-already drifted apart in section order and labelling. The
-proposed remedy is a set of presentational sub-components, `AcademicHistoryEditor`,
-`ProfessionalHistoryEditor`, `EcHistoryView`, `EmergencyContactForm` and `AddressForm`, each taking
-the relevant model slice as input and emitting change events rather than making its own HTTP calls.
-That extraction has not been built and the two templates still drift. It is listed here as an
-unresolved duplication, not a completed design, and §13.4.2 carries it forward as a named item of technical debt.
+**Responsiveness and accessibility.** The layout follows Marcotte's fluid grid [32], because NFR-P3
+and Section 1.7, on scope and assumptions, take a phone as the member's main device. The accessibility target is WCAG 2.1 level AA (NFR-U1), and
+Section 9.10, on usability and accessibility testing, reports the check.
 
-### 6.7.4 Responsive design and accessibility strategy
-
-Accessibility is targeted at WCAG 2.1 level AA per NFR-U1, verified by the audit reported in §9.10
-rather than asserted here. Responsive layout follows Marcotte's approach of a fluid grid over fixed
-breakpoints [32], necessary because NFR-P3 and the assumption of §1.7 both treat a mobile browser,
-not a desktop one, as the primary surface for a member.
-
-### 6.7.5 Web application design pyramid
-
-Read against Pressman and Maxim's design pyramid [44], the site maps as follows. Interface design is the guarded, separate route trees of §6.7.1. Aesthetic design is the token system of §6.7.2. Content design is the admin-editable `SiteContent` blocks of the public-content data flow in §5.2.3, which let an officer change wording without a deployment (FR-45). Navigation design is the route map of Figure 6.10. Architecture design is Figure 6.1. Component design is the shared control library of §6.7.3, with the gap just recorded.
-
-On mobile, the Flutter client mirrors the web client's feature set (FR-48) rather than offering a reduced one,
-using `Dio` for HTTP against the same API and `flutter_riverpod` for state. Two concerns are specific to the mobile platform. The identity card is drawn from data cached at first sign-in, so it stays visible without a network at the venue where it is shown (FR-49). Payment evidence images are compressed on the device before upload, to the limit in NFR-P4, because the upload is the costly step on the connections §1.7 assumes.
+**Mobile.** The Flutter client covers the same member features as the web client (FR-48). It saves the member's
+profile each time it loads and draws the QR code on the device, so the identity card
+still shows with no network at a venue (FR-49). It shrinks a photograph before upload, because
+upload is the slow step on the connections Section 1.7 assumes, and the server then brings a displayed image within the
+limit of NFR-P4. Payment proofs, certificates, notices and signatures are kept as uploaded, because they are evidence.
 
 ## 6.8 Configuration-Driven Design
 
-Feature flags and organisation identity are design elements, not afterthoughts, because §1.7's
-delimitation to one association does not mean the code should hardcode that association's name.
-`OrganizationConfig.ConfigJson` is read through `IOrgConfigService`, with a ten-minute in-memory
-cache and a fallback chain of cache, then database, then a built-in default, so a missing
-configuration row cannot crash the application. It holds branding, contact details, currency, feature
-toggles such as `enableForum` and `enableMentorship`, and workflow settings such as the membership
-approval mode. `GET /api/config` is public and `PUT /api/config` is SuperAdmin-only, the
-interface design principle of §6.4 applied to configuration itself. One field group is a deliberate
-exception to the "database wins" rule. `Localization`, the UI copy strings such as the per-locale
-tagline, is overlaid from the built-in defaults on every read, whatever the stored config row holds.
-No admin screen edits it, so a stored row only carries it forward by accident: `UpdateConfigAsync`
-round-trips the whole DTO on any Branding or Workflow save. Trusting that stale copy would stop a
-text fix in the source reaching production. That happened on 2026-08-31, when a
-corrected Bengali tagline kept serving the pre-fix value from an old row. The
-Angular and Flutter clients' consumption of this configuration is only partly complete, which
-the framework design treats as its Phase 2 and Phase 3. §13.4.2 carries the
-remaining wiring forward.
+The study covers one association, but the code should not hold that association's name.
+`OrganizationConfig` holds branding, contact details, currency, feature switches such as `enableForum`
+and workflow settings such as the approval mode. Both clients read it from the public
+`GET /api/config`, and only a SuperAdmin can change it. The service looks first in a ten-minute cache, then in the
+database, then in built-in defaults, so a missing row cannot stop the application.
+
+The interface text is an exception to this order: apart from the date format, it comes from the built-in defaults on every read. No
+screen edits it, yet each save wrote the whole document back. On 31 August 2026 a corrected
+Bengali tagline still showed its old text for that reason.
 
 ## 6.9 Design Principles and Patterns
 
-### 6.9.1 Separation of concerns and the layer boundary
+### 6.9.1 Principles applied
 
-The four-assembly split of §6.3 enforces this. No controller holds a query and no domain class makes an HTTP call.
+- **Separation of concerns and dependency inversion.** The four projects of Section 6.3 enforce both.
+- **Single responsibility.** Services follow the subsystem boundaries of Section 3.5. Raising a due and posting a
+  ledger entry are separate services, because BR-07 depends on that split.
+- **Open/closed.** A new payment gateway is a new `IPaymentGatewayService` class and one registration.
+  File storage shows the same: the S3 store was added beside the local one behind `IFileStorageService`, and a
+  setting chooses between them.
+- **Liskov substitution and interface segregation.** The four gateways can replace one another without
+  the caller asking which it holds. File storage and upload records have separate interfaces.
+- **Information hiding.** No controller uses the database context. Eight did until 6 September 2026, when each was
+  moved behind an Application interface.
+- **Convention over configuration.** `AddInfrastructure` finds the service classes and registers each
+  under its interface. It stops the start if two classes claim one interface; the few with a choice of
+  provider, a typed HTTP client or a longer lifetime are registered by hand.
+- **Least astonishment.** The membership number `GHC-[Year]-[Serial]`, the route shape and the single error
+  shape are predictable.
+- **Responsibility assignment (GRASP).** Controllers only delegate. `FinancialService` writes the
+  membership-history row, and `MemberService` calls it in the same operation that changes the membership type.
+  `PaymentGatewayFactory` exists only to keep gateway choice out of controllers (pure fabrication).
 
-### 6.9.2 Dependency inversion
+Section 4.5, on the evaluation strategy, planned a measure of coupling and cohesion. It has not been taken, as
+Section 9.12.3 records.
 
-The domain depends on nothing, and `GHCAA.Application` defines the interfaces that `GHCAA.Infrastructure` implements, as the reference graph of §6.3.6 enforces.
+### 6.9.2 Principles deliberately traded away
 
-### 6.9.3 Single responsibility
+Three were given up on purpose. A second file store was not written until the host's temporary disk
+made one necessary. Independent deployment was given up for a single unit that one
+person can run (§6.2, on alternatives). DTOs repeat many domain fields, which is duplication, so
+that a schema change does not alter what clients receive.
 
-Services follow the subsystem boundaries of §3.5. Raising a due and posting an append-only ledger entry are separate services, because BR-07 depends on that split. §9.12.3 measures cohesion.
+### 6.9.3 Patterns applied
 
-### 6.9.4 Open/closed
+Table 6.2 lists the patterns in use, where each is found and what was rejected for it.
+The domain model is anaemic in Fowler's sense [2], as Section 5.3.1, on noun and verb analysis, noted: the
+rules are in the services and the entities hold data.
 
-A new payment gateway is added by implementing `IPaymentGatewayService` and registering it with the factory, without touching an existing gateway. File storage has one implementation, so its openness to a cloud adapter is structural and not yet demonstrated.
+### 6.9.4 Anti-patterns identified
 
-### 6.9.5 Liskov substitution and interface segregation
-
-The four payment gateways are substitutable through the factory without the caller testing which one it holds. File storage and upload metadata sit behind separate interfaces, so no caller depends on methods it does not use.
-
-### 6.9.6 Information hiding and encapsulation
-
-No controller queries the database context directly. Eight did until 2026-09-06; each was moved behind an Application-layer interface, and the rule now holds without exception.
-
-### 6.9.7 Coupling and cohesion
-
-§9.12.3 measures coupling and cohesion and plots the result against the main sequence.
-
-### 6.9.8 Elimination of duplication
-
-The single stylesheet of §6.7.2 and the assembly-scanning registration of §6.9.9 remove recurring duplication. The shared member-record editors of §6.7.3 are the known remaining case.
-
-### 6.9.9 Convention over configuration
-
-`AddInfrastructure` scans for service classes and registers each under its Application interface, so a conforming service needs no line in `Program.cs`. Nine non-conforming services are registered by hand.
-
-### 6.9.10 Principle of least astonishment
-
-The membership number `GHC-[Year]-[Serial]`, the `/api/[controller]` route shape and the uniform error envelope let a reader or client developer guess the next item correctly.
-
-### 6.9.11 GRASP
-
-`Member` computes its own standing (information expert). `MemberService` creates the history row beside the status change (creator). Controllers only delegate. `PaymentGatewayFactory` exists only to keep gateway selection out of controllers (pure fabrication).
-
-### 6.9.12 Principles deliberately traded away
-
-Four principles were traded away on purpose: no second file-storage adapter until one is needed (§6.9.4); a modular monolith in place of microservices, for operation by one person (§6.2); DTOs at every API boundary even where they copy a domain class, to keep the wire contract apart from the persistence model (NFR-C3).
-
-### 6.9.13 Creational patterns
-
-Table 6.4 lists the patterns applied and the alternative rejected for each.
-
-**Factory.** `PaymentGatewayFactory` resolves a gateway by key, so callers never name a concrete type. A switch statement in the controller was the first shape and was replaced when a second gateway made the duplication visible.
-
-**Singleton.** The container's lifetimes replace a hand-written Singleton, as for the configuration cache.
-
-### 6.9.14 Structural patterns
-
-**Adapter.** Each gateway class adapts a foreign payment API to the single `IPaymentGatewayService` contract, so the callback controller is written once.
-
-**Facade.** The service layer fronts the database context, so a controller never composes a query itself.
-
-**Decorator.** The middleware pipeline of Figure 6.9 is ASP.NET Core's own decorator chain.
-
-**Proxy.** The ten-minute cache in `OrgConfigService` stands in front of a configuration read.
-
-### 6.9.15 Behavioural patterns
-
-**Strategy.** The gateways are interchangeable strategies, and the database provider is chosen once at startup in the same way.
-
-**Observer.** SignalR group push, and Angular signals on the client.
-
-**Chain of Responsibility.** The middleware pipeline of §6.4.
-
-**Command.** Each controller action binds a typed DTO and dispatches to one handler. An explicit command hierarchy was judged needless ceremony at this size.
-
-### 6.9.16 Enterprise application patterns
-
-**Repository** is applied to one case only, `IFileUploadRepository`. **Unit of Work** is `DbContext.SaveChangesAsync`, one transaction per call. **Service Layer** is applied throughout. **Data Transfer Object** is used at every controller boundary (§6.9.12, on principles traded away). The **Domain Model** is anaemic in Fowler's sense [2], as §5.3.1 noted. EF Core's change tracker serves as the **Identity Map**.
-
-### 6.9.17 Architectural patterns
-
-Layered clean architecture (§6.3), dependency injection, MVC on the API, a smart and presentational split on Angular, publish–subscribe for SignalR, and the API as the single boundary for both clients.
-
-### 6.9.18 Angular and Flutter presentation patterns
-
-Angular components split informally into smart and presentational ones. Reactive state uses signals on the web and Riverpod on mobile. `authGuard` and its admin companions are the guard pattern, and an HTTP interceptor attaches the bearer token and runs the refresh flow of Figure 5.7 on a 401.
-
-### 6.9.19 Anti-patterns identified and remediated during development
-
-Table 6.6 records each one as symptom, diagnosis and what was done. One is remediated, one is designed
-against but not yet built, and one is accepted as it stands with the reason given.
-
-**God service, avoided by decomposition rather than discovered as a defect.** Splitting
-`FinancialService` from `FinancialLedgerService` (the two are separate
-registrations) kept the finance service from growing into one that owned both a business workflow
-and its append-only record of consequence.
-
-**Anaemic domain drift, noticed and knowingly not corrected.** §5.3.1 and §6.9.16 both record this:
-correcting it would have moved authorisation logic out of the service layer where every access-control
-test of §9.7 currently finds it uniformly.
-
-**Raw-control styling leak, partially remediated.** The shared control library of §6.7.3 remediates
-this for cross-cutting UI elements; the member-record duplication in the same section is the instance
-where the anti-pattern is named, designed against, and still present in the shipped code.
+Table 6.3 records three. One was avoided, one has a design that is not built, and one is accepted.
 
 ## 6.10 Architecture Decision Records and Design Verification
 
-Table 6.1 indexes the six decisions this chapter treats as architectural, meaning that reversing one
-would change the shape of the system rather than the contents of a file.
+Table 6.4 indexes the six decisions whose reversal would change the shape of the system.
 
-### Table 6.1 — ADR index
-
-| ADR | Decision | Context | Consequence |
-| --- | --- | --- | --- |
-| ADR-01 | Adopt clean architecture with a compiler-enforced dependency rule | §6.2: layering by convention had already once failed silently | NFR-M1 becomes checkable; four-assembly ceremony for a single-maintainer project |
-| ADR-02 | Pool provider-specific `ApplicationDbContext` shim types, not the base type | EF's `IMigrationsAssembly` matches migrations to the pooled context's exact runtime type; pooling the base type made `GetMigrations()` return zero migrations on every provider, so the self-healing boot logic was a silent no-op everywhere | Migrations apply correctly on boot on PostgreSQL, the only provider with a migration tree; the MySQL shim was removed once an audit found it advertised support it never had, and SQLite is kept only for a migration-free test-bootstrap path outside this boot logic |
-| ADR-03 | Never write live constitution publication through `HasData` | Seed data expressed as `HasData` reaches a populated database only through a migration, which pins revisable text to whichever migration carried it; the `EnsureCreated()`-built preprod database never received it at all | `ConstitutionSeeder.SyncAsync` runs at every boot; schema is handled separately by `MigrationBootstrapper` |
-| ADR-04 | Keep the manual payment path primary and leave gateway integration optional | §3.2, §8.7: the Association holds no merchant account and no gateway credentials | Permanent officer verification workload, quantified in §12.4, in exchange for holding no payment credential |
-| ADR-05 | Merge news and notices into one table discriminated by `PostType` | §6.5.2: identical shape apart from authorship rule | BR-03 enforced at the controller rather than by two schemas |
-| ADR-06 | Defer a second `IFileStorageService` implementation | §6.9.4: no second storage requirement exists yet | Interface segregation is structural, not yet demonstrated |
-
-Table 6.5 checks the architecture against the utility tree of Figure 3.5. It maps each quality-attribute scenario to the tactic that meets it. QAS-01's directory latency maps to indexed queries (§6.5.3) and the cache in front of configuration reads (§6.8). QAS-03's session invalidation maps to `SecurityStampMiddleware`. QAS-06's maintainability scenario maps to the dependency rule and the risk-weighted coverage of §9.12.5. QAS-08's auditability scenario maps to the business rules catalogue of §5.5, which is as much an architecture artefact as a requirements one. Nothing
-in this verification is new measurement; it is a cross-check that the design of this chapter actually
-answers the scenarios Chapter 3 set, which Chapter 9 then measures.
+Table 6.5 checks the design against the utility tree of Figure 3.3, one row per scenario. The tactics are
+present in the code. Chapter 9 says which of the targets have been measured. Two are weak: QAS-05 has no
+automatic retry of failed mail, and QAS-09 has a tested restore procedure but no daily schedule.
 
 ## 6.11 Summary
 
-Clean architecture was chosen over a modular monolith and over microservices for a reason specific
-to this project, a compiler-enforced rule where a convention had already failed once, not as a
-default best practice. The four layers, three persistence providers, four payment-gateway adapters
-and one configuration document give the system the substitutability §6.9.4 and §6.9.5 claim, in
-the one case that has actually been exercised and honestly not yet in the other. The pattern catalogue
-of §6.9 and the principle evidence of §6.9 are written so that a claim in this chapter can be
-checked against a file, not only against this chapter's own prose. Chapter 7 now reports how this
-design was actually built.
+Clean architecture was chosen because a compiler can enforce its one rule, and one maintainer cannot rely
+on review to do so. Interfaces around the database provider, the payment gateways and the file store
+allow each to be replaced. The gaps are named: no database constraint on the
+active constitution, twelve entity sets without configuration, duplicated member editors, and no
+daily backup schedule. Chapter 7 reports how the design was built.
 
 ---
 
 ## Figures and Tables
 
-### Figure 6.1 — High-level architecture diagram {landscape}
+### Figure 6.1 — High-level architecture diagram
 
 ```mermaid
+%%{init: {"flowchart": {"rankSpacing": 20, "subGraphTitleMargin": {"top": 2, "bottom": 8}}}}%%
 flowchart TB
     subgraph Clients
-      direction TB
+      direction LR
       WEB[Angular 21 Web<br/>public + portal + admin]
       MOB[Flutter Mobile<br/>Android + iOS]
     end
     subgraph API_L["GHCAA.API"]
       direction TB
-      MW[Middleware pipeline]
+      MW[Middleware<br/>pipeline]
       CTRL[50 Controllers]
       HUB[2 SignalR hubs]
     end
     subgraph APP_L["GHCAA.Application"]
-      IFACE[62 service interfaces + DTOs]
+      IFACE[64 service<br/>interfaces + DTOs]
     end
     subgraph INF_L["GHCAA.Infrastructure"]
       direction TB
-      SVC[Service implementations]
-      GW[4 payment gateway adapters]
-      DBC[2 DbContext provider shims]
+      SVC[Service<br/>implementations]
+      GW[4 payment<br/>gateway adapters]
+      DBC[2 DbContext<br/>provider shims]
     end
     subgraph DOM_L["GHCAA.Domain"]
-      ENT[93 entity sets, 48 enums]
+      ENT[92 entity classes,<br/>49 enums]
     end
     subgraph STORE["Storage"]
       direction TB
-      DB[(PostgreSQL;<br/>SQLite - tests only)]
-      FS[(wwwroot/uploads)]
-      EXT[bKash / Nagad /<br/>SSLCommerz / DGePay]
+      DB[(PostgreSQL;<br/>SQLite in<br/>tests only)]
+      FS[(File store:<br/>local disk<br/>or S3)]
+      EXT[bKash, Nagad,<br/>SSLCommerz,<br/>DGePay]
     end
-    WEB -->|HTTPS + JWT| MW
-    MOB -->|HTTPS + JWT| MW
-    WEB -.->|WebSocket| HUB
-    MOB -.->|WebSocket| HUB
-    MW --> CTRL --> IFACE
+    Clients -->|HTTPS + JWT| MW
+    Clients -.->|WebSocket| HUB
+    MW --> CTRL
+    CTRL --> IFACE
     SVC --> IFACE
-    SVC --> ENT
+    SVC ---> ENT
     SVC --> DBC --> DB
     SVC --> FS
-    GW --> EXT
-    SVC --> GW
+    SVC --> GW --> EXT
     SVC -.->|IRealTimeService| HUB
 ```
 
@@ -476,17 +339,32 @@ erDiagram
     ACADEMIC_RECORD {
         int Id PK
         int MemberId FK
-        string Institution
+        string InstitutionName
     }
     PROFESSIONAL_RECORD {
         int Id PK
         int MemberId FK
-        string Employer
+        string OrganizationName
     }
     MEMBER ||--o| USER : "signs in as"
     MEMBER ||--o{ ACADEMIC_RECORD : "has"
     MEMBER ||--o{ PROFESSIONAL_RECORD : "has"
 ```
+
+### Table 6.1 — API endpoint catalogue (main controllers)
+
+| Controller | Route | Access | Purpose |
+| --- | --- | --- | --- |
+| AuthController | /api/auth | Public, rate-limited | Sign-in and token refresh |
+| RegistrationController | /api/auth | Public, rate-limited | Registration wizard and codes |
+| MemberImportController | /api/admin/members/import | Admin | Bulk import |
+| EventsController | /api/events | Public read, member registration, admin management | Capacity and waitlist |
+| FinancialLedgerController | /api/ledger | SuperAdmin | Ledger entries; a reversal needs step-up |
+| GatewaysController | /api/gateways | Public | Payment start, callbacks and webhook, each verified with the gateway |
+| PaymentConfigController | /api/payment-config | Active accounts public, the rest SuperAdmin | Payment account details |
+| GovernanceController | /api/governance | Public read, signed-in vote | Constitution, committee record, open amendments and the vote on them |
+| AdminGovernanceController | /api/admin/governance | Admin | Committee and amendment administration, vote count, quorum |
+| HealthController | /healthz | Public | Liveness and database check |
 
 ### Figure 6.3 — Entity–relationship diagram, standing and money sub-model
 
@@ -575,6 +453,7 @@ erDiagram
         int ConstitutionId FK
         int MemberId FK
         bool IsFor
+        string EligibilityBasis
     }
     EC_PERIOD {
         int Id PK
@@ -585,13 +464,52 @@ erDiagram
         int Id PK
         int ECPeriodId FK
         int MemberId FK
-        string Position
+        int Position
     }
     CONSTITUTION ||--o{ AMENDMENT_VOTE : "receives"
     MEMBER ||--o{ AMENDMENT_VOTE : "casts"
     EC_PERIOD ||--o{ EC_MEMBER : "seats"
     MEMBER ||--o{ EC_MEMBER : "may hold"
 ```
+
+### Table 6.2 — Design pattern catalogue
+
+| Pattern | Where it is used | Reason, or the alternative rejected |
+| --- | --- | --- |
+| Factory | `PaymentGatewayFactory` returns a gateway by key | Replaced a switch statement in the controller when a second gateway was added |
+| Strategy | The four gateways; the two database providers; the two file stores | One class with a branch per provider |
+| Adapter | Each gateway class turns a foreign payment API into one contract | One callback controller per gateway |
+| Singleton | Container lifetimes, as for the institution profile | Hand-written singletons |
+| Facade and Service Layer | Services in front of the database context | Controllers that write their own queries |
+| Proxy | Ten-minute cache inside `OrgConfigService` | A database read on every request |
+| Chain of Responsibility | Middleware pipeline, Figure 6.9 | Checks repeated in each controller |
+| Observer | SignalR group messages; Angular signals | Polling by the client |
+| Command | Each action binds one typed DTO and calls one handler | A command class hierarchy, too heavy at this size |
+| Repository | `IFileUploadRepository` only | One repository per entity, which EF Core already covers |
+| Unit of Work, Identity Map | EF Core's `SaveChangesAsync` and change tracker | Hand-written transaction code for single saves |
+| Data Transfer Object | Every controller boundary | Sending domain classes to clients |
+| MVC, publish–subscribe | API controllers; SignalR hubs | — |
+| Smart and presentational components, guard, interceptor | Angular client; the interceptor renews an expired session | Session handling in each component |
+| Observable state | Riverpod providers in the Flutter client | State held in each widget |
+
+### Table 6.3 — Anti-patterns
+
+| Symptom | Diagnosis | Action | Status |
+| --- | --- | --- | --- |
+| One finance service would own both the workflow and the ledger | God service | `FinancialService` and `FinancialLedgerService` kept separate | Avoided |
+| Two templates show the same member fields and drift apart | Duplication in the presentation layer | Shared editors designed, §6.7 | Not yet built |
+| State in entities, behaviour in services | Anaemic domain model | Kept, so that access rules stay in the service layer, where the tests find them | Accepted |
+
+### Table 6.4 — ADR index
+
+| ADR | Decision | Context | Consequence |
+| --- | --- | --- | --- |
+| ADR-01 | Clean architecture with a dependency rule the compiler enforces | §6.2: layering by convention had already failed once without warning | NFR-M1 can be checked; four projects for one maintainer |
+| ADR-02 | Pool the provider-specific context types and not the base type | EF Core matches migrations to the exact type of the pooled context, so pooling the base type found no migrations on any provider | Migrations apply at startup on PostgreSQL; the MySQL type was removed and SQLite is kept for tests |
+| ADR-03 | Never publish constitution text through `HasData` | `HasData` reaches an existing database only through a migration, and the preprod database never received it | `ConstitutionSeeder` handles text and `MigrationBootstrapper` handles schema |
+| ADR-04 | Keep manual payment as the main path and gateways optional | The Association has no merchant account and no gateway credentials (§8.7) | Officers verify payments permanently; the platform holds no payment credential |
+| ADR-05 | One table for news and notices, separated by `PostType` | The two differ only in who may create them (§6.5.2) | The controller enforces BR-03 |
+| ADR-06 | Choose the file store by a setting, behind one interface | The host's disk is cleared on each deployment, so uploads were lost | Local disk for development, S3 for hosting, no change to callers |
 
 ### Figure 6.6 — Entity–relationship diagram, election roll and nominations sub-model
 
@@ -625,7 +543,6 @@ erDiagram
         int ElectionId FK
         int NominationId FK
         int VoteCount
-        bool IsElected
     }
     ELECTION_AUDIT_ENTRY {
         int Id PK
@@ -633,13 +550,13 @@ erDiagram
         string PrevHash
         string Hash
     }
-    ELECTION ||--o{ ELECTION_SEAT : "offers"
-    ELECTION ||--o{ VOTER_ROLL : "freezes"
-    MEMBER ||--o{ VOTER_ROLL : "listed in"
-    ELECTION_SEAT ||--o{ NOMINATION : "receives"
-    MEMBER ||--o{ NOMINATION : "stands or backs"
     ELECTION ||--o{ ELECTION_RESULT : "declares"
     ELECTION ||--o{ ELECTION_AUDIT_ENTRY : "logs"
+    ELECTION ||--o{ ELECTION_SEAT : "offers"
+    ELECTION_SEAT ||--o{ NOMINATION : "receives"
+    MEMBER ||--o{ NOMINATION : "stands or backs"
+    MEMBER ||--o{ VOTER_ROLL : "is listed in"
+    ELECTION ||--o{ VOTER_ROLL : "freezes"
 ```
 
 ### Figure 6.7 — Entity–relationship diagram, voting and count sub-model
@@ -693,6 +610,7 @@ flowchart TB
     ES -->|requires| DBC[ApplicationDbContext]
     ES -->|requires| IFS[IFileStorageService]
     IFS -.->|provided by| LFS[LocalFileStorageService]
+    IFS -.->|or by| S3[S3FileStorageService]
 ```
 
 ### Figure 6.9 — Middleware pipeline diagram
@@ -701,15 +619,15 @@ flowchart TB
 flowchart TB
     subgraph R1[" "]
       direction LR
-      R([Request]) --> M1[ExceptionMiddleware] --> M2[SecurityHeadersMiddleware] --> M3[AuditLogMiddleware]
+      R([Request]) --> A1[Forwarded<br/>headers] --> A2[Correlation ID] --> A3[www redirect] --> A4[Exception<br/>handling] --> A5[CORS]
     end
     subgraph R2[" "]
       direction LR
-      M4[RateLimiter: named, global] --> M5[WebSockets] --> M6[StaticFiles] --> M7[QueryStringTokenMiddleware]
+      B1[Compression,<br/>output cache] --> B2[HSTS, HTTPS<br/>redirect] --> B3[Security<br/>headers] --> B4[Audit log] --> B5[Rate limiter]
     end
     subgraph R3[" "]
       direction LR
-      M8[Authentication, JWT] --> M9[SecurityStampMiddleware] --> M10[Authorization] --> M11[Controllers / Hubs]
+      C1[WebSockets,<br/>static files] --> C2[Authentication] --> C3[Security<br/>stamp] --> C4[Anti-forgery<br/>check] --> C5[Authorisation] --> C6[Controllers,<br/>hubs]
     end
     R1 --> R2 --> R3
     style R1 fill:none,stroke:none
@@ -722,67 +640,26 @@ flowchart TB
 ```mermaid
 flowchart TB
     ROOT["/"] --> PUB[Public tree:<br/>landing, login, register,<br/>directory, constitution, elections]
-    ROOT --> PORTAL{authGuard}
-    PORTAL --> MEM[Member tree:<br/>dashboard, profile, payments,<br/>id-card, messages, assistant]
-    ROOT --> ADMINROOT{authGuard + adminGuard}
-    ADMINROOT --> ADM[Admin tree:<br/>approvals, members, events,<br/>news, gallery, comm, themes]
+    ROOT --> PORTAL{authGuard +<br/>memberGuard}
+    PORTAL --> MEM[Member tree /portal:<br/>dashboard, profile, payments,<br/>id-card, messages, election]
+    ROOT --> OFFG{authGuard}
+    OFFG --> OFF[Officials tree /officials:<br/>appointments,<br/>assigned elections]
+    ROOT --> ADMINROOT{authGuard +<br/>adminGuard}
+    ADMINROOT --> ADM[Admin tree /admin:<br/>approvals, members, events,<br/>news, gallery]
     ADMINROOT --> SUPER{+ superAdminGuard}
-    SUPER --> SADM[SuperAdmin tree:<br/>ledger, fee config,<br/>payment config, roles, audit]
+    SUPER --> SADM[SuperAdmin pages:<br/>ledger, payment config,<br/>roles, audit]
 ```
-
-### Table 6.2 — Data dictionary (representative slice; the full dictionary is generated from the schema)
-
-| Table | Column | Type | Constraint | Description |
-| --- | --- | --- | --- | --- |
-| Members | Email | string | Unique index | Login identifier alongside membership number |
-| Members | NID | string | Unique index | National identity number, 10/13/17 digits |
-| Members | MobileNo | string | Unique index | 11-digit mobile number |
-| Members | Status | MembershipStatus enum | Composite index with IsArchived | Drives the state machine of Figure 5.5 |
-| AmendmentVotes | (ConstitutionId, MemberId) | composite | Unique index | Enforces BR-02, one vote per member per version |
-| EventRegistrations | (EventId, MemberId) | composite | Unique index | Prevents duplicate registration |
-| PaymentHistories | TransactionId | string | Unique index | Prevents duplicate crediting of one declared payment |
-| PaymentHistories | GatewayPaymentId | string | Unique index | Prevents duplicate crediting of one gateway callback |
-| RefreshTokens | TokenHash | string(64) | Unique index | SHA-256 hash; plaintext token never persisted |
-| OrganizationConfigs | ConfigJson | text/JSONB | — | Whole configuration document, §6.5.2 |
-| Constitutions | IsActive | bool | Not database-enforced | Exactly-one invariant maintained procedurally, §6.5.2 |
-
-### Table 6.3 — API endpoint catalogue (by controller; the full catalogue is the generated OpenAPI document)
-
-| Controller | Route | Authorisation | Notes |
-| --- | --- | --- | --- |
-| AuthController | /api/auth | Public | Login, social login |
-| RegistrationController | /api/registration | Public, rate-limited | Registration wizard, OTP |
-| MemberImportController | /api/admin/members/import | SuperAdmin | Bulk import |
-| EventsController | /api/events | Public read, Auth register, Admin manage | Capacity and waitlist logic |
-| FinancialLedgerController | /api/ledger and /api/financial/ledger | SuperAdmin | Append-only ledger; the controller carries both route attributes, with no comment recording why |
-| GatewaysController | /api/gateways | Auth + public webhook | Callback verification |
-| PaymentConfigController | /api/payment-config | SuperAdmin write, Auth read | Depends on `IPaymentConfigService` (2026-09-06; was `ApplicationDbContext` directly) |
-| GovernanceController | /api/governance | Public read, Admin write | Constitution, EC record |
-| AdminGovernanceController | /api/admin/governance | Admin | Committee and amendment administration |
-| HealthController | /healthz | Public | Depends on `IDatabaseHealthService` (2026-09-06; was `ApplicationDbContext` directly) |
-
-### Table 6.4 — Design pattern catalogue (selected entries; full catalogue is §6.9 in full)
-
-| Pattern | Category | Problem and forces | Participants here | Alternative rejected |
-| --- | --- | --- | --- | --- |
-| Factory | Creational | Growing set of interchangeable gateways; callers must not name a concrete type | PaymentGatewayFactory, IPaymentGatewayService | Switch statement in the controller |
-| Strategy | Behavioural | Same operation, several incompatible implementations | The four gateway classes; the three DbContext shims | A single class with provider-conditional branches |
-| Repository | Enterprise | Isolate persistence detail from a caller | IFileUploadRepository only | Uniform repository per entity, rejected as unneeded ceremony given EF Core's own abstraction |
 
 ### Table 6.5 — Quality-attribute scenario to architectural tactic mapping
 
 | Scenario | Tactic |
 | --- | --- |
-| QAS-01 (directory latency) | Composite database index; ten-minute configuration cache keeps unrelated reads off the hot path |
-| QAS-03 (session invalidation) | SecurityStampMiddleware, positioned after authentication and before authorisation |
-| QAS-06 (maintainability, one field end to end) | Convention-based DI registration; single stylesheet; DTOs isolate the wire contract from schema change |
-| QAS-07 (dependency-rule violation caught at build) | Project-reference enforcement of the dependency rule, §6.3.6 |
-| QAS-08 (auditability of the vote-eligibility rule) | Business rules catalogue, §5.5, naming the exact method for every constitutional rule |
-
-### Table 6.6 — Anti-patterns detected and remediated
-
-| Symptom | Diagnosis | Refactoring applied | Status |
-| --- | --- | --- | --- |
-| A service accreting both workflow and ledger-posting responsibility | God service | FinancialService split from FinancialLedgerService | Remediated |
-| Two independent templates rendering the same member fields, drifting in order and labelling | Duplication across presentation layer | AcademicHistoryEditor, EcHistoryView and related sub-components designed | Designed, not yet built (§6.7.3) |
-| Business state and behaviour split across entity and service | Anaemic domain model | Not corrected; kept for uniform authorisation, §6.9.16 | Accepted, not remediated |
+| QAS-01, directory latency | Index on status and archive flag; paged results |
+| QAS-02, first page on a phone | Routes loaded on demand; compressed responses; image size limit |
+| QAS-03, session invalidation | Security stamp checked between authentication and authorisation |
+| QAS-04, no disclosure between members | Access rule on each endpoint, and ownership checked on the server |
+| QAS-05, mail outage | Mail behind one interface; failed bulk messages recorded. No automatic retry, and any step that needs an emailed code waits for mail |
+| QAS-06, cost of adding one field | Services registered by convention; one stylesheet; DTOs separate the contract from the schema |
+| QAS-07, dependency rule broken | Project references (§6.3) and a layer test (§9.2) |
+| QAS-08, audit of the voting rule | Business rules catalogue of §5.5, which names the method behind each rule |
+| QAS-09, loss of the database | Schema, constitution and default settings are rebuilt from code; member data comes back from a dump taken by the backup script (§10.5) |
