@@ -48,6 +48,8 @@ class _Adapter implements HttpClientAdapter {
         return _json(options.method == 'POST' ? _election : [_election]);
       case '/elections/12/voter-roll/freeze':
         return _json({'count': 40});
+      case '/elections/12/key-copies':
+        return _json([]);
       case '/elections/12/count':
         return _json([]);
       default:
@@ -96,11 +98,11 @@ void main() {
   });
 
   test('FR-39 (spec 023, 84.44): the ballot key goes up as publicKey, and a 202 waits', () async {
-    expect(await service.setBallotKey(12, 'SPKI'), isFalse);
+    expect(await service.setBallotKey(12, 'SPKI', [3, 4]), isFalse);
     adapter.stored.add('/admin/elections/12/ballot-key');
-    expect(await service.setBallotKey(12, 'SPKI'), isTrue);
+    expect(await service.setBallotKey(12, 'SPKI', [3, 4]), isTrue);
+    expect(adapter.bodies.first, {'publicKey': 'SPKI', 'holderAppointmentIds': [3, 4]});
     expect(adapter.requests.first, 'POST /admin/elections/12/ballot-key');
-    expect(adapter.bodies.first, {'publicKey': 'SPKI'});
   });
 
   test('FR-024 (spec 018, 84.44): a count with the key file returns the results on 200', () async {
@@ -189,5 +191,17 @@ void main() {
     // FR-37.1a. The phase goes as a quoted JSON string. A bare one fails to parse on the API.
     expect(adapter.bodies[9], jsonEncode(ElectionPhases.polling));
     expect(adapter.bodies.last, jsonEncode(ElectionPhases.archived));
+  });
+
+  test('37.14a: a holder reads the key copies and confirms their own', () async {
+    await service.getKeyCopies(12);
+    await service.confirmKeyCopy(12);
+    expect(adapter.requests,
+        ['GET /elections/12/key-copies', 'POST /elections/12/key-copy/confirm']);
+  });
+
+  test('37.14a: the key copies readiness item has a label', () {
+    expect(electionReadinessLabel('key-copies'),
+        'Every key holder has confirmed their copy');
   });
 }

@@ -1,7 +1,7 @@
 <section class="admin-feature">
     <app-page-header title="Elections" [total]="elections().length" emptySubtitle="Create and run the association election">
         <small subtitle>{{ elections().length }} election(s)</small>
-        <button actions *ngIf="isAdmin()" class="btn btn-accent" (click)="showForm.set(!showForm())">{{ showForm() ? 'Close' : 'New election' }}</button>
+        <button actions *ngIf="isAdmin()" class="btn btn-accent" (click)="toggleForm()">{{ showForm() ? 'Close' : 'New election' }}</button>
     </app-page-header>
 
     <div class="tabs">
@@ -33,6 +33,7 @@
             <div class="form-group"><label for="election-withdrawal-closes-on">{{ text.WITHDRAWAL_CLOSES_ON_LABEL }}</label><input id="election-withdrawal-closes-on" type="date" aria-describedby="election-withdrawal-closes-on-hint" [(ngModel)]="form.withdrawalClosesOn"><small id="election-withdrawal-closes-on-hint" class="text-muted text-xs">{{ text.WITHDRAWAL_CLOSES_ON_HINT }}</small></div>
             <div class="form-group"><label for="election-polling-opens-on">{{ text.POLLING_OPENS_ON_LABEL }}</label><input id="election-polling-opens-on" type="date" required aria-describedby="election-polling-opens-on-hint" [(ngModel)]="form.pollingOpensOn"><small id="election-polling-opens-on-hint" class="text-muted text-xs">{{ text.POLLING_OPENS_ON_HINT }}</small></div>
             <div class="form-group"><label for="election-polling-closes-on">{{ text.POLLING_CLOSES_ON_LABEL }}</label><input id="election-polling-closes-on" type="date" required aria-describedby="election-polling-closes-on-hint" [(ngModel)]="form.pollingClosesOn"><small id="election-polling-closes-on-hint" class="text-muted text-xs">{{ text.POLLING_CLOSES_ON_HINT }}</small></div>
+            <app-election-limit-fields [limits]="form" idSuffix="new"></app-election-limit-fields>
             <div class="form-group checkbox-group"><input type="checkbox" id="election-is-test" aria-describedby="election-is-test-hint" [(ngModel)]="form.isTest" /><label for="election-is-test">{{ text.TEST_RUN_LABEL }}</label></div>
             <small id="election-is-test-hint" class="text-muted text-xs">{{ text.TEST_RUN_HINT }}</small>
             <div class="form-group"><label for="election-description">Description</label><textarea id="election-description" [(ngModel)]="form.description"></textarea></div>
@@ -41,6 +42,7 @@
                 <div class="form-group"><label [for]="'seats-' + i">Seats</label><input [id]="'seats-' + i" type="number" min="1" [attr.aria-describedby]="'seats-hint-' + i" [(ngModel)]="position.seats"><small [id]="'seats-hint-' + i" class="text-muted text-xs">{{ text.SEATS_HINT }}</small></div>
                 <button class="btn btn-secondary btn-sm" *ngIf="(form.positions?.length ?? 0) > 1" (click)="removePosition(i)">Remove position</button>
             </div>
+            <p class="text-danger-color" role="alert" *ngIf="createError()">{{ createError() }}</p>
             <div class="flex gap-2"><button class="btn btn-secondary" (click)="addPosition()">Add position</button><button class="btn btn-primary" [disabled]="saving()" (click)="create()">{{ saving() ? 'Saving...' : 'Create election' }}</button></div>
         </div>
         <div class="filter-bar">
@@ -71,13 +73,25 @@
                     <button class="btn btn-secondary btn-sm" *ngIf="election.eligibleVoterCount && can(election, 'ManageVoterRoll')" (click)="downloadRoll(election)">Download voter roll</button>
                     <button class="btn btn-secondary btn-sm" *ngIf="election.phase === 'Polling' && can(election, 'ChangePhase')" [disabled]="closingId() === election.id" (click)="close(election)">{{ closingId() === election.id ? 'Closing...' : 'Close' }}</button>
                     <button class="btn btn-primary btn-sm" *ngIf="election.phase === 'Counting' && can(election, 'Declare')" [disabled]="declaringId() === election.id" (click)="declareResults(election)">{{ declaringId() === election.id ? 'Declaring...' : text.DECLARE_BUTTON }}</button>
-                    <button class="btn btn-secondary btn-sm" *ngIf="canSetBallotKey(election) && can(election, 'SetBallotKey')" [disabled]="keyingId() === election.id" (click)="createBallotKey(election)">{{ keyingId() === election.id ? 'Making key...' : (election.ballotKeyFingerprint ? 'Replace officer key' : 'Make officer key') }}</button>
+                    <button class="btn btn-secondary btn-sm" *ngIf="canSetBallotKey(election) && can(election, 'SetBallotKey')" [disabled]="keyingId() === election.id" (click)="openKeyHolders(election)">{{ keyingId() === election.id ? 'Making key...' : (election.ballotKeyFingerprint ? 'Replace officer key' : 'Make officer key') }}</button>
                     <input #keyFile type="file" class="hidden" accept=".pem,.txt" (change)="countWithKeyFile(election, $event)">
                     <button class="btn btn-primary btn-sm" *ngIf="election.phase === 'Counting' && can(election, 'Count')" [disabled]="countingId() === election.id" (click)="keyFile.click()">{{ countingId() === election.id ? 'Counting...' : 'Count with officer key' }}</button>
                     <button class="btn btn-secondary btn-sm" *ngIf="can(election, 'ViewDashboard')" (click)="loadApprovals(election)">Waiting approvals</button>
                     <button class="btn btn-secondary btn-sm" *ngIf="can(election, 'AppointOfficials')" (click)="toggleOfficials(election)">{{ officialsOpenId() === election.id ? 'Hide officials' : 'Officials' }}</button>
                     <button class="btn btn-secondary btn-sm" *ngIf="can(election, 'ManageSetup') || can(election, 'ViewDashboard')" (click)="toggleFormRecords(election)">{{ formRecordsOpenId() === election.id ? 'Hide form records' : text.FORM_RECORDS_TITLE }}</button>
                     <button class="btn btn-secondary btn-sm" *ngIf="can(election, 'Count') && can(election, 'ManageSetup')" (click)="togglePrintRecords(election)">{{ printRecordsOpenId() === election.id ? text.PRINT_RECORDS_HIDE : text.PRINT_RECORDS_TITLE }}</button>
+                </div>
+            </div>
+            <div class="stack gap-2" *ngIf="holderPickerId() === election.id" data-card="key-holders">
+                <p>{{ text.KEY_HOLDERS_HINT(keyCopyCount()) }}</p>
+                <label class="flex gap-2 items-center" *ngFor="let holder of holderOptions()">
+                    <input type="checkbox" [checked]="holderIds().includes(holder.id)" (change)="toggleKeyHolder(holder.id)">
+                    {{ holder.displayName }}, {{ holder.personaName }}
+                </label>
+                <p class="text-muted" *ngIf="holderOptions().length < keyCopyCount()">{{ text.KEY_HOLDERS_TOO_FEW }}</p>
+                <div class="flex gap-2">
+                    <button class="btn btn-primary btn-sm" data-action="make-key" [disabled]="keyingId() === election.id || holderIds().length !== keyCopyCount()" (click)="createBallotKey(election)">{{ keyingId() === election.id ? 'Making key...' : 'Make key' }}</button>
+                    <button class="btn btn-secondary btn-sm" (click)="holderPickerId.set(null)">Cancel</button>
                 </div>
             </div>
             <div class="stack gap-2" *ngIf="unfreezeOpenId() === election.id">
@@ -109,7 +123,7 @@
                 </div>
             </div>
             <app-election-officials *ngIf="officialsOpenId() === election.id" [election]="election" (pending)="onOfficialPending($event)"></app-election-officials>
-            <app-election-form-records *ngIf="formRecordsOpenId() === election.id" [election]="election" (changed)="onFormRecordsChanged($event)"></app-election-form-records>
+            <app-election-form-records *ngIf="formRecordsOpenId() === election.id" [election]="election" (changed)="onFormRecordsChanged($event)" (pending)="onOfficialPending($event)"></app-election-form-records>
             <app-election-print-records *ngIf="printRecordsOpenId() === election.id" [election]="election"></app-election-print-records>
             <div class="stack gap-2" *ngIf="election.candidates.length > 0">
                 <div class="flex flex-wrap justify-between items-center gap-2" *ngFor="let candidate of election.candidates">

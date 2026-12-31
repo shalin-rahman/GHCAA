@@ -1,0 +1,22 @@
+@if (copies.length > 0) {
+    <div class="glass-card stack gap-2" data-card="key-copies">
+        <h2>{{ text.KEY_COPIES_TITLE }}</h2>
+        @for (c of copies; track c.appointmentId) {
+            <div class="flex flex-wrap justify-between items-center gap-2" data-row="key-copy">
+                <span>
+                    {{ c.holderName }}. Recorded {{ utcToLocal(c.recordedAt) | appDate }} {{ utcToLocal(c.recordedAt) | date:'shortTime' }}.
+                    @if (c.destroyedAt) {
+                        Destroyed {{ utcToLocal(c.destroyedAt) | appDate }}.
+                    } @else if (c.confirmedAt) {
+                        Confirmed {{ utcToLocal(c.confirmedAt) | appDate }} {{ utcToLocal(c.confirmedAt) | date:'shortTime' }}.
+                    } @else {
+                        Not confirmed yet.
+                    }
+                </span>
+                @if (c.isMine && !c.confirmedAt && !c.destroyedAt) {
+                    <button type="button" class="btn btn-primary btn-sm" data-action="confirm-copy" [disabled]="saving()" (click)="confirm()">{{ text.KEY_COPY_CONFIRM_BUTTON }}</button>
+                }
+            </div>
+        }
+    </div>
+}

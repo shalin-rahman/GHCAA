@@ -338,6 +338,29 @@ namespace GHCAA.Tests.Services
             (await _context.Users.AsNoTracking().AnyAsync(x => x.Id == user.Id)).Should().BeTrue();
         }
 
+        // A new key from an election table to Users has to be added to HasElectionRecordsAsync.
+        [Test]
+        [Category("FR-39")]
+        public void HasElectionRecordsAsync_CoversEveryElectionKeyToUsers()
+        {
+            var keys = _context.Model.GetEntityTypes()
+                .SelectMany(t => t.GetForeignKeys())
+                .Where(k => k.PrincipalEntityType.ClrType == typeof(User)
+                    && k.DeleteBehavior == DeleteBehavior.Restrict
+                    && (k.DeclaringEntityType.ClrType.Name.StartsWith("Election") || k.DeclaringEntityType.ClrType.Name.StartsWith("Scrutiny")))
+                .Select(k => $"{k.DeclaringEntityType.ClrType.Name}.{k.Properties[0].Name}");
+
+            keys.Should().BeEquivalentTo(
+                "ElectionAppointment.UserId",
+                "ElectionApproval.RequestedByUserId", "ElectionApproval.ApprovedByUserId", "ElectionApproval.RejectedByUserId", "ElectionApproval.ExecutedByUserId",
+                "ElectionConflictDeclaration.DeclaredByUserId", "ElectionFormPrint.PrintedByUserId", "ElectionFormPrint.RevokedByUserId",
+                "ElectionPaperCount.EnteredByUserId", "ElectionPaperCount.ApprovedByUserId",
+                "ElectionRecountRequest.DecidedByUserId", "ElectionRecountRequest.RecordedByUserId", "ElectionRecountRequest.RecountedByUserId",
+                "ElectionPurgeRecord.RequestedByUserId", "ElectionPurgeRecord.ApprovedByUserId",
+                "ElectionRulesUnlock.OpenedByUserId", "ElectionRulesUnlock.ClosedByUserId",
+                "ScrutinyDecision.DecidedByUserId");
+        }
+
         [Test]
         public async Task HasElectionRecordsAsync_UserWithNone_IsFalse()
         {

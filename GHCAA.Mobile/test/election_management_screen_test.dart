@@ -4,6 +4,9 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:ghcaa_mobile/core/config/org_config.dart';
+import 'package:ghcaa_mobile/core/services/org_config_service.dart';
+import 'package:ghcaa_mobile/core/constants/app_constants.dart';
 import 'package:ghcaa_mobile/core/theme/app_theme.dart';
 import 'package:ghcaa_mobile/features/auth/auth_service.dart';
 import 'package:ghcaa_mobile/features/elections/ballot_key.dart';
@@ -46,9 +49,20 @@ class _FakeElectionService extends ElectionService {
     calls.add('remove $electionId $candidateId');
   }
 
+  List<ElectionAppointment> appointments = [
+    _official(21, 1, 'Rina'),
+    // The same person in a second role can still hold only one copy.
+    _official(22, 1, 'Rina'),
+    _official(23, 2, 'Tanvir'),
+    _official(24, 3, 'Sadia', accepted: false),
+  ];
+
   @override
-  Future<bool> setBallotKey(int id, String publicKey) async {
-    calls.add('ballot-key $id $publicKey');
+  Future<List<ElectionAppointment>> getAppointments(int electionId) async => appointments;
+
+  @override
+  Future<bool> setBallotKey(int id, String publicKey, List<int> holderAppointmentIds) async {
+    calls.add('ballot-key $id $publicKey $holderAppointmentIds');
     return waiting;
   }
 
@@ -69,6 +83,18 @@ class _FakeElectionService extends ElectionService {
     );
   }
 }
+
+ElectionAppointment _official(int id, int userId, String name, {bool accepted = true}) =>
+    ElectionAppointment(
+      id: id,
+      userId: userId,
+      electionTitle: 'EC 2026',
+      personaName: 'Scrutineer',
+      declarationText: '',
+      displayName: name,
+      acceptedAt: accepted ? DateTime(2026, 10, 1) : null,
+      isLive: true,
+    );
 
 // Stands in for the isolate and the platform file dialogs.
 class _FakeKeyTools extends BallotKeyTools {
@@ -128,11 +154,13 @@ void main() {
   }
 
   Future<_FakeElectionService> pump(WidgetTester tester, AdminElection election,
-      {BallotKeyTools tools = const BallotKeyTools()}) async {
+      {BallotKeyTools tools = const BallotKeyTools(),
+      List<ElectionAppointment>? appointments}) async {
     tester.view.physicalSize = const Size(390, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final service = _FakeElectionService();
+    if (appointments != null) service.appointments = appointments;
     await tester.pumpWidget(ProviderScope(
       overrides: [
         adminElectionsProvider.overrideWith((ref) async => [election]),
@@ -141,6 +169,7 @@ void main() {
         roleProvider.overrideWith((ref) => Future.value('Admin')),
         isSuperAdminProvider.overrideWith((ref) async => false),
         activeSpecialThemeProvider.overrideWith((ref) async => null),
+        orgConfigProvider.overrideWith((ref) async => OrgConfig.fromJson(const {})),
       ],
       child: MaterialApp.router(
         theme: AppTheme.midnightTheme,
@@ -154,6 +183,14 @@ void main() {
   }
 
   Finder key(String k) => find.byKey(Key(k));
+
+  Future<void> pickHolders(WidgetTester tester) async {
+    await tester.tap(key('holder-21'));
+    await tester.tap(key('holder-23'));
+    await tester.pump();
+    await tester.tap(key('holders-next'));
+    await settle(tester);
+  }
 
   testWidgets('an announced election offers publish and roll edits, not close or count',
       (tester) async {
@@ -244,14 +281,49 @@ void main() {
 
     await tester.tap(key('action-ballot-key'));
     await settle(tester);
+    await pickHolders(tester);
     expect(find.text('Make returning officer key'), findsOneWidget);
     await tester.tap(find.text('MAKE KEY'));
     await settle(tester);
 
     expect(tools.saved.keys.single, 'ec-2026-returning-officer-key.pem');
     expect(tools.saved.values.single, ballotKeyPem('PKCS8'));
-    expect(service.calls, ['ballot-key 12 SPKI']);
+    expect(service.calls, ['ballot-key 12 SPKI [21, 23]']);
     expect(find.textContaining('Key stored.'), findsOneWidget);
+  });
+
+  testWidgets('37.14a: the picker lists each accepted official once and waits for the full number',
+      (tester) async {
+    await pump(tester, _election('Campaign', fingerprint: null), tools: _FakeKeyTools());
+
+    await tester.tap(key('action-ballot-key'));
+    await settle(tester);
+
+    expect(key('holder-21'), findsOneWidget);
+    expect(key('holder-22'), findsNothing);
+    expect(key('holder-23'), findsOneWidget);
+    expect(key('holder-24'), findsNothing);
+    TextButton next() => tester.widget<TextButton>(key('holders-next'));
+    expect(next().onPressed, isNull);
+    await tester.tap(key('holder-21'));
+    await tester.pump();
+    expect(next().onPressed, isNull);
+    await tester.tap(key('holder-23'));
+    await tester.pump();
+    expect(next().onPressed, isNotNull);
+  });
+
+  testWidgets('37.14a: with too few accepted officials no key is made', (tester) async {
+    final tools = _FakeKeyTools();
+    final service = await pump(tester, _election('Campaign', fingerprint: null),
+        tools: tools, appointments: [_official(21, 1, 'Rina')]);
+
+    await tester.tap(key('action-ballot-key'));
+    await settle(tester);
+
+    expect(find.text(ElectionConstants.keyHoldersTooFew), findsOneWidget);
+    expect(tools.saved, isEmpty);
+    expect(service.calls, isEmpty);
   });
 
   testWidgets('FR-39 (spec 023, 84.44): a cancelled save sends nothing', (tester) async {
@@ -260,6 +332,7 @@ void main() {
 
     await tester.tap(key('action-ballot-key'));
     await settle(tester);
+    await pickHolders(tester);
     await tester.tap(find.text('MAKE KEY'));
     await settle(tester);
 
@@ -274,6 +347,7 @@ void main() {
 
     await tester.tap(key('action-ballot-key'));
     await settle(tester);
+    await pickHolders(tester);
     expect(find.text('Replace returning officer key'), findsOneWidget);
     await tester.tap(find.text('MAKE KEY'));
     await settle(tester);

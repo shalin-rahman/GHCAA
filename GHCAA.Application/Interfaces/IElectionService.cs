@@ -39,7 +39,7 @@ public interface IElectionService
     /// <summary>37.12y. Checks again, moves the close time, counts it, audits it and tells the voters. Null when done.</summary>
     Task NotifyPollingExtensionAsync(int id, CancellationToken ct = default);
     Task<string?> ExtendPollingAsync(int id, int hours, string? reason, int actorUserId, CancellationToken ct = default);
-    Task<IReadOnlyList<ElectionKeyCopyDto>> GetKeyCopiesAsync(int id, CancellationToken ct = default);
+    Task<IReadOnlyList<ElectionKeyCopyDto>> GetKeyCopiesAsync(int id, int callerUserId, CancellationToken ct = default);
     Task<(IReadOnlyList<ElectionResultDto>? Results, string? Error)> CountAsync(int id, string? privateKeyPkcs8Base64, CancellationToken ct = default);
     Task<bool> DeclareAsync(int id, CancellationToken ct = default);
     /// <summary>37.1p. Declares from the candidate list when every seat is unopposed or vacant.</summary>
@@ -81,4 +81,12 @@ public interface IElectionService
     Task<(DateTime? Until, string? Error)> ReopenNominationsAsync(int electionId, int seatId, int actorUserId, CancellationToken ct = default);
     Task<(bool Success, string? Error, AdminElectionDto? Election)> AddCandidateAsync(int id, SaveCandidateRequest request, CancellationToken ct = default, int? actorUserId = null);
     Task<(bool Success, string? Error)> RemoveCandidateAsync(int id, int candidateId, CancellationToken ct = default);
+    // 37.14f. Declared more than ten years ago and not purged.
+    Task<IReadOnlyList<ElectionPurgeCandidateDto>> GetPurgeCandidatesAsync(CancellationToken ct = default);
+    // Null when the election may be purged, else NotFound, PurgeTooEarly or AlreadyPurged.
+    Task<string?> CheckPurgeAsync(int id, CancellationToken ct = default);
+    // Writes the purge record and deletes the ballot data in one transaction. The caller has the two approvals.
+    Task<string?> PurgeBallotDataAsync(int id, int requestedByUserId, int approvedByUserId, CancellationToken ct = default);
+    // Null until the election has been purged.
+    Task<ElectionPurgeRecordDto?> GetPurgeRecordAsync(int id, CancellationToken ct = default);
 }

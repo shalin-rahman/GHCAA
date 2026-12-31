@@ -12,6 +12,7 @@ remove or rename). This file is the *record* of each time that rule was
 applied — one entry per change, so a client left behind is visible at a
 glance.
 
+<<<<<<< HEAD
 ### 2026-12-31 — POST /api/ledger/{id}/reverse; PUT and DELETE /api/ledger/{id} removed
 - Change: the ledger is append-only. `POST /api/ledger/{id}/reverse` (SuperAdmin, step-up) takes `{ reason }` (3 to 400 characters), adds a second entry that cancels the first and answers 200 with it. 404 for an unknown entry; 409 when the entry was already reversed, is itself a reversal, or belongs to a payment (delete the payment instead). Reversing a pledge or scholarship entry puts the pledge or award back to unpaid. `PUT` and `DELETE /api/ledger/{id}` are gone. `FinancialRecord` gains `paymentHistoryId` and `reversesRecordId`, both ignored when a client sends them on `POST /api/ledger`. A verified payment posts one linked entry, and `DELETE /api/financials/payment/{id}` posts a reversal of it.
 - Reason: TODO 84.109. FR-25, BR-07.
@@ -47,6 +48,19 @@ glance.
 - Reason: TODO 84.109. NFR-S3.
 - Web: no change needed.
 - Mobile: no change needed.
+=======
+### 2026-12-31 — GET /api/elections/{id}/key-copies, own row for every official
+- Change: the route no longer needs `SetBallotKey`. An official with that permission still gets every row. Any other official gets only their own, or an empty list. Each row gains `isMine`.
+- Reason: TODO 37.14a. A second key holder could not see the row they have to confirm.
+- Web: the officials dashboard key card (S31).
+- Mobile: no screen calls this route yet.
+
+### 2026-12-31 — GET /api/admin/elections/purge-candidates, POST /api/admin/elections/{id}/purge, GET /api/admin/elections/{id}/purge-record
+- Change: new routes, all admin with step-up. `purge-candidates` lists `{ electionId, title, declaredOn }` for elections declared more than ten years ago and not yet purged. `POST {id}/purge` takes no body and answers 202 with a pending `PurgeBallotData` approval; 404 no election; 409 under ten years or already purged. A second person answers it through the existing approve route: a live election approver who was not appointed by the requester, directly or through others, or a SuperAdmin when there is no such approver. The approve route answers 403 to anyone else, saying which rule refused them. `POST {id}/purge` also needs the Approve permission on that election, checked like the other election permissions. The audit verify route counts purged entries in its total. `GET {id}/purge-record` answers `{ electionId, title, declaredOn, requestedByUserId, requestedBy, approvedByUserId, approvedBy, purgedAt, summary { ballotsCast, spoiled, ballotsPerSeat, rowsDeleted, auditChainHead } }`, 404 when not purged. `ElectionApprovalAction` gains `PurgeBallotData`. Public results keep their ballot totals after a purge.
+- Reason: TODO 37.14f, plan session S30.
+- Web: not yet. The screen and the approval label come in S32; until then a pending purge approval shows no label.
+- Mobile: not applicable.
+>>>>>>> a4ee7f4f9ea4d3778fe3c27dcc7e08e205cd34fb
 
 ### 2026-12-30 — paper-count routes, POST /api/admin/elections/{id}/declare-uncontested, isUnopposed
 - Change: `POST /api/elections/{id}/paper-count` takes `{ issued, unused, spoiled }` (staff, step-up, `Count` permission) and answers 204. It is open in Polling and Counting, and a new entry replaces one that is not approved. 400 for negative numbers, unused plus spoiled above issued, or another phase; 409 once approved; 404 no election. `POST /api/elections/{id}/paper-count/approve` (staff, step-up, `Declare` permission) answers 204, or 409 when the caller entered the counts or nothing is waiting. `GET /api/elections/{id}/paper-count` (staff, step-up, `ViewDashboard`) answers `{ issued, unused, spoiled, enteredByUserId, enteredAt, approvedByUserId, approvedAt }`, 404 when none. `POST /api/admin/elections/{id}/declare-uncontested` (`Declare` permission) answers 202 with the pending approval and a second official approves it through the existing approve route; 409 when a seat is contested, 400 outside CandidateList or with no unopposed seat. The count route now refuses with 400 while entered paper counts are unapproved. A seat with one accepted nomination is left off the ballot, and a ballot that names it is refused. `ElectionResultDto` and `PublicSeatResultDto` gain `isUnopposed` (additive). `ElectionApprovalAction` gains `DeclareUncontested`.

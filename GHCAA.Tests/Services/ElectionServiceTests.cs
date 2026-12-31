@@ -1161,8 +1161,21 @@ public sealed class ElectionServiceTests : TestBase
         using var other = RSA.Create(3072);
         (await service.SetBallotKeyAsync(poll.Election.Id, Convert.ToBase64String(other.ExportSubjectPublicKeyInfo()), holders)).Success.Should().BeTrue();
 
-        var copies = await service.GetKeyCopiesAsync(poll.Election.Id);
-        copies.Should().HaveCount(2).And.OnlyContain(x => x.ConfirmedAt == null);
+        var copies = await service.GetKeyCopiesAsync(poll.Election.Id, 987654);
+        copies.Should().HaveCount(2).And.OnlyContain(x => x.ConfirmedAt == null && !x.IsMine);
+    }
+
+    [Test]
+    [Category("FR-39")]
+    public async Task GetKeyCopies_MarksTheCallersOwnCopy()
+    {
+        var (poll, holders, service) = await CampaignWithHoldersAsync();
+        (await service.SetBallotKeyAsync(poll.Election.Id, OfficerPublicKey, holders)).Success.Should().BeTrue();
+        var userId = HolderUser(holders[0]);
+
+        var copies = await service.GetKeyCopiesAsync(poll.Election.Id, userId);
+
+        copies.Where(x => x.IsMine).Select(x => x.AppointmentId).Should().Equal(holders[0]);
     }
 
     [Test]
@@ -3526,5 +3539,164 @@ public sealed class ElectionServiceTests : TestBase
         await _context.SaveChangesAsync();
 
         (await service.CastBallotAsync(poll.Election.Id, poll.Voters[0].Id, poll.BallotFor(0))).Success.Should().BeTrue();
+    }
+
+    // 37.14f. A declared election with one row in every table the purge empties.
+    private async Task<Election> SeedDeclaredElectionAsync(int yearsAgo)
+    {
+        var member = await CreateAndSaveTestMemberAsync(email: $"c{Guid.NewGuid():N}@example.com", phone: "017" + Random.Shared.Next(10_000_000, 99_999_999), nid: Random.Shared.NextInt64(1_000_000_000, 9_999_999_999).ToString());
+        var user = await CreateAndSaveTestUserAsync(member.Id, $"u{Guid.NewGuid():N}");
+        var declared = DateTime.UtcNow.AddYears(-yearsAgo).AddDays(-1);
+        var period = new ECPeriod { Title = "old", StartDate = declared };
+        _context.ECPeriods.Add(period);
+        await _context.SaveChangesAsync();
+        var election = new Election { Title = "Old election", ECPeriodId = period.Id, Phase = ElectionPhase.Archived, DeclaredOn = declared, NominationOpensOn = declared, NominationClosesOn = declared, PollingOpensOn = declared, PollingClosesOn = declared };
+        _context.Elections.Add(election);
+        await _context.SaveChangesAsync();
+        var seat = new ElectionSeat { ElectionId = election.Id, Position = EcPositionIds.President };
+        _context.ElectionSeats.Add(seat);
+        await _context.SaveChangesAsync();
+        var nomination = new Nomination { ElectionId = election.Id, ElectionSeatId = seat.Id, CandidateMemberId = member.Id, ProposerMemberId = member.Id, SeconderMemberId = member.Id, Statement = "s" };
+        _context.Nominations.Add(nomination);
+        await _context.SaveChangesAsync();
+
+        var voted = new Ballot { Id = Guid.NewGuid(), ElectionId = election.Id };
+        voted.Votes.Add(new BallotVote { Id = Guid.NewGuid(), ElectionSeatId = seat.Id, NominationId = nomination.Id });
+        _context.Ballots.AddRange(voted, new Ballot { Id = Guid.NewGuid(), ElectionId = election.Id }, new Ballot { Id = Guid.NewGuid(), ElectionId = election.Id, IsSpoiled = true });
+        _context.SeatVotes.Add(new SeatVote { ElectionId = election.Id, ElectionSeatId = seat.Id, MemberId = member.Id, VotedAt = declared });
+        _context.PendingBallots.Add(new PendingBallot { Id = Guid.NewGuid(), ElectionId = election.Id, SealedChoices = "x" });
+        _context.BallotReceipts.Add(new BallotReceipt { Id = Guid.NewGuid(), ElectionId = election.Id, TrackingCode = "code" });
+        _context.ElectionApprovals.Add(new ElectionApproval { ElectionId = election.Id, Action = ElectionApprovalAction.Declare, RequestedByUserId = user.Id, RequestedAt = declared, ExpiresAt = declared });
+        _context.ElectionAuditEntries.Add(new ElectionAuditEntry { ElectionId = election.Id, Seq = 1, At = declared, Action = "declared", PrevHash = Constants.Elections.AuditGenesisHash, Hash = "head" });
+        _context.ElectionResults.Add(new ElectionResult { ElectionId = election.Id, ElectionSeatId = seat.Id, NominationId = nomination.Id, VoteCount = 1, IsElected = true });
+        await _context.SaveChangesAsync();
+        return election;
+    }
+
+    // The purge record points at two real users.
+    private async Task<(int Asked, int Approved)> SeedPurgersAsync()
+    {
+        var ids = new List<int>();
+        foreach (var n in new[] { 1, 2 })
+        {
+            var member = await CreateAndSaveTestMemberAsync(email: $"p{n}@example.com", phone: $"0180000000{n}", nid: $"555000000{n}");
+            ids.Add((await CreateAndSaveTestUserAsync(member.Id, $"purger{n}")).Id);
+        }
+        return (ids[0], ids[1]);
+    }
+
+    [Test]
+    [Category("FR-39")]
+    public async Task PurgeCandidates_OnlyOlderThanTenYears()
+    {
+        var (asked, approved) = await SeedPurgersAsync();
+        var old = await SeedDeclaredElectionAsync(11);
+        await SeedDeclaredElectionAsync(9);
+        var service = new ElectionService(_context);
+
+        (await service.GetPurgeCandidatesAsync()).Should().ContainSingle(x => x.ElectionId == old.Id);
+
+        (await service.PurgeBallotDataAsync(old.Id, asked, approved)).Should().BeNull();
+        (await service.GetPurgeCandidatesAsync()).Should().BeEmpty();
+    }
+
+    [Test]
+    [Category("FR-39")]
+    public async Task Purge_UnderTenYears_Refused()
+    {
+        var (asked, approved) = await SeedPurgersAsync();
+        var election = await SeedDeclaredElectionAsync(9);
+
+        var error = await new ElectionService(_context).PurgeBallotDataAsync(election.Id, asked, approved);
+
+        error.Should().Be(Constants.Elections.Replies.PurgeTooEarly);
+        (await _context.Ballots.CountAsync()).Should().Be(3);
+        (await _context.ElectionPurgeRecords.AnyAsync()).Should().BeFalse();
+    }
+
+    [Test]
+    [Category("FR-39")]
+    public async Task Purge_RemovesBallotDataKeepsResultAndRecord()
+    {
+        var (asked, approved) = await SeedPurgersAsync();
+        var election = await SeedDeclaredElectionAsync(11);
+        var other = await SeedDeclaredElectionAsync(11);
+        var service = new ElectionService(_context);
+        var before = await service.GetPublicResultsAsync(election.Id);
+
+        (await service.PurgeBallotDataAsync(election.Id, asked, approved)).Should().BeNull();
+
+        (await _context.BallotVotes.CountAsync()).Should().Be(1, "the other election keeps its vote");
+        (await _context.Ballots.AnyAsync(x => x.ElectionId == election.Id)).Should().BeFalse();
+        (await _context.SeatVotes.AnyAsync(x => x.ElectionId == election.Id)).Should().BeFalse();
+        (await _context.PendingBallots.AnyAsync(x => x.ElectionId == election.Id)).Should().BeFalse();
+        (await _context.BallotReceipts.AnyAsync(x => x.ElectionId == election.Id)).Should().BeFalse();
+        (await _context.ElectionApprovals.AnyAsync(x => x.ElectionId == election.Id)).Should().BeFalse();
+        (await _context.ElectionAuditEntries.AnyAsync(x => x.ElectionId == election.Id)).Should().BeFalse();
+        (await _context.Ballots.CountAsync(x => x.ElectionId == other.Id)).Should().Be(3);
+
+        (await _context.Elections.AnyAsync(x => x.Id == election.Id)).Should().BeTrue();
+        (await _context.ElectionSeats.AnyAsync(x => x.ElectionId == election.Id)).Should().BeTrue();
+        (await _context.Nominations.AnyAsync(x => x.ElectionId == election.Id)).Should().BeTrue();
+        (await _context.ElectionResults.AnyAsync(x => x.ElectionId == election.Id)).Should().BeTrue();
+        (await service.GetPublicResultsAsync(election.Id)).Should().BeEquivalentTo(before);
+
+        var record = (await service.GetPurgeRecordAsync(election.Id))!;
+        record.Title.Should().Be("Old election");
+        record.DeclaredOn.Should().BeCloseTo(election.DeclaredOn!.Value, TimeSpan.FromSeconds(1));
+        (record.RequestedByUserId, record.ApprovedByUserId).Should().Be((asked, approved));
+        record.Summary.AuditChainHead.Should().Be("head");
+        record.Summary.BallotsCast.Should().Be(3);
+        record.Summary.RowsDeleted.Should().HaveCount(7).And.ContainKey("Ballots").WhoseValue.Should().Be(3);
+    }
+
+    [Test]
+    [Category("FR-39")]
+    public async Task Purge_Twice_Refused()
+    {
+        var (asked, approved) = await SeedPurgersAsync();
+        var election = await SeedDeclaredElectionAsync(11);
+        var service = new ElectionService(_context);
+        await service.PurgeBallotDataAsync(election.Id, asked, approved);
+
+        (await service.PurgeBallotDataAsync(election.Id, asked, approved)).Should().Be(Constants.Elections.Replies.AlreadyPurged);
+        (await _context.ElectionPurgeRecords.CountAsync()).Should().Be(1);
+    }
+
+    [Test]
+    [Category("FR-39")]
+    public async Task Purge_RecordCannotBeSaved_NothingIsDeleted()
+    {
+        var election = await SeedDeclaredElectionAsync(11);
+
+        // No such users, so saving the record fails after the deletes have run.
+        var purge = () => new ElectionService(_context).PurgeBallotDataAsync(election.Id, 999_998, 999_999);
+
+        await purge.Should().ThrowAsync<DbUpdateException>();
+        (await _context.Ballots.CountAsync()).Should().Be(3);
+        (await _context.ElectionAuditEntries.CountAsync()).Should().Be(1);
+    }
+
+    [Test]
+    [Category("FR-39")]
+    public async Task Purge_BoardKeepsTheAuditHead_AndTheKeyCannotBeRecordedDestroyed()
+    {
+        var (asked, approved) = await SeedPurgersAsync();
+        var election = await SeedDeclaredElectionAsync(11);
+        await _context.Elections.Where(x => x.Id == election.Id).ExecuteUpdateAsync(s => s.SetProperty(x => x.Phase, ElectionPhase.Declared));
+        var service = new ElectionService(_context);
+        await service.PurgeBallotDataAsync(election.Id, asked, approved);
+
+        (await service.GetBoardAsync(election.Id))!.AuditHeadHash.Should().Be("head");
+        (await service.RecordKeyDestroyedAsync(election.Id, asked)).Should().Be(Constants.Elections.Replies.AlreadyPurged);
+
+        // A later entry links to the purged chain, and the check counts the purged entries too.
+        var writer = new ElectionAuditWriter(_context);
+        var before = (await writer.VerifyAsync(election.Id)).Entries;
+        await writer.AppendAsync(election.Id, Constants.Elections.AuditActions.Declared, asked, null);
+        await writer.SaveAsync();
+        var entry = await _context.ElectionAuditEntries.AsNoTracking().SingleAsync(x => x.ElectionId == election.Id);
+        (entry.PrevHash, entry.Seq).Should().Be(("head", before + 1));
+        (await writer.VerifyAsync(election.Id)).Should().Be(new ElectionAuditVerifyDto(true, before + 1, null));
     }
 }

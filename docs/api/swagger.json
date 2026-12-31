@@ -903,6 +903,107 @@
         }
       }
     },
+    "/api/admin/elections/purge-candidates": {
+      "get": {
+        "tags": [
+          "AdminElections"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ElectionPurgeCandidateDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ElectionPurgeCandidateDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ElectionPurgeCandidateDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/elections/{id}/purge": {
+      "post": {
+        "tags": [
+          "AdminElections"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/admin/elections/{id}/purge-record": {
+      "get": {
+        "tags": [
+          "AdminElections"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ElectionPurgeRecordDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ElectionPurgeRecordDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ElectionPurgeRecordDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/admin/elections/{id}/polling-extension": {
       "post": {
         "tags": [
@@ -15815,7 +15916,8 @@
           "EmergencyRevoke",
           "DecideRecount",
           "ExtendPolling",
-          "DeclareUncontested"
+          "DeclareUncontested",
+          "PurgeBallotData"
         ],
         "type": "string"
       },
@@ -16278,6 +16380,100 @@
           "Filled"
         ],
         "type": "string"
+      },
+      "ElectionPurgeCandidateDto": {
+        "type": "object",
+        "properties": {
+          "electionId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "declaredOn": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ElectionPurgeRecordDto": {
+        "type": "object",
+        "properties": {
+          "electionId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "declaredOn": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "requestedByUserId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "requestedBy": {
+            "type": "string",
+            "nullable": true
+          },
+          "approvedByUserId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "approvedBy": {
+            "type": "string",
+            "nullable": true
+          },
+          "purgedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/ElectionPurgeSummary"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ElectionPurgeSummary": {
+        "type": "object",
+        "properties": {
+          "ballotsCast": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "spoiled": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "ballotsPerSeat": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "nullable": true
+          },
+          "rowsDeleted": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "nullable": true
+          },
+          "auditChainHead": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "additionalProperties": false
       },
       "ElectionReadinessDto": {
         "type": "object",

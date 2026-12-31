@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { OfficialsDashboard } from './officials-dashboard';
 import { ElectionsService } from '../../core/services/elections.service';
 import { ElectionPersonasService } from '../../core/services/election-personas.service';
@@ -21,6 +21,12 @@ describe('OfficialsDashboard', () => {
             { key: 'approvers', met: false, attestation: false, advisory: true }
         ]
     };
+
+    const copies = [
+        { appointmentId: 1, holderName: 'Rina', recordedAt: '2026-10-01T10:00:00Z', confirmedAt: '2026-10-02T10:00:00Z', isMine: false },
+        { appointmentId: 2, holderName: 'Kamal', recordedAt: '2026-10-01T10:00:00Z', confirmedAt: null, isMine: false }
+    ];
+    const keyItem = { key: 'key-copies', met: false, attestation: false, advisory: false };
 
     function election(myPermissions: string[], phase = 'Polling') {
         return { id: 1, title: 'EC 2026', phase, myPermissions, eligibleVoterCount: 40, ballotKeyFingerprint: 'abcd' };
@@ -43,6 +49,7 @@ describe('OfficialsDashboard', () => {
             reject: vi.fn().mockReturnValue(of(undefined)),
             keyDestroyed: vi.fn().mockReturnValue(of(undefined)),
             getReadiness: vi.fn().mockReturnValue(of(readiness)),
+            getKeyCopies: vi.fn().mockReturnValue(of(copies)),
             attestReadiness: vi.fn().mockReturnValue(of(undefined))
         };
         notify = { success: vi.fn(), error: vi.fn() };
@@ -117,6 +124,52 @@ describe('OfficialsDashboard', () => {
             expect(page.photoDecisionId()).toBeNull();
             expect(elections.getAdminNominations).toHaveBeenCalledTimes(2);
         });
+    });
+
+    it('readiness shows missing copies', () => {
+        const page = create(['ViewDashboard', 'SetBallotKey'], undefined, 'Campaign');
+
+        expect(page.readinessDetail(keyItem)).toBe('Waiting for Kamal.');
+        page.keyCopies.set([]);
+        expect(page.readinessDetail(keyItem)).toBe('No key holders are named yet.');
+    });
+
+    // Without the key permission the server sends only the caller's own copy, so names would mislead.
+    it('names no missing holders without the key permission', () => {
+        expect(create(['ViewDashboard'], undefined, 'Campaign').readinessDetail(keyItem)).toBeNull();
+    });
+
+    it('reloads the used count after an extension is approved', () => {
+        const page = create(['Approve', 'ChangePhase']);
+        elections.getAdminElections.mockClear();
+
+        page.approve({ id: 7, action: 'ExtendPolling' } as any);
+
+        expect(elections.getAdminElections).toHaveBeenCalled();
+        expect(page.selectedId()).toBe(1);
+    });
+
+    it('ignores key copies that arrive after another election was picked', () => {
+        const page = create(['SetBallotKey', 'ViewDashboard']);
+        const late = new Subject<typeof copies>();
+        elections.getKeyCopies.mockReturnValue(late);
+        page.loadKeyCopies();
+
+        page.selectedId.set(2);
+        page.keyCopies.set([]);
+        late.next(copies);
+
+        expect(page.keyCopies()).toEqual([]);
+    });
+
+    it('asks for no copies before a key is set', () => {
+        const page = create(['SetBallotKey'], undefined, 'Campaign');
+        elections.getKeyCopies.mockClear();
+        page.list.set([{ ...page.selected()!, ballotKeyFingerprint: null }]);
+        page.select(1);
+
+        expect(elections.getKeyCopies).not.toHaveBeenCalled();
+        expect(page.keyCopies()).toEqual([]);
     });
 
     it('warns when a role has fewer people than its minimum', () => {

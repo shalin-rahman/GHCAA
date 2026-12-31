@@ -1658,8 +1658,13 @@ partial class PgSqlApplicationDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTime>("PurgedAt")
                     .HasColumnType("timestamp with time zone");
 
+<<<<<<< HEAD
                 b.Property<int>("RequestedByUserId")
                     .HasColumnType("integer");
+=======
+                    b.HasIndex("ElectionId")
+                        .IsUnique();
+>>>>>>> a4ee7f4f9ea4d3778fe3c27dcc7e08e205cd34fb
 
                 b.Property<string>("SummaryJson")
                     .IsRequired()

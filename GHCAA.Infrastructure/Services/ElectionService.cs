@@ -279,6 +279,9 @@ public sealed class ElectionService(ApplicationDbContext db, ILogger<ElectionSer
             head = await chain.Where(x => x.Action == Elections.AuditActions.Declared)
                 .OrderByDescending(x => x.Seq).Select(x => x.Hash).FirstOrDefaultAsync(ct)
                 ?? await chain.OrderByDescending(x => x.Seq).Select(x => x.Hash).FirstOrDefaultAsync(ct);
+            // A purge removes the chain. Its record keeps the last hash.
+            if (await PurgeSummaryAsync(id, ct) is { } purged)
+                head = purged.AuditChainHead;
         }
 
         return new ElectionBoardDto(e.Id, e.Title, e.Phase, e.IsTest, e.AnnouncedOn, e.NominationOpensOn, e.NominationClosesOn,
@@ -435,11 +438,17 @@ public sealed class ElectionService(ApplicationDbContext db, ILogger<ElectionSer
         }
     }
 
-    public async Task<IReadOnlyList<ElectionKeyCopyDto>> GetKeyCopiesAsync(int id, CancellationToken ct = default) =>
-        await _db.ElectionKeyCopies.AsNoTracking().Where(x => x.ElectionId == id).OrderBy(x => x.Id)
+    public async Task<IReadOnlyList<ElectionKeyCopyDto>> GetKeyCopiesAsync(int id, int callerUserId, CancellationToken ct = default)
+    {
+        // Same live-appointment rule as confirming, so a row marked as the caller's can be confirmed.
+        var now = DateTime.UtcNow;
+        var mine = await _db.ElectionAppointments.Where(ElectionAppointment.LiveAt(now))
+            .Where(a => a.ElectionId == id && a.UserId == callerUserId).Select(a => a.Id).ToListAsync(ct);
+        return await _db.ElectionKeyCopies.AsNoTracking().Where(x => x.ElectionId == id).OrderBy(x => x.Id)
             .Select(x => new ElectionKeyCopyDto(x.HolderAppointmentId,
                 _db.ElectionAppointments.Where(a => a.Id == x.HolderAppointmentId).Select(a => a.DisplayName).First(),
-                x.RecordedAt, x.ConfirmedAt, x.DestroyedAt)).ToListAsync(ct);
+                x.RecordedAt, x.ConfirmedAt, x.DestroyedAt, mine.Contains(x.HolderAppointmentId))).ToListAsync(ct);
+    }
 
     public async Task<int> FreezeVoterRollAsync(int id, CancellationToken ct = default)
     {
@@ -1017,6 +1026,9 @@ public sealed class ElectionService(ApplicationDbContext db, ILogger<ElectionSer
         var e = await _db.Elections.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
         if (e == null) return Elections.Replies.NotFound;
         if (e.Phase != ElectionPhase.Declared) return Elections.Replies.NotDeclared;
+        // A purge removes the KeyDestroyed row, so the check below would let it be recorded again.
+        if (await _db.ElectionPurgeRecords.AnyAsync(x => x.ElectionId == id, ct))
+            return Elections.Replies.AlreadyPurged;
         // 37.14m. A recount needs the key, so it stays until the recount window has ended.
         if (e.RecountWindowEndsOn is not { } windowEnds || windowEnds > DateTime.UtcNow)
             return Elections.Replies.RecountWindowOpen;
@@ -1266,12 +1278,11 @@ public sealed class ElectionService(ApplicationDbContext db, ILogger<ElectionSer
                            where n.ElectionId == id
                            select new { n.Id, m.FullName }).ToDictionaryAsync(x => x.Id, x => x.FullName, ct);
         var eligible = await _db.VoterRolls.CountAsync(x => x.ElectionId == id && x.IsEligible, ct);
-        var cast = await _db.Ballots.CountAsync(x => x.ElectionId == id, ct);
-        var spoiled = await _db.Ballots.CountAsync(x => x.ElectionId == id && x.IsSpoiled, ct);
-        // A ballot that named nobody for a seat has no vote row for it.
-        var ballotsPerSeat = (await _db.BallotVotes.Where(v => v.Ballot!.ElectionId == id && !v.Ballot.IsSpoiled)
-                .Select(v => new { v.ElectionSeatId, v.BallotId }).Distinct().ToListAsync(ct))
-            .GroupBy(x => x.ElectionSeatId).ToDictionary(g => g.Key, g => g.Count());
+        // After a purge the ballot rows are gone and the figures come from the purge record.
+        var purged = await PurgeSummaryAsync(id, ct);
+        var (cast, spoiled, ballotsPerSeat) = purged is null
+            ? await BallotFiguresAsync(id, ct)
+            : (purged.BallotsCast, purged.Spoiled, purged.BallotsPerSeat);
         var valid = cast - spoiled;
 
         var bySeat = results.ToLookup(x => x.ElectionSeatId);
@@ -1284,6 +1295,98 @@ public sealed class ElectionService(ApplicationDbContext db, ILogger<ElectionSer
                 bySeat[s.Id].First().IsUnopposed))
             .ToArray();
         return new PublicElectionResultsDto(e.Id, e.Title, e.Phase, e.DeclaredOn, eligible, cast, spoiled, seats);
+    }
+
+    private async Task<(int Cast, int Spoiled, Dictionary<int, int> BallotsPerSeat)> BallotFiguresAsync(int id, CancellationToken ct)
+    {
+        var cast = await _db.Ballots.CountAsync(x => x.ElectionId == id, ct);
+        var spoiled = await _db.Ballots.CountAsync(x => x.ElectionId == id && x.IsSpoiled, ct);
+        // A ballot that named nobody for a seat has no vote row for it.
+        var ballotsPerSeat = (await _db.BallotVotes.Where(v => v.Ballot!.ElectionId == id && !v.Ballot.IsSpoiled)
+                .Select(v => new { v.ElectionSeatId, v.BallotId }).Distinct().ToListAsync(ct))
+            .GroupBy(x => x.ElectionSeatId).ToDictionary(g => g.Key, g => g.Count());
+        return (cast, spoiled, ballotsPerSeat);
+    }
+
+    private static DateTime PurgeCutoff() => DateTime.UtcNow.AddYears(-Retention.ElectionBallotYears);
+
+    public async Task<IReadOnlyList<ElectionPurgeCandidateDto>> GetPurgeCandidatesAsync(CancellationToken ct = default)
+    {
+        var cutoff = PurgeCutoff();
+        return await _db.Elections.AsNoTracking()
+            .Where(e => e.DeclaredOn < cutoff && !_db.ElectionPurgeRecords.Any(p => p.ElectionId == e.Id))
+            .OrderBy(e => e.DeclaredOn)
+            .Select(e => new ElectionPurgeCandidateDto(e.Id, e.Title, e.DeclaredOn!.Value))
+            .ToListAsync(ct);
+    }
+
+    public async Task<string?> CheckPurgeAsync(int id, CancellationToken ct = default)
+    {
+        var election = await _db.Elections.AsNoTracking().Where(x => x.Id == id).Select(x => new { x.DeclaredOn }).FirstOrDefaultAsync(ct);
+        if (election is null) return Elections.Replies.NotFound;
+        if (await _db.ElectionPurgeRecords.AnyAsync(x => x.ElectionId == id, ct)) return Elections.Replies.AlreadyPurged;
+        return election.DeclaredOn is { } declaredOn && declaredOn < PurgeCutoff() ? null : Elections.Replies.PurgeTooEarly;
+    }
+
+    public async Task<string?> PurgeBallotDataAsync(int id, int requestedByUserId, int approvedByUserId, CancellationToken ct = default)
+    {
+        if (await CheckPurgeAsync(id, ct) is { } refused) return refused;
+
+        var ownsTransaction = _db.Database.CurrentTransaction == null;
+        await using var transaction = ownsTransaction ? await _db.Database.BeginTransactionAsync(ct) : null;
+
+        var election = await _db.Elections.AsNoTracking().FirstAsync(x => x.Id == id, ct);
+        // Everything the record keeps is read before the first delete.
+        var (cast, spoiled, ballotsPerSeat) = await BallotFiguresAsync(id, ct);
+        var head = await _db.ElectionAuditEntries.Where(x => x.ElectionId == id)
+            .OrderByDescending(x => x.Seq).Select(x => x.Hash).FirstOrDefaultAsync(ct) ?? Elections.AuditGenesisHash;
+
+        // Children first, because of the foreign keys.
+        var deleted = new Dictionary<string, int>
+        {
+            [nameof(_db.BallotVotes)] = await _db.BallotVotes.IgnoreQueryFilters().Where(v => v.Ballot!.ElectionId == id).ExecuteDeleteAsync(ct),
+            [nameof(_db.SeatVotes)] = await _db.SeatVotes.IgnoreQueryFilters().Where(x => x.ElectionId == id).ExecuteDeleteAsync(ct),
+            [nameof(_db.Ballots)] = await _db.Ballots.IgnoreQueryFilters().Where(x => x.ElectionId == id).ExecuteDeleteAsync(ct),
+            [nameof(_db.PendingBallots)] = await _db.PendingBallots.IgnoreQueryFilters().Where(x => x.ElectionId == id).ExecuteDeleteAsync(ct),
+            [nameof(_db.BallotReceipts)] = await _db.BallotReceipts.IgnoreQueryFilters().Where(x => x.ElectionId == id).ExecuteDeleteAsync(ct),
+            [nameof(_db.ElectionApprovals)] = await _db.ElectionApprovals.IgnoreQueryFilters().Where(x => x.ElectionId == id).ExecuteDeleteAsync(ct),
+            [nameof(_db.ElectionAuditEntries)] = await _db.ElectionAuditEntries.IgnoreQueryFilters().Where(x => x.ElectionId == id).ExecuteDeleteAsync(ct),
+        };
+
+        _db.ElectionPurgeRecords.Add(new ElectionPurgeRecord
+        {
+            ElectionId = id,
+            Title = election.Title,
+            DeclaredOn = election.DeclaredOn,
+            RequestedByUserId = requestedByUserId,
+            ApprovedByUserId = approvedByUserId,
+            PurgedAt = DateTime.UtcNow,
+            SummaryJson = JsonSerializer.Serialize(new ElectionPurgeSummary(cast, spoiled, ballotsPerSeat, deleted, head))
+        });
+        await _db.SaveChangesAsync(ct);
+        if (transaction != null) await transaction.CommitAsync(ct);
+        _logger?.LogInformation("Election {ElectionId}: ballot data purged, asked by user {RequestedBy} and approved by user {ApprovedBy}.", id, requestedByUserId, approvedByUserId);
+        return null;
+    }
+
+    public async Task<ElectionPurgeRecordDto?> GetPurgeRecordAsync(int id, CancellationToken ct = default)
+    {
+        var record = await _db.ElectionPurgeRecords.AsNoTracking().FirstOrDefaultAsync(x => x.ElectionId == id, ct);
+        if (record is null) return null;
+        var names = await _db.Users.IgnoreQueryFilters()
+            .Where(u => u.Id == record.RequestedByUserId || u.Id == record.ApprovedByUserId)
+            .ToDictionaryAsync(u => u.Id, u => u.Username, ct);
+        return new ElectionPurgeRecordDto(id, record.Title, record.DeclaredOn,
+            record.RequestedByUserId, names.GetValueOrDefault(record.RequestedByUserId) ?? string.Empty,
+            record.ApprovedByUserId, names.GetValueOrDefault(record.ApprovedByUserId) ?? string.Empty,
+            record.PurgedAt, JsonSerializer.Deserialize<ElectionPurgeSummary>(record.SummaryJson)!);
+    }
+
+    private async Task<ElectionPurgeSummary?> PurgeSummaryAsync(int id, CancellationToken ct)
+    {
+        var json = await _db.ElectionPurgeRecords.AsNoTracking().Where(x => x.ElectionId == id)
+            .Select(x => x.SummaryJson).FirstOrDefaultAsync(ct);
+        return json is null ? null : JsonSerializer.Deserialize<ElectionPurgeSummary>(json);
     }
 
     public async Task<IReadOnlyList<AdminElectionDto>> ListAdminElectionsAsync(CancellationToken ct = default)

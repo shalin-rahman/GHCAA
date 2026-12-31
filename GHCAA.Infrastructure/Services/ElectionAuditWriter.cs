@@ -42,8 +42,7 @@ public sealed class ElectionAuditWriter(ApplicationDbContext db) : IElectionAudi
         {
             var last = await db.ElectionAuditEntries.AsNoTracking().Where(x => x.ElectionId == group.Key)
                 .OrderByDescending(x => x.Seq).Select(x => new { x.Seq, x.Hash }).FirstOrDefaultAsync(ct);
-            var seq = last?.Seq ?? 0;
-            var prev = last?.Hash ?? GHCAA.Domain.Constants.Elections.AuditGenesisHash;
+            var (prev, seq) = last is null ? await StartAsync(group.Key, ct) : (last.Hash, last.Seq);
             foreach (var entry in group)
             {
                 entry.Seq = ++seq;
@@ -57,17 +56,18 @@ public sealed class ElectionAuditWriter(ApplicationDbContext db) : IElectionAudi
     public async Task<ElectionAuditVerifyDto> VerifyAsync(int electionId, CancellationToken ct = default)
     {
         var rows = await db.ElectionAuditEntries.AsNoTracking().Where(x => x.ElectionId == electionId).OrderBy(x => x.Seq).ToListAsync(ct);
-        var prev = GHCAA.Domain.Constants.Elections.AuditGenesisHash;
+        var (prev, start) = await StartAsync(electionId, ct);
+        var entries = start + rows.Count;
         for (var i = 0; i < rows.Count; i++)
         {
             var row = rows[i];
             var at = DateTime.SpecifyKind(row.At, DateTimeKind.Utc);
             // A gap in Seq means a row was removed, so the entry after the gap is the first that fails.
-            if (row.Seq != i + 1 || row.PrevHash != prev || row.Hash != ComputeHash(prev, row.ElectionId, row.Seq, at, row.ActorUserId, row.Action, row.DetailJson))
-                return new ElectionAuditVerifyDto(false, rows.Count, row.Seq);
+            if (row.Seq != start + i + 1 || row.PrevHash != prev || row.Hash != ComputeHash(prev, row.ElectionId, row.Seq, at, row.ActorUserId, row.Action, row.DetailJson))
+                return new ElectionAuditVerifyDto(false, entries, row.Seq);
             prev = row.Hash;
         }
-        return new ElectionAuditVerifyDto(true, rows.Count, null);
+        return new ElectionAuditVerifyDto(true, entries, null);
     }
 
     public async Task<IReadOnlyList<ElectionAuditEntryDto>> ListAsync(int electionId, CancellationToken ct = default) =>
@@ -84,7 +84,18 @@ public sealed class ElectionAuditWriter(ApplicationDbContext db) : IElectionAudi
         if (local != null) return (local.Hash, local.Seq);
         var last = await db.ElectionAuditEntries.AsNoTracking().Where(x => x.ElectionId == electionId)
             .OrderByDescending(x => x.Seq).Select(x => new { x.Seq, x.Hash }).FirstOrDefaultAsync(ct);
-        return last == null ? (GHCAA.Domain.Constants.Elections.AuditGenesisHash, 0) : (last.Hash, last.Seq);
+        return last == null ? await StartAsync(electionId, ct) : (last.Hash, last.Seq);
+    }
+
+    // What the first stored entry links to. A purge (37.14f) deletes the earlier entries, so the
+    // chain carries on from the head and count the purge record kept.
+    private async Task<(string Hash, int Seq)> StartAsync(int electionId, CancellationToken ct)
+    {
+        var json = await db.ElectionPurgeRecords.AsNoTracking().Where(x => x.ElectionId == electionId)
+            .Select(x => x.SummaryJson).FirstOrDefaultAsync(ct);
+        if (json is null) return (GHCAA.Domain.Constants.Elections.AuditGenesisHash, 0);
+        var summary = JsonSerializer.Deserialize<ElectionPurgeSummary>(json)!;
+        return (summary.AuditChainHead, summary.RowsDeleted.GetValueOrDefault(nameof(db.ElectionAuditEntries)));
     }
 
     private static ElectionAuditEntry Link(int electionId, int seq, string prevHash, string action, int? actorUserId, string detailJson)

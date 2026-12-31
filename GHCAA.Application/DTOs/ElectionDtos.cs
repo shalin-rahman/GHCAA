@@ -62,7 +62,7 @@ public static class ElectionLimitRules
 public record ExtendPollingRequest(int Hours, string? Reason);
 public record SetBallotKeyRequest(string PublicKey, IReadOnlyList<int>? HolderAppointmentIds = null);
 
-public record ElectionKeyCopyDto(int AppointmentId, string HolderName, DateTime RecordedAt, DateTime? ConfirmedAt, DateTime? DestroyedAt);
+public record ElectionKeyCopyDto(int AppointmentId, string HolderName, DateTime RecordedAt, DateTime? ConfirmedAt, DateTime? DestroyedAt, bool IsMine = false);
 // The private key, base64 PKCS#8. It is used for the count and not stored. Left out once the count has run, to read the stored results.
 public record CountElectionRequest(string? PrivateKey);
 // 95.2: PositionId is an EcPosition.Id. Title is matched against position keys and names when it is left out.
@@ -412,3 +412,12 @@ public class RecountFigureInput
     [Range(0, int.MaxValue)]
     public int VoteCount { get; set; }
 }
+
+// 37.14f. An election whose ballot data is old enough to purge.
+public record ElectionPurgeCandidateDto(int ElectionId, string Title, DateTime DeclaredOn);
+
+// What the purge record keeps. The ballot figures let the public results read the same after the
+// ballot rows are gone. BallotsPerSeat is keyed by ElectionSeatId and leaves spoiled ballots out.
+public record ElectionPurgeSummary(int BallotsCast, int Spoiled, Dictionary<int, int> BallotsPerSeat, Dictionary<string, int> RowsDeleted, string AuditChainHead);
+
+public record ElectionPurgeRecordDto(int ElectionId, string Title, DateTime? DeclaredOn, int RequestedByUserId, string RequestedBy, int ApprovedByUserId, string ApprovedBy, DateTime PurgedAt, ElectionPurgeSummary Summary);

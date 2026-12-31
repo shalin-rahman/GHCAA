@@ -2,16 +2,18 @@ import { CommonModule } from '@angular/common';
 import { AppDatePipe } from '../../../core/pipes/app-date.pipe';
 import { Component, Input, OnInit, inject, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { HttpErrorResponse } from '@angular/common/http';
 import { ElectionsService } from '../../../core/services/elections.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { LoadingPanelComponent } from '../../../common/loading-panel/loading-panel';
+import { ElectionLimitFields } from '../election-limit-fields/election-limit-fields';
 import { API_ENDPOINTS } from '../../../core/constants/app.constants';
 import { localInputToUtc, utcToLocal, utcToLocalInput } from '../../../core/utils/date.util';
 import {
-    AdminElectionDto, ElectionPermissionName, ElectionRecountDto, PublicResultCandidateDto, UpdateElectionFormDetailsRequest
+    AdminElectionDto, ElectionApprovalDto, ElectionLimits, ElectionPermissionName, ElectionRecountDto, PublicResultCandidateDto, UpdateElectionFormDetailsRequest
 } from '../../../core/models/election.models';
 
-interface FormDetailsForm {
+interface FormDetailsForm extends ElectionLimits {
     finalListOn: string;
     campaignOpensOn: string;
     campaignClosesOn: string;
@@ -36,7 +38,7 @@ interface RecountForm {
 @Component({
     selector: 'app-election-form-records',
     standalone: true,
-    imports: [CommonModule, AppDatePipe, FormsModule, LoadingPanelComponent],
+    imports: [CommonModule, AppDatePipe, FormsModule, LoadingPanelComponent, ElectionLimitFields],
     templateUrl: './election-form-records.html'
 })
 export class ElectionFormRecords implements OnInit {
@@ -45,12 +47,14 @@ export class ElectionFormRecords implements OnInit {
 
     @Input({ required: true }) election!: AdminElectionDto;
     changed = output<AdminElectionDto>();
+    pending = output<ElectionApprovalDto>();
 
     readonly text = API_ENDPOINTS.ADMIN_ELECTIONS;
     readonly utcToLocal = utcToLocal;
 
     details: FormDetailsForm = this.emptyDetails();
     savingDetails = signal(false);
+    detailsError = signal('');
 
     recounts = signal<ElectionRecountDto[]>([]);
     loadingRecounts = signal(false);
@@ -58,6 +62,8 @@ export class ElectionFormRecords implements OnInit {
     savingRecount = signal(false);
     busyRecountId = signal<number | null>(null);
     refuseReasons: Record<number, string> = {};
+    // Decisions sent from this panel that a second person has not approved yet.
+    waiting = signal<Record<number, ElectionApprovalDto>>({});
 
     // Figures are typed against the declared result rows, so the nomination list always matches the seat.
     figuresOpenId = signal<number | null>(null);
@@ -82,16 +88,24 @@ export class ElectionFormRecords implements OnInit {
             silenceStartsAt: localInputToUtc(this.details.silenceStartsAt),
             venue: this.details.venue.trim() || null,
             noticeReference: this.details.noticeReference.trim() || null,
-            recountWindowEndsOn: localInputToUtc(this.details.recountWindowEndsOn)
+            recountWindowEndsOn: localInputToUtc(this.details.recountWindowEndsOn),
+            maxPollingExtensions: this.details.maxPollingExtensions ?? null,
+            maxExtensionHours: this.details.maxExtensionHours ?? null,
+            nominationReopenDays: this.details.nominationReopenDays ?? null
         };
         this.savingDetails.set(true);
+        this.detailsError.set('');
         this.electionsService.updateFormDetails(this.election.id, request).subscribe({
             next: updated => {
                 this.savingDetails.set(false);
                 this.notify.success(this.text.FORM_DETAILS_SAVED);
                 this.changed.emit(updated);
             },
-            error: () => this.savingDetails.set(false)
+            error: (error: HttpErrorResponse) => {
+                this.savingDetails.set(false);
+                const detail = error.error?.detail;
+                this.detailsError.set(typeof detail === 'string' ? detail : '');
+            }
         });
     }
 
@@ -139,8 +153,14 @@ export class ElectionFormRecords implements OnInit {
         }
         this.busyRecountId.set(recount.id);
         this.electionsService.decideRecount(this.election.id, recount.id, { allowed, reason: reason || null }).subscribe({
-            next: () => {
+            next: approval => {
                 this.busyRecountId.set(null);
+                if (approval) {
+                    this.waiting.update(all => ({ ...all, [recount.id]: approval }));
+                    this.pending.emit(approval);
+                    this.notify.info(this.text.RECOUNT_WAITING_SECOND);
+                    return;
+                }
                 this.notify.success(this.text.RECOUNT_DECIDED);
                 this.loadRecounts();
             },
@@ -200,7 +220,10 @@ export class ElectionFormRecords implements OnInit {
             silenceStartsAt: utcToLocalInput(d?.silenceStartsAt),
             venue: d?.venue ?? '',
             noticeReference: d?.noticeReference ?? '',
-            recountWindowEndsOn: utcToLocalInput(d?.recountWindowEndsOn)
+            recountWindowEndsOn: utcToLocalInput(d?.recountWindowEndsOn),
+            maxPollingExtensions: election.maxPollingExtensions ?? null,
+            maxExtensionHours: election.maxExtensionHours ?? null,
+            nominationReopenDays: election.nominationReopenDays ?? null
         };
     }
 

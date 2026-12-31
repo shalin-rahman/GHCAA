@@ -25,8 +25,14 @@ public sealed class ElectionAccessService(ApplicationDbContext db, IOrgConfigSer
 
     // 37.12w. ElectionService counts approvers for the readiness list without taking this service.
     internal static Task<int> LiveApproverCountAsync(ApplicationDbContext db, int electionId, CancellationToken ct) =>
+        LiveApprovers(db, electionId).CountAsync(ct);
+
+    internal static async Task<IReadOnlyList<int>> LiveApproverIdsAsync(ApplicationDbContext db, int electionId, CancellationToken ct) =>
+        await LiveApprovers(db, electionId).ToListAsync(ct);
+
+    private static IQueryable<int> LiveApprovers(ApplicationDbContext db, int electionId) =>
         LiveAppointments(db).Where(ElectionAppointment.GrantsApprove)
-            .Where(x => x.ElectionId == electionId).Select(x => x.UserId).Distinct().CountAsync(ct);
+            .Where(x => x.ElectionId == electionId).Select(x => x.UserId).Distinct();
 
     public async Task<ElectionPermission> GetPermissionsAsync(int electionId, int userId, IReadOnlyCollection<string> roles, CancellationToken ct = default)
     {

@@ -180,6 +180,9 @@ public sealed class ElectionApprovalService(
                 return (false, Constants.Elections.Replies.NominationsOpen, null);
         }
 
+        if (action == ElectionApprovalAction.PurgeBallotData && await elections.CheckPurgeAsync(electionId, ct) is { } refused)
+            return (false, refused, null);
+
         var (payloadError, payload) = BuildPayload(action, newPublicKey, holderAppointmentIds);
         if (payloadError != null)
             return (false, payloadError, null);
@@ -273,6 +276,9 @@ public sealed class ElectionApprovalService(
             return (false, Constants.Elections.Replies.SamePerson);
         if (!await access.HasAsync(approval.ElectionId, userId, roles, ElectionPermission.Approve, ct))
             return (false, "forbidden");
+        if (approval.Action == ElectionApprovalAction.PurgeBallotData
+            && await CheckPurgeApproverAsync(approval.ElectionId, approval.RequestedByUserId, userId, roles, ct) is { } refused)
+            return (false, refused);
 
         // Before the transaction, so the refused-change audit row is not rolled back with it.
         await EnsureKeyNotFrozenAsync(approval.ElectionId, approval.Action, approval.PayloadJson, ct);
@@ -293,7 +299,7 @@ public sealed class ElectionApprovalService(
 
         try
         {
-            var error = await ExecuteAsync(approval.ElectionId, approval.Action, approval.PayloadJson, ct, userId);
+            var error = await ExecuteAsync(approval.ElectionId, approval.Action, approval.PayloadJson, ct, userId, approval.RequestedByUserId);
             if (error != null)
                 return (false, error);
 
@@ -630,6 +636,8 @@ public sealed class ElectionApprovalService(
 
     private async Task<bool> NeedsSecondAsync(ElectionApprovalAction action, IReadOnlyCollection<string> roles)
     {
+        // 37.14f. A purge cannot be undone, so no setting and no role lets one person run it.
+        if (action == ElectionApprovalAction.PurgeBallotData) return true;
         var settings = (await orgConfig.GetConfigAsync()).Elections;
         // A saved list from before these actions existed must not let one person run them.
         var listed = action is ElectionApprovalAction.DecideRecount or ElectionApprovalAction.DeclareUncontested
@@ -686,7 +694,7 @@ public sealed class ElectionApprovalService(
             : Task.CompletedTask;
 
     // Returns null when the step ran.
-    private async Task<string?> ExecuteAsync(int electionId, ElectionApprovalAction action, string? payloadJson, CancellationToken ct, int actorUserId = 0)
+    private async Task<string?> ExecuteAsync(int electionId, ElectionApprovalAction action, string? payloadJson, CancellationToken ct, int actorUserId = 0, int requestedByUserId = 0)
     {
         switch (action)
         {
@@ -719,6 +727,9 @@ public sealed class ElectionApprovalService(
                 if (await elections.DeclareUncontestedAsync(electionId, ct)) return null;
                 return await db.Elections.AnyAsync(x => x.Id == electionId && x.Phase == ElectionPhase.CandidateList
                     && db.ECMembers.Any(m => m.ECPeriodId == x.ECPeriodId), ct) ? "period-has-members" : "not-ready";
+            case ElectionApprovalAction.PurgeBallotData:
+                // Without a requester there was no second person, so nothing runs.
+                return requestedByUserId == 0 ? "not-ready" : await elections.PurgeBallotDataAsync(electionId, requestedByUserId, actorUserId, ct);
             case ElectionApprovalAction.EmergencyRevoke:
                 // Runs only through ApproveEmergencyRevokeAsync.
                 return "not-ready";
@@ -736,6 +747,33 @@ public sealed class ElectionApprovalService(
                     await appointments.EndAllAsync(electionId, Constants.Elections.ElectionArchivedReason, ct);
                 return null;
         }
+    }
+
+    // 37.14f. An approver the requester appointed would let one person give both approvals, so they
+    // don't count, nor does anyone they appointed in turn. Revoked appointments are followed too.
+    // A SuperAdmin role approves only when no live approver is left after that. Archiving closes
+    // every appointment, so an old election usually has none.
+    private async Task<string?> CheckPurgeApproverAsync(int electionId, int requestedByUserId, int userId, IReadOnlyCollection<string> roles, CancellationToken ct)
+    {
+        var appointments = await db.ElectionAppointments.AsNoTracking().Where(x => x.ElectionId == electionId)
+            .Select(x => new { x.UserId, x.AppointedByUserId })
+            .ToListAsync(ct);
+        var tied = new HashSet<int> { requestedByUserId };
+        var found = true;
+        while (found)
+        {
+            found = false;
+            foreach (var appointment in appointments)
+                if (tied.Contains(appointment.AppointedByUserId))
+                    found |= tied.Add(appointment.UserId);
+        }
+
+        var independent = (await ElectionAccessService.LiveApproverIdsAsync(db, electionId, ct)).Where(x => !tied.Contains(x)).ToList();
+        if (independent.Contains(userId) || (independent.Count == 0 && roles.Contains(Constants.Roles.SuperAdmin)))
+            return null;
+        return tied.Contains(userId)
+            ? Constants.Elections.Replies.PurgeApproverAppointedByRequester
+            : Constants.Elections.Replies.PurgeApproverNotIndependent;
     }
 
     private async Task<bool> IsReadyForPollingAsync(int electionId, CancellationToken ct) =>

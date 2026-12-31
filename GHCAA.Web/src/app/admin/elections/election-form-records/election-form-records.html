@@ -31,6 +31,8 @@
             <label for="recount-window-ends-on-{{ election.id }}">{{ text.RECOUNT_WINDOW_ENDS_ON_LABEL }}</label>
             <input id="recount-window-ends-on-{{ election.id }}" type="datetime-local" [(ngModel)]="details.recountWindowEndsOn" />
         </div>
+        <app-election-limit-fields [limits]="details" [idSuffix]="election.id"></app-election-limit-fields>
+        <p class="text-danger-color" role="alert" *ngIf="detailsError()">{{ detailsError() }}</p>
         <div>
             <button class="btn btn-primary btn-sm" [disabled]="savingDetails()" (click)="saveDetails()">Save details</button>
         </div>
@@ -54,7 +56,11 @@
             <p class="text-muted">{{ recount.grounds }}</p>
             <p class="text-muted" *ngIf="recount.decisionReason">{{ recount.decisionReason }}</p>
 
-            <div class="stack gap-2" *ngIf="recount.allowed == null && can('DecideAppeals')">
+            <p class="text-muted" *ngIf="recount.allowed == null && waiting()[recount.id] as approval">
+                {{ text.RECOUNT_WAITING_SECOND }} Asked for by {{ approval.requestedBy }}. Expires {{ utcToLocal(approval.expiresAt) | appDate }} {{ utcToLocal(approval.expiresAt) | date:'shortTime' }}.
+            </p>
+
+            <div class="stack gap-2" *ngIf="recount.allowed == null && can('DecideAppeals') && !waiting()[recount.id]">
                 <div class="form-group">
                     <label [for]="'refuse-reason-' + recount.id">{{ text.RECOUNT_REFUSE_REASON_LABEL }}</label>
                     <textarea [id]="'refuse-reason-' + recount.id" maxlength="2000" [(ngModel)]="refuseReasons[recount.id]"></textarea>

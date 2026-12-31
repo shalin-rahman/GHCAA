@@ -255,6 +255,8 @@ class ElectionSettings {
   final int unfreezeCutoffDaysBeforeNominationClose;
   // 37.14s. 'Blank' or 'Filled': which copy of a form the print button gives first.
   final String defaultPrintMode;
+  // 37.14a. How many officials keep a copy of the key file.
+  final int keyCopyCount;
 
   static const allApprovalActions = [
     'Publish', 'OpenPolling', 'ReplaceBallotKey', 'ClosePolling', 'Declare', 'Archive', 'Count',
@@ -273,6 +275,7 @@ class ElectionSettings {
     this.countRequesterOnly = false,
     this.unfreezeCutoffDaysBeforeNominationClose = 2,
     this.defaultPrintMode = 'Blank',
+    this.keyCopyCount = 2,
   });
 
   factory ElectionSettings.fromJson(Map<String, dynamic> json) {
@@ -291,6 +294,7 @@ class ElectionSettings {
       unfreezeCutoffDaysBeforeNominationClose:
           json['unfreezeCutoffDaysBeforeNominationClose'] ?? d.unfreezeCutoffDaysBeforeNominationClose,
       defaultPrintMode: json['defaultPrintMode']?.toString() ?? d.defaultPrintMode,
+      keyCopyCount: json['keyCopyCount'] ?? d.keyCopyCount,
     );
   }
 }

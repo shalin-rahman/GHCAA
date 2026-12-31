@@ -1,0 +1,20 @@
+@if (visible) {
+    <div class="glass-card stack gap-2" data-card="extension">
+        <h2>{{ text.EXTENSION_TITLE }}</h2>
+        <p class="text-muted">{{ used }} used, {{ left }} left.</p>
+        @if (sentFor() === election.id) {
+            <p role="status">{{ text.EXTENSION_PENDING }}</p>
+        }
+        @if (left > 0) {
+            <div class="form-group">
+                <label for="extension-hours">Hours to add, up to {{ maxHours }}</label>
+                <input id="extension-hours" type="number" class="form-control" min="1" [max]="maxHours" [(ngModel)]="hours">
+            </div>
+            <div class="form-group">
+                <label for="extension-reason">Reason</label>
+                <textarea id="extension-reason" class="form-control" maxlength="500" [(ngModel)]="reason"></textarea>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" data-action="extend" [disabled]="saving() || !valid()" (click)="request()">{{ text.EXTENSION_BUTTON }}</button>
+        }
+    </div>
+}

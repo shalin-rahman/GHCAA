@@ -105,6 +105,9 @@ AdminElection _election({
   String phase = 'Nomination',
   List<String> permissions = const ['ManageSetup', 'ViewDashboard', 'DecideAppeals', 'DecideNominations'],
   ElectionFormDetails? formDetails,
+  int? maxPollingExtensions,
+  int? maxExtensionHours,
+  int? nominationReopenDays,
 }) =>
     AdminElection(
       id: 12,
@@ -115,6 +118,9 @@ AdminElection _election({
       myPermissions: permissions,
       positions: const [ElectionPosition(id: 3, title: 'President')],
       formDetails: formDetails,
+      maxPollingExtensions: maxPollingExtensions,
+      maxExtensionHours: maxExtensionHours,
+      nominationReopenDays: nominationReopenDays,
     );
 
 const _pending = ElectionRecount(
@@ -177,6 +183,19 @@ void main() {
     expect(service.savedDetails!.venue, 'Main hall');
     expect(service.savedDetails!.noticeReference, isNull);
     expect(find.text(ElectionConstants.formDetailsSaved), findsOneWidget);
+  });
+
+  testWidgets('37.14: saving form details keeps the limits set on the web', (tester) async {
+    final service = await pump(tester,
+        _election(maxPollingExtensions: 1, maxExtensionHours: 2, nominationReopenDays: 3));
+
+    await tester.tap(find.byKey(const Key('form-save')));
+    await settle(tester);
+
+    final body = service.savedDetails!.toJson();
+    expect(body['maxPollingExtensions'], 1);
+    expect(body['maxExtensionHours'], 2);
+    expect(body['nominationReopenDays'], 3);
   });
 
   testWidgets('ER-11: refusing needs a reason and allowing does not', (tester) async {

@@ -8,7 +8,7 @@ import { firstValueFrom } from 'rxjs';
 import { ElectionsService } from '../../core/services/elections.service';
 import {
     AdminElectionDto, AdminElectionStepResult, CreateElectionRequest, ELECTION_APPROVAL_ACTION_LABELS, ELECTION_PHASE_ORDER,
-    ELECTION_TOO_FEW_APPROVERS_WARNING, electionReadinessLabel, ElectionApprovalDto, ElectionPermissionName, ElectionPhase, ElectionReadinessDto, ElectionReadinessItemDto,
+    ELECTION_TOO_FEW_APPROVERS_WARNING, electionReadinessLabel, ElectionAppointmentDto, ElectionApprovalDto, DEFAULT_ELECTION_SETTINGS, ElectionPermissionName, ElectionPhase, ElectionReadinessDto, ElectionReadinessItemDto,
     ElectionTieRule, NominationViewDto
 } from '../../core/models/election.models';
 import { serverErrorMessage } from '../../core/utils/http.util';
@@ -22,7 +22,13 @@ import { SearchBarComponent } from '../../common/search-bar/search-bar.component
 import { PageHeaderComponent } from '../../common/page-header/page-header.component';
 import { AuthService } from '../../core/services/auth.service';
 import { AdminService } from '../../core/services/admin.service';
+<<<<<<< HEAD
 import { formatPeriodRange, toDisplayDate, utcToLocal } from '../../core/utils/date.util';
+=======
+import { OrgConfigService } from '../../core/services/org-config.service';
+import { ElectionLimitFields } from './election-limit-fields/election-limit-fields';
+import { formatPeriodRange } from '../../core/utils/date.util';
+>>>>>>> a4ee7f4f9ea4d3778fe3c27dcc7e08e205cd34fb
 import { ElectionOfficials } from './election-officials/election-officials';
 import { ElectionRulesUnlock } from './election-rules-unlock/election-rules-unlock';
 import { ElectionFormRecords } from './election-form-records/election-form-records';
@@ -38,7 +44,7 @@ type AdminElectionsTab = 'elections' | 'nominations';
 @Component({
     selector: 'app-admin-elections',
     standalone: true,
-    imports: [CommonModule, AppDatePipe, FormsModule, LoadingPanelComponent, SearchBarComponent, PageHeaderComponent, ElectionOfficials, ElectionRulesUnlock, ElectionFormRecords, ElectionPrintRecords, NominationRecords],
+    imports: [CommonModule, AppDatePipe, FormsModule, LoadingPanelComponent, SearchBarComponent, PageHeaderComponent, ElectionOfficials, ElectionRulesUnlock, ElectionFormRecords, ElectionPrintRecords, NominationRecords, ElectionLimitFields],
     templateUrl: './admin-elections.html'
 })
 export class AdminElections {
@@ -46,6 +52,7 @@ export class AdminElections {
     private readonly notify = inject(NotificationService);
     private readonly confirmDialog = inject(ConfirmDialogService);
     private readonly auth = inject(AuthService);
+    private readonly orgConfig = inject(OrgConfigService);
     private readonly adminService = inject(AdminService);
     // Set on /officials/elections/:id, where the page shows that one election.
     private readonly routeElectionId = Number(inject(ActivatedRoute, { optional: true })?.snapshot.paramMap.get('id')) || null;
@@ -62,6 +69,7 @@ export class AdminElections {
     search = signal('');
     loading = signal(true);
     saving = signal(false);
+    createError = signal('');
     showForm = signal(false);
 
     publishingId = signal<number | null>(null);
@@ -71,6 +79,10 @@ export class AdminElections {
     addingCandidateId = signal<number | null>(null);
     removingCandidateId = signal<number | null>(null);
     keyingId = signal<number | null>(null);
+    holderPickerId = signal<number | null>(null);
+    holderOptions = signal<ElectionAppointmentDto[]>([]);
+    holderIds = signal<number[]>([]);
+    readonly keyCopyCount = computed(() => Math.max(1, this.orgConfig.config()?.elections?.keyCopyCount ?? DEFAULT_ELECTION_SETTINGS.keyCopyCount));
     countingId = signal<number | null>(null);
     freezingId = signal<number | null>(null);
     unfreezeOpenId = signal<number | null>(null);
@@ -145,7 +157,8 @@ export class AdminElections {
             title: '', ecPeriodId: 0, nominationOpensOn: '', nominationClosesOn: '',
             pollingOpensOn: '', pollingClosesOn: '',
             tieRule: 'DrawingLots', scrutinyOn: null, withdrawalClosesOn: null,
-            description: '', positions: [{ title: '', seats: 1 }], isTest: false
+            description: '', positions: [{ title: '', seats: 1 }], isTest: false,
+            maxPollingExtensions: null, maxExtensionHours: null, nominationReopenDays: null
         };
     }
 
@@ -158,8 +171,14 @@ export class AdminElections {
         if (positions.length > 1) this.form.positions = positions.filter((_, i) => i !== index);
     }
 
+    toggleForm(): void {
+        this.createError.set('');
+        this.showForm.set(!this.showForm());
+    }
+
     create(): void {
         if (this.saving()) return;
+        this.createError.set('');
         if (!this.form.title.trim() || (this.form.positions ?? []).some(position => !position.title.trim())) {
             this.notify.warning('Add a title and each election position.');
             return;
@@ -190,8 +209,12 @@ export class AdminElections {
                 this.selectedPeriodId = null;
                 this.notify.success('Election created.');
             },
-            // The HTTP interceptor already shows the server's 400 detail as a toast.
-            error: () => this.saving.set(false)
+            // The toast fades, so the reason stays beside the button too.
+            error: (error: HttpErrorResponse) => {
+                this.saving.set(false);
+                const detail = error.error?.detail;
+                this.createError.set(typeof detail === 'string' ? detail : '');
+            }
         });
     }
 
@@ -394,8 +417,28 @@ export class AdminElections {
         return electionReadinessLabel(item);
     }
 
+    // The server refuses a key without its holders, so they are picked before the key file is made.
+    openKeyHolders(election: AdminElectionDto): void {
+        this.holderPickerId.set(election.id);
+        this.holderOptions.set([]);
+        this.holderIds.set([]);
+        this.electionsService.getAppointments(election.id).subscribe({
+            next: all => {
+                if (this.holderPickerId() !== election.id) return;
+                const live = all.filter(a => a.isLive && a.acceptedAt);
+                // One person with two roles can hold only one copy.
+                this.holderOptions.set(live.filter((a, i) => live.findIndex(b => b.userId === a.userId) === i));
+            },
+            error: () => this.holderPickerId.set(null)
+        });
+    }
+
+    toggleKeyHolder(appointmentId: number): void {
+        this.holderIds.update(ids => ids.includes(appointmentId) ? ids.filter(id => id !== appointmentId) : [...ids, appointmentId]);
+    }
+
     async createBallotKey(election: AdminElectionDto): Promise<void> {
-        if (this.keyingId() !== null) return;
+        if (this.keyingId() !== null || this.holderIds().length !== this.keyCopyCount()) return;
         const confirmed = await firstValueFrom(this.confirmDialog.confirm({
             title: election.ballotKeyFingerprint ? 'Replace returning officer key' : 'Make returning officer key',
             message: 'A key file will download to this device. Only the returning officer should keep it. '
@@ -410,7 +453,8 @@ export class AdminElections {
             // Save the private key before the server accepts the public one, so a failed download
             // never leaves an election sealed under a key nobody has.
             ExportUtil.saveFile(new Blob([toPem(pair.privateKey)], { type: 'application/x-pem-file' }), ballotKeyFileName(election.title));
-            const result = await firstValueFrom(this.electionsService.setBallotKey(election.id, pair.publicKey));
+            const result = await firstValueFrom(this.electionsService.setBallotKey(election.id, pair.publicKey, this.holderIds()));
+            this.holderPickerId.set(null);
             if (result.election) {
                 this.replace(result.election);
                 this.notify.success('Key stored. Keep the downloaded file safe until the count.');
@@ -478,7 +522,7 @@ export class AdminElections {
         this.replace(updated);
     }
 
-    // The officials panel has already shown its own toast for an emergency revoke.
+    // The officials and form records panels have already shown their own toast.
     onOfficialPending(pending: ElectionApprovalDto): void {
         this.addApproval(pending);
     }

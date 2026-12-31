@@ -83,6 +83,7 @@ const electionReadinessLabels = <String, String>{
   'roll-frozen': 'The voter roll is frozen',
   'candidate-list': 'Every candidate has a place on the ballot',
   'ballot-key': 'The ballot key is set',
+  'key-copies': 'Every key holder has confirmed their copy',
   'appointments': 'Every appointed official has signed the declaration',
   'polling-window': 'The polling window has not closed',
   'mock-election': 'A mock election was run',
@@ -290,6 +291,10 @@ class ElectionFormDetails {
   final String? venue;
   final String? noticeReference;
   final DateTime? recountWindowEndsOn;
+  // 37.14. Set on the web. Kept here so saving from the phone does not clear them.
+  final int? maxPollingExtensions;
+  final int? maxExtensionHours;
+  final int? nominationReopenDays;
 
   const ElectionFormDetails({
     this.finalListOn,
@@ -299,6 +304,9 @@ class ElectionFormDetails {
     this.venue,
     this.noticeReference,
     this.recountWindowEndsOn,
+    this.maxPollingExtensions,
+    this.maxExtensionHours,
+    this.nominationReopenDays,
   });
 
   factory ElectionFormDetails.fromJson(Map<String, dynamic> json) =>
@@ -327,6 +335,9 @@ class ElectionFormDetails {
         'recountWindowEndsOn': recountWindowEndsOn == null
             ? null
             : AppUtils.toWireUtc(recountWindowEndsOn!),
+        'maxPollingExtensions': maxPollingExtensions,
+        'maxExtensionHours': maxExtensionHours,
+        'nominationReopenDays': nominationReopenDays,
       };
 }
 
@@ -356,6 +367,10 @@ class AdminElection {
   final List<ElectionPosition> positions;
   final List<AdminElectionCandidate> candidates;
   final ElectionFormDetails? formDetails;
+  // Null means the OrgConfig default.
+  final int? maxPollingExtensions;
+  final int? maxExtensionHours;
+  final int? nominationReopenDays;
 
   const AdminElection({
     required this.id,
@@ -378,6 +393,9 @@ class AdminElection {
     this.positions = const [],
     this.candidates = const [],
     this.formDetails,
+    this.maxPollingExtensions,
+    this.maxExtensionHours,
+    this.nominationReopenDays,
   });
 
   factory AdminElection.fromJson(Map<String, dynamic> json) => AdminElection(
@@ -417,6 +435,9 @@ class AdminElection {
             ? null
             : ElectionFormDetails.fromJson(
                 json['formDetails'] as Map<String, dynamic>),
+        maxPollingExtensions: json['maxPollingExtensions'] as int?,
+        maxExtensionHours: json['maxExtensionHours'] as int?,
+        nominationReopenDays: json['nominationReopenDays'] as int?,
       );
 }
 
@@ -498,6 +519,7 @@ class ElectionRecount {
 // One row of GET /me/election-appointments. Revoked rows never come back.
 class ElectionAppointment {
   final int id;
+  final int userId;
   final String electionTitle;
   final String personaName;
   final String declarationText;
@@ -512,6 +534,7 @@ class ElectionAppointment {
 
   ElectionAppointment({
     required this.id,
+    this.userId = 0,
     required this.electionTitle,
     required this.personaName,
     required this.declarationText,
@@ -529,6 +552,7 @@ class ElectionAppointment {
   factory ElectionAppointment.fromJson(Map<String, dynamic> json) =>
       ElectionAppointment(
         id: json['id'] as int,
+        userId: json['userId'] as int? ?? 0,
         electionTitle: json['electionTitle'] as String? ?? '',
         personaName: json['personaName'] as String? ?? '',
         declarationText: json['declarationText'] as String? ?? '',
@@ -539,6 +563,35 @@ class ElectionAppointment {
         displayName: json['displayName'] as String? ?? '',
         email: json['email'] as String?,
         revokedAt: AppUtils.parseDate(json['revokedAt'] as String?),
+      );
+}
+
+// 37.14a. One official's copy of the key file. Without the SetBallotKey permission
+// the API returns only the caller's own rows.
+class ElectionKeyCopy {
+  final int appointmentId;
+  final String holderName;
+  final DateTime? recordedAt;
+  final DateTime? confirmedAt;
+  final DateTime? destroyedAt;
+  final bool isMine;
+
+  const ElectionKeyCopy({
+    required this.appointmentId,
+    required this.holderName,
+    this.recordedAt,
+    this.confirmedAt,
+    this.destroyedAt,
+    this.isMine = false,
+  });
+
+  factory ElectionKeyCopy.fromJson(Map<String, dynamic> json) => ElectionKeyCopy(
+        appointmentId: json['appointmentId'] as int,
+        holderName: json['holderName'] as String? ?? '',
+        recordedAt: AppUtils.parseUtc(json['recordedAt'] as String?),
+        confirmedAt: AppUtils.parseUtc(json['confirmedAt'] as String?),
+        destroyedAt: AppUtils.parseUtc(json['destroyedAt'] as String?),
+        isMine: json['isMine'] as bool? ?? false,
       );
 }
 
@@ -1302,10 +1355,25 @@ class ElectionService {
 
   // 84.44. Same body as the web: base64 SPKI DER. True when the change waits
   // for a second person (202).
-  Future<bool> setBallotKey(int id, String publicKey) async => (await _dio
-          .post('/admin/elections/$id/ballot-key', data: {'publicKey': publicKey}))
-      .statusCode ==
+  Future<bool> setBallotKey(
+          int id, String publicKey, List<int> holderAppointmentIds) async =>
+      (await _dio.post('/admin/elections/$id/ballot-key', data: {
+        'publicKey': publicKey,
+        'holderAppointmentIds': holderAppointmentIds,
+      }))
+          .statusCode ==
       202;
+
+  Future<List<ElectionKeyCopy>> getKeyCopies(int id) async {
+    final response = await _dio.get('/elections/$id/key-copies');
+    return (response.data as List)
+        .map((e) => ElectionKeyCopy.fromJson(e as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<void> confirmKeyCopy(int id) async {
+    await _dio.post('/elections/$id/key-copy/confirm');
+  }
 
   // 84.44. Counts with the returning officer's key, as the web's runCount
   // does. The server opens the ballots, so the base64 PKCS#8 key goes in the

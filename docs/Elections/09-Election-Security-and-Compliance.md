@@ -196,12 +196,34 @@ Decided 2026-10-11. There are three levels.
 | `ElectionService.VacuumPendingBallotsAsync` | A warning if a vacuum fails. | *[to confirm: Render log retention]* |
 | `ExceptionMiddleware` | An error line with method and path. A row in `ErrorLogs` with request path and method. No body. | `ErrorLogs` rows older than 90 days are deleted on write (`Constants.ErrorLogs.RetentionDays`). |
 | Render access log | Time and IP of each call, no body (spec "Known limits"). | *[to confirm: Render log retention]* |
-| `SeatVote.VotedAt`, `VoterRoll.VotedAt` | Date only. | Kept with the election, for ten years from the declare. No code path purges election rows (checked 2026-10-11). Purge by request with a second approver is decided and not built (TODO 37.12s). |
+| `SeatVote.VotedAt`, `VoterRoll.VotedAt` | Date only. | Kept with the election, for ten years from the declare. No job deletes election rows. After ten years an admin can ask to purge the ballot data (see Purge after ten years). |
 
 Not logged: the vote body, the count body, the private key, the query string
 (`AuditLogMiddlewareTests`). `CountAsync` writes no log line of its own for a failed count (wrong key,
 integrity, unreadable). The caller sees the error code, and nothing records the attempt apart from
 the request line.
+
+### Purge after ten years
+
+No scheduled job deletes election rows. An admin asks to purge one election once ten years
+(`Constants.Retention.ElectionBallotYears`) have passed since the declare, and a second person approves.
+That person is a live election approver who was not appointed by the requester, directly or through
+someone the requester appointed. Revoked appointments count for this link. A SuperAdmin can approve
+when no approver is left after that rule. An earlier request is refused, and an election can have one
+purge record.
+
+The approval deletes these rows in one transaction: `BallotVotes`, `SeatVotes`, `Ballots`,
+`PendingBallots`, `BallotReceipts`, `ElectionApprovals` and `ElectionAuditEntries`. The election, its
+seats, nominations and results stay, as do `ElectionPaperCounts`, `ElectionKeyCopies` and
+`ElectionConflictDeclarations`. An `ElectionPurgeRecords` row holds the title, the declare date, who
+asked and who approved, the rows removed from each table, the ballot totals and the last hash of the
+audit chain. Database backups taken before the purge still hold the rows until they expire.
+
+After a purge the deleted audit entries can no longer be checked. Entries written later continue from
+the last hash and number kept in the purge record, so the verify link checks those and counts the
+purged ones in its total. The board shows the kept hash. The tracking-code list and the opened ballots are
+empty, and a member who voted is no longer shown as having voted. Generated election documents print
+the ballot counts, audit entry count and last audit hash from the purge record.
 
 ## Compliance table
 

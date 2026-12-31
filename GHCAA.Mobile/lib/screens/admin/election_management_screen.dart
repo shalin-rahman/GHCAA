@@ -9,6 +9,7 @@ import '../../core/widgets/glass_container.dart';
 import '../../core/widgets/empty_state_widget.dart';
 import '../../core/widgets/logo_spinner.dart';
 import '../../core/widgets/confirm_dialog.dart';
+import '../../core/services/org_config_service.dart';
 import '../../core/utils/app_utils.dart';
 import '../../features/admin/admin_service.dart';
 import '../../features/auth/auth_service.dart';
@@ -242,6 +243,8 @@ class _ElectionManagementScreenState
   // file is saved.
   Future<void> _makeBallotKey(AdminElection election) async {
     if (_busyElectionId != null) return;
+    final holders = await _pickKeyHolders(election.id);
+    if (holders == null || !mounted) return;
     final replacing = election.ballotKeyFingerprint != null;
     final confirmed = await showConfirmDialog(
       context,
@@ -281,7 +284,7 @@ class _ElectionManagementScreenState
       try {
         final waiting = await ref
             .read(electionServiceProvider)
-            .setBallotKey(election.id, pair.publicKey);
+            .setBallotKey(election.id, pair.publicKey, holders);
         if (waiting) {
           // The old key stays in force until a second person approves.
           _tell('Saved. A second person must approve the new key. Keep both '
@@ -293,6 +296,67 @@ class _ElectionManagementScreenState
         _tell('The key was not stored: ${_reason(e)}');
       }
     });
+  }
+
+  // 37.14a. The API takes exactly keyCopyCount live, accepted appointments, one per person.
+  Future<List<int>?> _pickKeyHolders(int electionId) async {
+    final int count;
+    final Map<int, ElectionAppointment> officials = {};
+    try {
+      count = (await ref.read(orgConfigProvider.future)).elections.keyCopyCount;
+      final all = await ref
+          .read(electionServiceProvider)
+          .getAppointments(electionId);
+      for (final a in all.where((a) => a.isLive && a.acceptedAt != null)) {
+        officials.putIfAbsent(a.userId, () => a);
+      }
+    } catch (e) {
+      _tell('Could not load the officials: ${_reason(e)}');
+      return null;
+    }
+    if (!mounted) return null;
+    if (officials.length < count) {
+      _tell(ElectionConstants.keyHoldersTooFew);
+      return null;
+    }
+    final chosen = <int>{};
+    return showDialog<List<int>>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialog) => AlertDialog(
+          title: const Text(ElectionConstants.keyHoldersTitle),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: ListView(
+              shrinkWrap: true,
+              children: [
+                Text(ElectionConstants.keyHoldersHint(count)),
+                for (final a in officials.values)
+                  CheckboxListTile(
+                    key: Key('holder-${a.id}'),
+                    title: Text(a.displayName),
+                    subtitle: Text(a.personaName),
+                    value: chosen.contains(a.id),
+                    onChanged: (on) => setDialog(() =>
+                        on == true ? chosen.add(a.id) : chosen.remove(a.id)),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('CANCEL')),
+            TextButton(
+                key: const Key('holders-next'),
+                onPressed: chosen.length == count
+                    ? () => Navigator.pop(ctx, chosen.toList())
+                    : null,
+                child: const Text('CONTINUE')),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<T> _withProgress<T>(String message, Future<T> work) async {

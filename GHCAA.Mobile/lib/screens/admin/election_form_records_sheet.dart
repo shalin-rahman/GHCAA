@@ -138,6 +138,9 @@ class _ElectionFormRecordsSheetState
             venue: _trimmed(_venue),
             noticeReference: _trimmed(_noticeReference),
             recountWindowEndsOn: _recountWindowEndsOn,
+            maxPollingExtensions: _election.maxPollingExtensions,
+            maxExtensionHours: _election.maxExtensionHours,
+            nominationReopenDays: _election.nominationReopenDays,
           ));
       if (!mounted) return;
       setState(() => _election = updated);

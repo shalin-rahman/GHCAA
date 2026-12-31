@@ -126,6 +126,37 @@ public sealed class AdminElectionsController(IElectionService service, IElection
         };
     }
 
+    /// <summary>37.14f: elections declared more than ten years ago whose ballot data is still held.</summary>
+    [HttpGet("purge-candidates")]
+    [Authorize(Policy = Policies.AdminOnly)]
+    [ProducesResponseType<IReadOnlyList<ElectionPurgeCandidateDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> PurgeCandidates(CancellationToken ct)
+        => Ok(await service.GetPurgeCandidatesAsync(ct));
+
+    /// <summary>37.14f: asks to delete an old election's ballot data. Always waits for a second person (202).</summary>
+    [HttpPost("{id:int}/purge")]
+    [Authorize(Policy = Policies.AdminOnly)]
+    [GHCAA.API.Filters.RequireElectionPermission(ElectionPermission.Approve)]
+    public async Task<IActionResult> Purge(int id, CancellationToken ct)
+    {
+        if (!int.TryParse(this.CurrentUserIdRaw(), out var userId))
+            return Unauthorized();
+        var run = await approvals.RunOrRequestAsync(id, ElectionApprovalAction.PurgeBallotData, userId, CallerRoles(), ct: ct);
+        if (this.ApprovalReply(run) is { } reply) return reply;
+        return run.Error switch
+        {
+            Elections.Replies.NotFound => NotFound(),
+            Elections.Replies.AlreadyPurged => Problem(detail: "This election's ballot data has already been purged.", statusCode: StatusCodes.Status409Conflict),
+            _ => Problem(detail: $"Ballot data can be purged only {Retention.ElectionBallotYears} years after the declaration.", statusCode: StatusCodes.Status409Conflict),
+        };
+    }
+
+    [HttpGet("{id:int}/purge-record")]
+    [Authorize(Policy = Policies.AdminOnly)]
+    [ProducesResponseType<ElectionPurgeRecordDto>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> PurgeRecord(int id, CancellationToken ct)
+        => await service.GetPurgeRecordAsync(id, ct) is { } record ? Ok(record) : NotFound();
+
     /// <summary>37.12y: asks to keep polling open for more hours. Always waits for a second official (202).</summary>
     [HttpPost("{id:int}/polling-extension")]
     [GHCAA.API.Filters.RequireElectionPermission(ElectionPermission.ChangePhase)]

@@ -11,12 +11,15 @@ import { confirmRejectApproval } from '../../core/utils/election-approval.util';
 import { ConfirmDialogService } from '../../core/services/confirm-dialog.service';
 import {
     AdminElectionDto, ELECTION_APPROVAL_ACTION_LABELS, ELECTION_PHASE_ORDER, ElectionApprovalDto, electionReadinessLabel,
-    ElectionAppointmentDto, ElectionAuditEntryDto, ElectionBoardDto, ElectionPermissionName, ElectionPersonaDto,
+    ElectionAppointmentDto, ElectionAuditEntryDto, ElectionBoardDto, ElectionKeyCopyDto, ElectionPermissionName, ElectionPersonaDto,
     ElectionReadinessDto, ElectionReadinessItemDto, NominationViewDto
 } from '../../core/models/election.models';
-import { getElectionPhaseClass, getElectionPhaseLabel } from '../../core/constants/app.constants';
+import { API_ENDPOINTS, getElectionPhaseClass, getElectionPhaseLabel } from '../../core/constants/app.constants';
 import { LoadingPanelComponent } from '../../common/loading-panel/loading-panel';
 import { PageHeaderComponent } from '../../common/page-header/page-header.component';
+import { KeyCopiesCard } from './key-copies/key-copies';
+import { PollingExtensionCard } from './polling-extension/polling-extension';
+import { PaperCountCard } from './paper-count/paper-count';
 
 interface PersonaWarning {
     persona: string;
@@ -27,7 +30,7 @@ interface PersonaWarning {
 @Component({
     selector: 'app-officials-dashboard',
     standalone: true,
-    imports: [CommonModule, AppDatePipe, RouterLink, LoadingPanelComponent, PageHeaderComponent],
+    imports: [CommonModule, AppDatePipe, RouterLink, LoadingPanelComponent, PageHeaderComponent, KeyCopiesCard, PollingExtensionCard, PaperCountCard],
     templateUrl: './officials-dashboard.html'
 })
 export class OfficialsDashboard {
@@ -55,6 +58,8 @@ export class OfficialsDashboard {
     keyDestroyedSaved = signal(false);
     readiness = signal<ElectionReadinessDto | null>(null);
     attestingKey = signal<string | null>(null);
+    // Null until loaded, so the readiness line does not claim nobody is named while the list is on its way.
+    keyCopies = signal<ElectionKeyCopyDto[] | null>(null);
 
     waitingNominations = computed(() => this.nominations().filter(n => n.status === 'Submitted' || n.status === 'UnderScrutiny').length);
     // The board sends no turnout while polling is open, so the card follows what the server returns.
@@ -96,6 +101,15 @@ export class OfficialsDashboard {
         });
     }
 
+    // Keeps the selected election while picking up its new figures.
+    private refreshList(): void {
+        this.elections.getAdminElections().subscribe({ next: values => this.list.set(values), error: () => undefined });
+    }
+
+    extensionRequested(): void {
+        if (this.approvals() !== null) this.loadApprovals();
+    }
+
     select(id: number): void {
         this.selectedId.set(id);
         this.board.set(null);
@@ -106,6 +120,7 @@ export class OfficialsDashboard {
         this.keyDestroyedSaved.set(false);
         this.readiness.set(null);
         if (this.showReadiness()) this.loadReadiness();
+        this.loadKeyCopies();
         this.elections.getBoard(id).subscribe({ next: b => this.board.set(b), error: () => this.board.set(null) });
         if (this.can('DecideNominations')) this.loadNominations(id);
         if (this.can('ViewAudit')) {
@@ -144,6 +159,33 @@ export class OfficialsDashboard {
         const id = this.selectedId();
         if (id === null) return;
         this.elections.getReadiness(id).subscribe({ next: r => this.readiness.set(r), error: () => this.readiness.set(null) });
+    }
+
+    loadKeyCopies(): void {
+        const id = this.selectedId();
+        const hasKey = !!this.selected()?.ballotKeyFingerprint;
+        this.keyCopies.set(hasKey ? null : []);
+        if (id === null || !hasKey) return;
+        // A reply for an election that is no longer picked is dropped.
+        const current = () => this.selectedId() === id;
+        this.elections.getKeyCopies(id).subscribe({
+            next: c => { if (current()) this.keyCopies.set(c); },
+            error: () => { if (current()) this.keyCopies.set(null); }
+        });
+    }
+
+    keyCopyChanged(): void {
+        this.loadKeyCopies();
+        if (this.showReadiness()) this.loadReadiness();
+    }
+
+    // What is still missing under an unmet item. Only the key permission gets every holder's row.
+    readinessDetail(item: ElectionReadinessItemDto): string | null {
+        const copies = this.keyCopies();
+        if (item.key !== 'key-copies' || item.met || !copies || !this.can('SetBallotKey')) return null;
+        const waiting = copies.filter(c => !c.confirmedAt).map(c => c.holderName);
+        if (copies.length === 0) return API_ENDPOINTS.ADMIN_ELECTIONS.KEY_COPIES_NONE;
+        return waiting.length > 0 ? API_ENDPOINTS.ADMIN_ELECTIONS.KEY_COPIES_WAITING(waiting) : null;
     }
 
     readinessLabel(item: ElectionReadinessItemDto): string {
@@ -194,6 +236,7 @@ export class OfficialsDashboard {
                 this.decidingId.set(null);
                 this.approvals.update(all => (all ?? []).filter(item => item.id !== approval.id));
                 this.notify.success(`${ELECTION_APPROVAL_ACTION_LABELS[approval.action]}: approved.`);
+                if (approval.action === 'ExtendPolling') this.refreshList();
             },
             // The global interceptor shows the server's reason.
             error: () => this.decidingId.set(null)

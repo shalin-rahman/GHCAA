@@ -427,6 +427,35 @@ public sealed class ElectionDocumentServiceTests : TestBase
     }
 
     [Test]
+    [Category("FR-39")]
+    public async Task PurgedElection_PrintsTheRecordedFigures()
+    {
+        var summary = new ElectionPurgeSummary(5, 1, new() { [_seat.Id] = 3 }, new() { ["ElectionAuditEntries"] = 7 }, "abc123");
+        _context.ElectionPurgeRecords.Add(new ElectionPurgeRecord
+        {
+            ElectionId = _election.Id,
+            RequestedByUserId = await AddUserAsync("purge.requester"),
+            ApprovedByUserId = await AddUserAsync("purge.approver"),
+            PurgedAt = DateTime.UtcNow,
+            SummaryJson = System.Text.Json.JsonSerializer.Serialize(summary),
+        });
+        _context.ElectionResults.AddRange(
+            new ElectionResult { ElectionId = _election.Id, ElectionSeatId = _seat.Id, NominationId = _first.Id, VoteCount = 3, IsElected = true },
+            new ElectionResult { ElectionId = _election.Id, ElectionSeatId = _seat.Id, NominationId = _second.Id, VoteCount = 0 });
+        await _context.SaveChangesAsync();
+
+        var tables = await _service.LoadTablesAsync(_election.Id, "ER-27");
+        var declaration = await _service.LoadFieldValuesAsync(_election.Id, "ER-26");
+        var closing = (await _service.LoadTablesAsync(_election.Id, "ER-24")).First().Rows.Select(r => $"{r[0]}:{r[1]}");
+
+        tables[0].Rows.Single().Should().Equal("5", "1", "4");
+        tables[1].Rows.Select(r => string.Join(":", r)).Should().Equal("Alice Candidate:3", "Bob Candidate:0", "Abstain:1");
+        declaration["Electronic Votes Recorded"].Should().Be("5");
+        declaration["Audit Log Entries"].Should().Be("7");
+        closing.Should().Contain(new[] { "Ballots cast, spoiled included:5", "Spoiled ballots:1" });
+    }
+
+    [Test]
     public async Task FieldValues_UnknownElection_ReturnsNothing()
     {
         (await _service.LoadFieldValuesAsync(9999, "ER-01")).Should().BeEmpty();
