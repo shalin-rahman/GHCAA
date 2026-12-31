@@ -302,15 +302,17 @@ review as a reviewing member, create an award, and disburse it once.
 - **FR-058**: The system shall let any caller check an application's status via
   `GET /api/scholarships/status/{referenceCode}`, matching on reference code and applicant
   email together, and shall rate-limit this route under the `scholarshipStatus` policy. [code]
-- **FR-059**: The system shall let a Member (reviewer role) list applications awaiting review
-  via `GET /api/scholarships/review-queue`, restricted to `Submitted`, `UnderReview`, and
-  `Shortlisted` statuses. [code]
-- **FR-060**: The system shall let a Member open one application for review via
+- **FR-059**: The system shall let an Admin or an appointed reviewer list applications awaiting
+  review via `GET /api/scholarships/review-queue`, restricted to `Submitted`, `UnderReview`, and
+  `Shortlisted` statuses. This route and the two in FR-060 and FR-061 check the reviewer list on
+  every request and answer 403 to any other member. [code]
+- **FR-060**: The system shall let an Admin or an appointed reviewer open one application for review via
   `GET /api/scholarships/applications/{applicationId}/review`. [code]
-- **FR-061**: The system shall let a Member submit a review via
+- **FR-061**: The system shall let an Admin or an appointed reviewer submit a review via
   `POST /api/scholarships/applications/{applicationId}/review`, upserting one review per
   reviewer per application and transitioning the application from `Submitted` to
-  `UnderReview`. [code]
+  `UnderReview`. A review is stored against a member, so an Admin with no member record can read
+  applications but gets 401 here. [code]
 - **FR-062**: The system shall let an Admin list all scholarship applications via
   `GET /api/scholarships/admin/applications`. [code]
 - **FR-063**: The system shall let an Admin create a scholarship fund via
@@ -327,6 +329,15 @@ review as a reviewing member, create an award, and disburse it once.
   creating one `FinancialRecord` of type Expense/Grant and setting `DisbursementStatus.Paid`;
   the operation shall be idempotent for an award already `Paid` or already linked to a
   `FinancialRecord`, and shall refuse an award whose application status is `Cancelled`. [code]
+- **FR-067**: The system shall let an Admin list the current scholarship reviewers via
+  `GET /api/scholarships/admin/reviewers`. [code]
+- **FR-068**: The system shall let an Admin appoint an active member as reviewer via
+  `POST /api/scholarships/admin/reviewers`, answering 404 for an unknown member and 409 for a
+  member who is not active or is already a reviewer, and shall write the change to the activity
+  log. [code]
+- **FR-069**: The system shall let an Admin remove a reviewer via
+  `DELETE /api/scholarships/admin/reviewers/{memberId}`, ending access at once, keeping the reviews
+  already given, and writing the change to the activity log. [code]
 
 ### Key Entities
 
@@ -356,7 +367,8 @@ review as a reviewing member, create an award, and disburse it once.
 - **ScholarshipFund**, **ScholarshipCall** (`OpensOn`/`ClosesOn`, `SlotCount`,
   `AwardAmount`), **ScholarshipApplication** (`ReferenceCode`, `Status`), **ScholarshipReview**
   (one per reviewer, `NeedScore`/`MeritScore`), **ScholarshipAward** (`Amount`,
-  `DisbursementStatus`).
+  `DisbursementStatus`), **ScholarshipReviewer** (`MemberId`, who appointed or removed the member
+  and when; one current row per member).
 
 ## Evidence
 
@@ -420,25 +432,27 @@ review as a reviewing member, create an award, and disburse it once.
 | FR-056 | GET /api/scholarships/public/funds and /public/calls | ScholarshipService.GetPublicFundsAsync, GetPublicCallsAsync | public/scholarships/scholarships.ts | none found | none found |
 | FR-057 | POST /api/scholarships/calls/{callId}/applications | ScholarshipService.SubmitApplicationAsync | public/scholarships/scholarships.ts | none found | GHCAA.Tests/Services/ScholarshipServiceTests.cs, 4 tests, names not extracted |
 | FR-058 | GET /api/scholarships/status/{referenceCode} | ScholarshipService.GetPublicStatusAsync | public/scholarships/scholarships.ts | none found | none found |
-| FR-059 | GET /api/scholarships/review-queue | ScholarshipService.GetReviewQueueAsync | none found | none found | none found |
-| FR-060 | GET /api/scholarships/applications/{applicationId}/review | ScholarshipService.GetApplicationForReviewAsync | none found | none found | none found |
-| FR-061 | POST /api/scholarships/applications/{applicationId}/review | ScholarshipService.SubmitReviewAsync | none found | none found | ScholarshipServiceTests.cs, names not extracted |
+| FR-059 | GET /api/scholarships/review-queue | ScholarshipService.IsReviewerAsync, GetReviewQueueAsync | none found | none found | ScholarshipsControllerTests.cs, ReviewRoutes_* |
+| FR-060 | GET /api/scholarships/applications/{applicationId}/review | ScholarshipService.GetApplicationForReviewAsync | none found | none found | ScholarshipsControllerTests.cs, ReviewRoutes_* |
+| FR-061 | POST /api/scholarships/applications/{applicationId}/review | ScholarshipService.SubmitReviewAsync | none found | none found | ScholarshipsControllerTests.cs, ReviewRoutes_*; ScholarshipServiceTests.cs |
 | FR-062 | GET /api/scholarships/admin/applications | ScholarshipService.GetApplicationsForAdminAsync | none found | none found | none found |
 | FR-063 | POST /api/scholarships/admin/funds | ScholarshipService.CreateFundAsync | none found | none found | none found |
 | FR-064 | POST /api/scholarships/admin/calls | ScholarshipService.CreateCallAsync | none found | none found | none found |
 | FR-065 | POST /api/scholarships/admin/awards | ScholarshipService.CreateAwardAsync | none found | none found | none found |
 | FR-066 | POST /api/scholarships/admin/awards/{awardId}/disburse | ScholarshipService.DisburseAwardAsync | none found | none found | ScholarshipServiceTests.cs, names not extracted |
+| FR-067 | GET /api/scholarships/admin/reviewers | ScholarshipService.GetReviewersAsync | none found | none found | ScholarshipServiceTests.cs |
+| FR-068 | POST /api/scholarships/admin/reviewers | ScholarshipService.AppointReviewerAsync | none found | none found | ScholarshipServiceTests.cs, ScholarshipsControllerTests.cs |
+| FR-069 | DELETE /api/scholarships/admin/reviewers/{memberId} | ScholarshipService.RemoveReviewerAsync | none found | none found | ScholarshipServiceTests.cs, ScholarshipsControllerTests.cs |
 
 ## Gaps
 
 - No admin web UI exists for scholarships under GHCAA.Web/src/app/admin, so FR-059 through
-  FR-066 (review, fund/call/award creation, disbursement) are only reachable through the API
+  FR-069 (review, fund/call/award creation, disbursement, reviewers) are only reachable through the API
   or tests. 2026-11-03: Owner answer: a web screen is missing. Tracked as 84.65, a web admin
   page for scholarships. Mobile stays read-only for members.
-- No controller-level test file exists for CampaignsController or ScholarshipsController; only
-  CampaignServiceTests.cs (4 tests) and ScholarshipServiceTests.cs (4 tests) cover the service
-  layer, leaving most campaign and scholarship FRs without controller-level auth/route/status-
-  code coverage.
+- ScholarshipsControllerTests.cs covers applying, the status check, the review and reviewer routes
+  and some admin routes. The routes that list funds and calls have no controller test.
+  CampaignsControllerTests.cs covers one campaign by slug, pledges and receipt confirmation only.
 - NagadGateway.InitiatePaymentAsync (GHCAA.Infrastructure/Gateways/NagadGateway.cs) always
   returns Success = false with a coming-soon message, and VerifyCallbackAsync and
   ProcessWebhookAsync always return false or invalid. It is hidden until built (TODO 84.14).

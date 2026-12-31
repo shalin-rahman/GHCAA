@@ -38,7 +38,7 @@ then puts Admin and SuperAdmin callers into the admin group with `IsInRole("Admi
 ## 2. Combinations in use
 
 One row per route template, so an action with a legacy alias route counts once per alias. The
-script found 446 routes. That matches the 446 `[Http*]` attributes in the folder.
+script found 449 routes. That matches the 449 `[Http*]` attributes in the folder.
 
 | Combination | Routes | Controllers |
 |---|---|---|
@@ -53,7 +53,7 @@ script found 446 routes. That matches the 446 `[Http*]` attributes in the folder
 | MemberOnly + in-body Admin or SuperAdmin | 1 | Gallery |
 | ElectionStaff | 9 | ElectionAppointments, Elections |
 | ElectionStaff + step-up | 39 | AdminElections, ElectionAppointments, Elections |
-| AdminOnly | 155 | Activity, Admin, AdminGovernance, AdminPoll, AdminSocialAuth, Archive, Campaigns, Communication, ElectionContent, Elections, Events, Financials, Gallery, JobHub, Lookups, MemberImport, Mentorship, News, PendingApprovals, Scholarships, SiteContent, Theme |
+| AdminOnly | 158 | Activity, Admin, AdminGovernance, AdminPoll, AdminSocialAuth, Archive, Campaigns, Communication, ElectionContent, Elections, Events, Financials, Gallery, JobHub, Lookups, MemberImport, Mentorship, News, PendingApprovals, Scholarships, SiteContent, Theme |
 | AdminOnly + in-body SuperAdmin | 4 | Admin |
 | AdminOnly + step-up | 9 | Admin, AdminElections, AdminGovernance, CredentialVerification, Elections |
 | AdminOnly + step-up + in-body SuperAdmin | 1 | Admin |
@@ -72,7 +72,7 @@ Where the policy was set:
 | Authenticated | 24 | 79 | 0 |
 | MemberOnly | 7 | 0 | 0 |
 | ElectionStaff | 30 | 18 | 0 |
-| AdminOnly | 102 | 67 | 0 |
+| AdminOnly | 105 | 67 | 0 |
 | SuperAdminOnly | 15 | 27 | 0 |
 
 No route relies on the fallback policy alone. Every action or its controller names its rule.
@@ -324,8 +324,8 @@ Base policy: `MemberOnly`: SuperAdmin, Admin or Member.
 | POST | `/api/gallery` | `GalleryController.SubmitMemberPhoto` (line 164) |  |
 | POST | `/api/gallery/albums` | `GalleryController.CreateAlbum` (line 184) |  |
 | GET | `/api/gallery/albums/mine` | `GalleryController.GetMyAlbums` (line 194) |  |
-| GET | `/api/scholarships/applications/{applicationId:int}/review` | `ScholarshipsController.ReviewApplication` (line 44) |  |
-| POST | `/api/scholarships/applications/{applicationId:int}/review` | `ScholarshipsController.SubmitReview` (line 51) |  |
+| GET | `/api/scholarships/applications/{applicationId:int}/review` | `ScholarshipsController.ReviewApplication` (line 45) |  |
+| POST | `/api/scholarships/applications/{applicationId:int}/review` | `ScholarshipsController.SubmitReview` (line 53) |  |
 | GET | `/api/scholarships/review-queue` | `ScholarshipsController.ReviewQueue` (line 41) |  |
 
 ### 3.9 MemberOnly + in-body Admin or SuperAdmin
@@ -549,11 +549,14 @@ Base policy: `AdminOnly`: SuperAdmin or Admin.
 | POST | `/api/news/{id:int}/collaborators/{userId:int}` | `NewsController.AddCollaborator` (line 152) |  |
 | POST | `/api/news/{id:int}/reject` | `NewsController.RejectArticle` (line 144) |  |
 | GET | `/api/pending/admin/summary` | `PendingApprovalsController.GetAdminSummary` (line 45) |  |
-| GET | `/api/scholarships/admin/applications` | `ScholarshipsController.AdminApplications` (line 59) |  |
-| POST | `/api/scholarships/admin/awards` | `ScholarshipsController.CreateAward` (line 73) |  |
-| POST | `/api/scholarships/admin/awards/{awardId:int}/disburse` | `ScholarshipsController.Disburse` (line 81) |  |
-| POST | `/api/scholarships/admin/calls` | `ScholarshipsController.CreateCall` (line 65) |  |
-| POST | `/api/scholarships/admin/funds` | `ScholarshipsController.CreateFund` (line 62) |  |
+| GET | `/api/scholarships/admin/applications` | `ScholarshipsController.AdminApplications` (line 63) |  |
+| POST | `/api/scholarships/admin/awards` | `ScholarshipsController.CreateAward` (line 97) |  |
+| POST | `/api/scholarships/admin/awards/{awardId:int}/disburse` | `ScholarshipsController.Disburse` (line 105) |  |
+| POST | `/api/scholarships/admin/calls` | `ScholarshipsController.CreateCall` (line 89) |  |
+| POST | `/api/scholarships/admin/funds` | `ScholarshipsController.CreateFund` (line 86) |  |
+| GET | `/api/scholarships/admin/reviewers` | `ScholarshipsController.Reviewers` (line 66) |  |
+| POST | `/api/scholarships/admin/reviewers` | `ScholarshipsController.AppointReviewer` (line 69) |  |
+| DELETE | `/api/scholarships/admin/reviewers/{memberId:int}` | `ScholarshipsController.RemoveReviewer` (line 78) |  |
 | POST | `/api/site-content` | `SiteContentController.Create` (line 49) |  |
 | GET | `/api/site-content/admin` | `SiteContentController.GetAll` (line 33) |  |
 | DELETE | `/api/site-content/{id:int}` | `SiteContentController.Delete` (line 76) |  |

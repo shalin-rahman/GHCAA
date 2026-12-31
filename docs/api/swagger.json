@@ -12915,6 +12915,70 @@
         }
       }
     },
+    "/api/scholarships/admin/reviewers": {
+      "get": {
+        "tags": [
+          "Scholarships"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Scholarships"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppointScholarshipReviewerDto"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppointScholarshipReviewerDto"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppointScholarshipReviewerDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/scholarships/admin/reviewers/{memberId}": {
+      "delete": {
+        "tags": [
+          "Scholarships"
+        ],
+        "parameters": [
+          {
+            "name": "memberId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/scholarships/admin/funds": {
       "post": {
         "tags": [
@@ -14095,6 +14159,18 @@
           },
           "isReturningOfficer": {
             "type": "boolean"
+          }
+        },
+        "additionalProperties": false
+      },
+      "AppointScholarshipReviewerDto": {
+        "type": "object",
+        "properties": {
+          "memberId": {
+            "maximum": 2147483647,
+            "minimum": 1,
+            "type": "integer",
+            "format": "int32"
           }
         },
         "additionalProperties": false

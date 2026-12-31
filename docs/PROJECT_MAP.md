@@ -426,6 +426,7 @@ not block a build yet). For the full mechanism and where it stands, see
 | `ScholarshipDocument` | FK → ScholarshipApplication + FileUpload; `DocumentType` |
 | `ScholarshipReview` | FK → ScholarshipApplication + reviewer Member; `NeedScore`, `MeritScore`, `Comments` |
 | `ScholarshipAward` | FK → ScholarshipApplication; `Amount`, `DisbursementStatus`, `FinancialRecordId?` |
+| `ScholarshipReviewer` | FK → Member; who appointed and removed them and when. One current row per member (`RemovedAt` null) |
 | `ArchiveCollection` | `Title`, `Description`, `IsPublished`, `SortOrder` |
 | `ArchiveItem` | FK → ArchiveCollection; `Transcript?`, `MediaFileUploadId?`, `ExternalMediaUrl?`, `DecadeTag`, requires at least one of the three media fields |
 | `IssuedCredential` | FK → Member; `CredentialType`, unique 10-char `ShortCode` (`^[A-HJ-NP-Z2-9]{10}$`), `IsRevoked` |
@@ -798,7 +799,7 @@ not block a build yet). For the full mechanism and where it stands, see
 | `IEmailService` | `GmailEmailService` | `SendAsync(to, subject, html)` |
 | `IIDCardService` | `IDCardService` | `GenerateIdCardPdfAsync(memberId)` → `byte[]`; extended (WP37.8) with `VerifyCredentialAsync(shortCode)` → `CredentialVerificationDto?` and `RevokeCredentialAsync(credentialId, reason)` |
 | `IGamificationService` | `GamificationService` | `AddPoints`, `GetLeaderboard`, `GetConfig` |
-| `IScholarshipService` | `ScholarshipService` | Fund/call CRUD, `ApplyAsync`, `GetStatusAsync(referenceCode)`, `GetApplicationForReviewAsync` (blind-review projection), `AwardAsync`, `DisburseAsync` |
+| `IScholarshipService` | `ScholarshipService` | Fund/call CRUD, `ApplyAsync`, `GetStatusAsync(referenceCode)`, `GetApplicationForReviewAsync` (blind-review projection), `AwardAsync`, `DisburseAsync`, `IsReviewerAsync` and appoint/list/remove reviewers |
 | `IArchiveService` | `ArchiveService` | Collection CRUD, `SubmitItemAsync`, `GetPublicCollectionsAsync`, `GetPublicItemAsync(id)`, curation/moderation actions |
 | `IMemberImportService` | `MemberImportService` | `ImportFromCsvAsync(stream)` |
 | `IThemeService` | `ThemeService` | `GetActiveTheme()`, `SetTheme(id)`, `CreateTheme(dto)` |
@@ -935,7 +936,7 @@ All registered as **HttpClient** + **Scoped IPaymentGatewayService**. Gateways i
 | `Sqlite` | `SqliteApplicationDbContext` | `SqliteConnection` — kept for a fast, migration-free test bootstrap path only (`EnsureCreated()` under the Visual seed profile); no migration is attributed to it. `MySql`/`MySqlApplicationDbContext` removed 2026-09-07 (82.15) — it never had a working migration tree. |
 
 **DbSets (75 domain models mapped, plus `DataProtectionKeys` — a framework table, not a domain model —
-added 2026-09-07, 82.53f; recounted 2026-09-30 via `grep -c "public DbSet<" GHCAA.Infrastructure/Data/ApplicationDbContext.cs`):** Member, User, Role, AlumniEvent, EventRegistration, EventTask, EventBudget, EventExpense, EventGallery, EventPhoto, NewsPost, NewsCollaborator, JobOpportunity, FinancialRecord, PaymentHistory, MembershipDue, MembershipFeeConfig, MembershipHistory, AcademicRecord, ProfessionalRecord, ECPeriod, ECMember, Constitution, FamilyLinkRequest, MentorshipRequest, Poll, PollOption, PollVote, SocialAuthConfig, RefreshToken, ActivityLog, Notification, ChatMessage, EmailTemplate, EmailLog, Otp, LookupItem, FileUpload, ContactMessage, PaymentConfiguration, SavedPaymentMethod, SpecialDayTheme, GamificationConfig, Campaign, CampaignPledge, DonorRecognitionTier, AmendmentVote, ForumCategory, ForumTopic, ForumPost, OrganizationConfig, SiteContent, ErrorLog, ScholarshipFund, ScholarshipCall, ScholarshipApplication, ScholarshipDocument, ScholarshipReview, ScholarshipAward, ArchiveCollection, ArchiveItem, IssuedCredential, Election, ElectionSeat, ElectionPersona, ElectionAppointment, VoterRoll, Nomination, ScrutinyDecision, SeatVote, Ballot, BallotVote, PendingBallot, BallotReceipt, ElectionResult — plus `DataProtectionKeys` (`Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey`, 76th DbSet total)
+added 2026-09-07, 82.53f; recounted 2026-09-30 via `grep -c "public DbSet<" GHCAA.Infrastructure/Data/ApplicationDbContext.cs`):** Member, User, Role, AlumniEvent, EventRegistration, EventTask, EventBudget, EventExpense, EventGallery, EventPhoto, NewsPost, NewsCollaborator, JobOpportunity, FinancialRecord, PaymentHistory, MembershipDue, MembershipFeeConfig, MembershipHistory, AcademicRecord, ProfessionalRecord, ECPeriod, ECMember, Constitution, FamilyLinkRequest, MentorshipRequest, Poll, PollOption, PollVote, SocialAuthConfig, RefreshToken, ActivityLog, Notification, ChatMessage, EmailTemplate, EmailLog, Otp, LookupItem, FileUpload, ContactMessage, PaymentConfiguration, SavedPaymentMethod, SpecialDayTheme, GamificationConfig, Campaign, CampaignPledge, DonorRecognitionTier, AmendmentVote, ForumCategory, ForumTopic, ForumPost, OrganizationConfig, SiteContent, ErrorLog, ScholarshipFund, ScholarshipCall, ScholarshipApplication, ScholarshipDocument, ScholarshipReview, ScholarshipReviewer, ScholarshipAward, ArchiveCollection, ArchiveItem, IssuedCredential, Election, ElectionSeat, ElectionPersona, ElectionAppointment, VoterRoll, Nomination, ScrutinyDecision, SeatVote, Ballot, BallotVote, PendingBallot, BallotReceipt, ElectionResult — plus `DataProtectionKeys` (`Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey`, 76th DbSet total)
 
 **Seed:** `GHCAA.Infrastructure/Data/Seed/` — test/dev data seeder. Loaded via
 `ApplicationDbContext.LoadSeed<T>(fileName)` (`internal static`, so runtime syncers reuse the same
@@ -1012,7 +1013,7 @@ All controllers at `GHCAA.API/Controllers/`. Base route: `/api/[controller]`
 | `HealthController` | `/api/health` | Public | `ApplicationDbContext` |
 | `MemberImportController` | `/api/import` | SuperAdmin | `IMemberImportService` |
 | `AdminErrorLogsController` | `/api/admin/error-logs` (WP45) | SuperAdmin | `IErrorLogService` |
-| `ScholarshipsController` | `/api/scholarships` (WP37.2) | Public (apply/status) + Member (review queue) + Admin (funds/calls/award/disburse) | `IScholarshipService` |
+| `ScholarshipsController` | `/api/scholarships` (WP37.2) | Public (apply/status) + Admin or appointed reviewer (review queue) + Admin (funds/calls/award/disburse/reviewers) | `IScholarshipService` |
 | `ArchiveController` | `/api/archive` (WP37.6) | Public (collection/item reads) + Member (submission) + Admin (curation/moderation) | `IArchiveService` |
 | `CredentialVerificationController` | `/api/verify/{shortCode}` (WP37.8) | Public / RateLimit: `RateLimitPolicies.CredentialVerification` | `IIDCardService` |
 | `ElectionRulesUnlockController` | `/api/admin/elections/rules-unlock` (spec 023): `GET` current unlock, `POST` open (`reason` 20-1000 chars, `minutes` 1-60, default 30), `POST close` | SuperAdmin | `IElectionFreezeService` |

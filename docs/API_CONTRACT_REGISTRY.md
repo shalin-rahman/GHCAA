@@ -12,6 +12,12 @@ remove or rename). This file is the *record* of each time that rule was
 applied — one entry per change, so a client left behind is visible at a
 glance.
 
+### 2027-01-01 — scholarship review routes; GET, POST and DELETE /api/scholarships/admin/reviewers
+- Change: `GET review-queue` and `GET` and `POST applications/{id}/review` now answer 403 to a member who is not an admin or a current reviewer. Any member could use them before. An admin with no member record can read and gets 401 on the POST. New AdminOnly routes: `GET admin/reviewers` lists `{ memberId, fullName, membershipNumber, appointedAt, canReview }`; `POST admin/reviewers` takes `{ memberId }` and answers 200, 404 for an unknown member, 409 for a member who is not active or is already a reviewer; `DELETE admin/reviewers/{memberId}` answers 204, or 404 when the member is not a reviewer.
+- Reason: TODO 84.110, who may review scholarship applications (owner, 2027-01-01).
+- Web: no change needed. No screen calls these routes yet (TODO 84.65, the scholarships admin page).
+- Mobile: no change needed. The app does not call these routes.
+
 ### 2026-12-31 — POST /api/scholarships/admin/awards
 - Change: sending a different amount for an award that is not yet paid or cancelled now updates it. For a paid or cancelled award the route answers 409. Before, the new amount was ignored and the reply was a success.
 - Reason: code review of 2026-12-31.

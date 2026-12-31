@@ -20,7 +20,7 @@ IDs out of the active text (rule 9 in section 2).
 
 ## 1. Handover
 
-- **Date:** 2026-12-31. **Open:** 119 items (`python scripts/backlog_inventory.py`), held 12
+- **Date:** 2027-01-01. **Open:** 119 items (`python scripts/backlog_inventory.py`), held 12
   (`--state ONHOLD`).
 <!-- backlog-check: off -->
 - **Closed 2026-11-27 and committed:** S132 (84.103), S10 (84.92 backend; the item stays PARTIAL
@@ -40,6 +40,7 @@ IDs out of the active text (rule 9 in section 2).
   `python scripts/backlog_inventory.py --card <session or item id>` prints a card skeleton and
   the tracker entry.
 - **Next session:** S19 (88.4, verify member import counts on PostgreSQL). It needs a local PostgreSQL.
+  S137 (84.110) closed 2027-01-01 out of order at the owner's request and is not committed yet.
   S31 closed 2026-12-31 without a walkthrough run or browser check (no local PostgreSQL). S30 and S31
   are not committed yet. S32 follows S31. S29 and earlier sessions are committed;
   the progress log (section 12) has the order and evidence.
@@ -199,8 +200,9 @@ summary text and link in sync with that card. Run top to bottom.
 | S58 | 84.97 | [Require termination reasons and show history](#s58) | M | API, web | | |
 | S59 | 84.67 | [Add mobile password change; owner decides on step-up](#s59) | M | mobile | | |
 | S60 | 34.D8 | [Repair the local admin role through the protected seeder](#s60) | M | local stack | | |
-| S137 | 84.110 | [Limit scholarship review to admins and appointed members](#s137) | L | API, migration | 9a | |
-| S61 | 84.65 | [Build the scholarship admin page](#s61) | M | web | | S137 |
+| S137 | done 2027-01-01, see log | [Completed; see progress log](#12-progress-log) | | | | |
+| S138 | 84.111 | [Close the gaps left in scholarship review and the activity feed](#s138) | M | API | | |
+| S61 | 84.65 | [Build the scholarship admin page](#s61) | M | web | | |
 | S62 | 49.3.C | [Add account contact email and reset delivery](#s62) | L | API, web | 10 | |
 | S63 | 97.1 (backend) | [Add email-verification OTP endpoints](#s63) | M | API | | |
 | S64 | 97.1 (clients) | [Show and complete email verification in both clients](#s64) | M | web, mobile | | S63 |
@@ -1792,42 +1794,35 @@ the code does not have, or already has:
 - Done when: every walk step is recorded; 34.D8 closes or names the failed steps.
 - Stop and ask if: the fix needs a SQL change or a seeder code change.
 
-<a id="s137"></a>
-**S137 · 84.110 · L · migration 9a · security**
-- Goal: only an admin, or a member an admin appoints, can read and score scholarship applications
-  (owner, 2027-01-01).
-- Before you start: `grep -n "MemberOnly" GHCAA.API/Controllers/ScholarshipsController.cs` shows the
-  three review routes open to every member.
-- Read (only these): `ScholarshipsController.cs`; `IScholarshipService.cs`; `ScholarshipService.cs`;
-  `ScholarshipDtos.cs`; `Scholarship.cs`; `ScholarshipConfigurations.cs`; the scholarship part of
-  `docs/specs/009-campaigns-scholarships-archive/spec.md`.
-- Change (only these files): the files above except spec 009; `ApplicationDbContext.cs`; a new PgSql
-  migration `AddScholarshipReviewers` with its `.Designer.cs`;
-  `PgSqlApplicationDbContextModelSnapshot.cs`; `ScholarshipServiceTests.cs`;
-  `ScholarshipsControllerTests.cs`; `AuthorizationPolicyReflectionTests.cs`;
-  `docs/specs/015-payments-finance/spec.md`; the authorization catalog;
-  `docs/API_CONTRACT_REGISTRY.md`; `docs/TODO.md`; ledger row 9a.
-- Do not touch: the public and status routes; awards and disbursement; the clients (no screen calls
-  the review routes; S61 builds the admin page).
+<a id="s138"></a>
+**S138 · 84.111 · M · security**
+- Goal: a reviewer cannot score their own application, a closed application takes no more scores, and
+  neither the activity feed nor a review shows details meant for others.
+- Before you start: `grep -n "SubmitReviewAsync\|MapReview" GHCAA.Infrastructure/Services/ScholarshipService.cs`
+  and `grep -n "me" GHCAA.API/Controllers/ActivityController.cs` show the code named in 84.111.
+- Read (only these): `ScholarshipService.cs`; `ScholarshipsController.cs`; `ScholarshipDtos.cs`; the
+  activity controller and its service; the web and mobile callers of `activity/me`;
+  `docs/specs/015-payments-finance/spec.md` (FR-059 to FR-061).
+- Change (only these files): `ScholarshipService.cs`; `ScholarshipsController.cs`;
+  `ScholarshipDtos.cs`; the activity controller, service and a DTO; the two activity clients if they
+  read a dropped field; `ScholarshipServiceTests.cs`; `ScholarshipsControllerTests.cs`; the activity
+  tests; spec 015; `docs/API_CONTRACT_REGISTRY.md`; `docs/api/swagger.json`; `docs/TODO.md`.
+- Do not touch: who may review (84.110); awards and disbursement; the admin activity screens.
 - Steps:
-  1. `ScholarshipReviewer`: member, who appointed them and when, who removed them and when. One
-     current row per member. -> check: build.
-  2. Migration per rule 5. -> check: applies twice, rolls back; the snapshot's `LastMigrationId` names it.
-  3. Admin routes to appoint, list and remove, each change in the activity log. -> check: tests.
-  4. The three review routes check for an admin or a current reviewer on each request, so a removal
-     works at once and not at the next sign-in. -> check: tests.
-  5. Catalog, registry and spec 015. -> check: contract gate.
-- Contract: new `AdminOnly` routes `GET` and `POST api/scholarships/admin/reviewers` and
-  `DELETE api/scholarships/admin/reviewers/{memberId}`; the review routes answer 403 to anyone else.
-- Tests: `ScholarshipServiceTests.cs` :: `Reviewer_AppointedThenRemoved_LosesAccess`,
-  `RemoveReviewer_KeepsReviewsGiven`; `ScholarshipsControllerTests.cs` ::
-  `ReviewRoutes_PlainMember_Return403`, `ReviewRoutes_AppointedReviewer_AreAllowed`,
-  `ReviewRoutes_Admin_AreAllowed`.
-- Run: `dotnet test GHCAA.Tests/GHCAA.Tests.csproj --filter "FullyQualifiedName~Scholarship|FullyQualifiedName~AuthorizationPolicy"`,
+  1. Refuse a review when the applicant's email or phone is the reviewer's own. -> check: test.
+  2. Open and score only `Submitted`, `UnderReview` and `Shortlisted` applications, and change the
+     status only where it is still one of these. -> check: test for an awarded application.
+  3. A reviewer gets only their own score and comments back. -> check: test.
+  4. `activity/me` returns a DTO without IP address, user agent and actor id. -> check: test; both
+     clients still show the feed.
+- Contract: the review routes gain a 409; `GET api/activity/me` loses three fields.
+- Tests: `ScholarshipServiceTests.cs` :: `SubmitReview_OwnApplication_Refused`,
+  `SubmitReview_AwardedApplication_Refused`, `GetApplicationForReview_HidesOtherReviewersScores`; one
+  activity test for the dropped fields.
+- Run: `dotnet test GHCAA.Tests/GHCAA.Tests.csproj --filter "FullyQualifiedName~Scholarship|FullyQualifiedName~Activity"`,
   then `python scripts/ci-local.py --only backend` and `--only contract`.
-- Done when: tests pass; both reviewers have read the diff; ledger row 9a has its timestamp; 84.110 DONE.
-- Stop and ask if: an admin with no member record has to score. A review is stored against a member,
-  so the default is that such an admin can read but not score.
+- Done when: tests pass; the contract gate passes; 84.111 DONE.
+- Stop and ask if: reviewers are meant to see each other's scores.
 
 <a id="s61"></a>
 **S61 · 84.65 · M**
@@ -1854,7 +1849,7 @@ the code does not have, or already has:
   an award after confirm.
 - Run: `cd GHCAA.Web; npm run type-check; npm run test:unit -- src/app/admin/scholarships`.
 - Done when: tests pass; browser check done; 84.65 DONE, or PARTIAL naming edit and close.
-- Stop and ask if: the review queue or the reviewer list (S137) is wanted on this admin page.
+- Stop and ask if: the review queue or the reviewer list (routes under `admin/reviewers`) is wanted on this admin page.
 
 <a id="s62"></a>
 **S62 · 49.3.C · L · migration 10**
@@ -4142,7 +4137,7 @@ One at a time, in this order. Each takes a timestamp later than the row above.
 | 7 | `AddMeetings` | S34 | |
 | 8 | `AddMemberLocation` | S43 | |
 | 9 | `AddEndReasonsAndElectionKind` | S45 | |
-| 9a | `AddScholarshipReviewers` | S137 | |
+| 9a | `20270101100000_AddScholarshipReviewers` | built | Local PostgreSQL checked 2027-01-01; preprod at G-REL |
 | 10 | `AddUserContactEmail` | S62 | |
 | 11 | `AddMentorOptIn` | S65 | |
 | 12 | `AddEventFeedback` | S67 | |
@@ -4488,6 +4483,7 @@ brief asks for it.
 | 2026-12-31 | 37.14f backend (S30), PARTIAL | `PurgeBallotData` is a two-person request on an election declared more than ten years ago (SuperAdmin approves only when no approver is live). The purge writes `ElectionPurgeRecord` and deletes ballots, votes, receipts, approvals and audit entries in one transaction; results, documents and the board read the record afterwards. Code and security review fixes: documents print from the record, user delete is blocked by every election key to a user, and a destroyed key cannot be recorded after a purge. Backend 2458 passed, 1 skipped (Debug), format clean. Contract compared by hand: the `ci-local.py` swagger step looks for `net11` output, the build writes `net11.0`. Follow-up on the owner's answers: the second approver cannot be tied to the requester by appointment, purge is checked against the Approve permission, the audit chain continues after a purge, and migration `20261231100000_UniqueElectionPurgeRecord` makes the purge record unique per election | election services, DTOs, controllers, `UserService.cs`, their tests, `docs/API_CONTRACT_REGISTRY.md`, the security document, `docs/TODO.md`, this file |
 | 2026-12-31 | 37.1p, 37.12y, 37.14a web screens (S31), PARTIAL | Per-election limit fields, key holder choice and copy confirm, readiness `KeyCopies` item, polling extension request and paper count entry and approval on the web. GET key-copies now gives an official without `SetBallotKey` only their own row (owner approved). Code review pass done and its web findings fixed. `verify-election.py --only web` 2/2, `ci-local.py --only web` 4/4. The election walkthrough passed later the same day (200 steps, no findings) on a throwaway PostgreSQL, after fixes to `local-election.py` (key holders, candidate consent, purge order, sender address). The light and dark browser check was not run. Mobile gaps found were fixed early from S33: form details keep the limits, `KeyCopies` has a label, the admin picks key holders when setting a key and a holder confirms their copy. `flutter analyze` clean, 458 tests pass without goldens; not tried on a device. | `election.models.ts`, `elections.service.ts`, `admin-elections`, `election-form-records`, `election-limit-fields/`, `officials-dashboard` and its `key-copies/`, `polling-extension/`, `paper-count/`, `ElectionsController.cs`, `ElectionService.cs`, `election.walkthrough.ts`, `verify-election.py` |
 | 2027-01-01 | 84.110 (owner answer) | Scholarship applications are reviewed by an admin or a member an admin appoints. The gate G-REVW is cleared and session S137 is written, not built. |
+| 2027-01-01 | 84.110 (S137), DONE; 84.111 (added), S138 (added) | New `ScholarshipReviewers` table and three admin routes to appoint, list and remove a reviewer. The review routes check for an admin or a current reviewer on every request and answer 403 to anyone else. An admin with no member record can read but not score. Backend suite 2548 passed, 0 failed, 1 skipped; contract 4/4. The migration was applied, reapplied and rolled back on a fresh PostgreSQL database and on a copy of the local one. Code and security review done; the older gaps they found are 84.111. |
 <!-- backlog-check: on -->
 
 ## 13. History
