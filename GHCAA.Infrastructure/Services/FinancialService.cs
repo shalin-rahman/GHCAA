@@ -178,7 +178,10 @@ namespace GHCAA.Infrastructure.Services
 
             try
             {
+                await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
                 await _db.SaveChangesAsync(cancellationToken);
+                if (ledgerRow != null) await LinkSingleOpenDueAsync(payment, DateTime.UtcNow, cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
             }
             catch (DbUpdateException) when (ledgerRow != null)
             {
@@ -308,18 +311,7 @@ namespace GHCAA.Infrastructure.Services
                         .SetProperty(p => p.UpdatedByAdminId, adminUserId), cancellationToken);
                 if (claimed == 0) return new PaymentReviewResult { Outcome = PaymentReviewOutcome.Settled };
 
-                var candidateDueId = await FindSingleOpenDueIdAsync(payment, cancellationToken);
-                if (candidateDueId.HasValue)
-                {
-                    // Guarded the same way, so two payments verified together cannot both take one due.
-                    var linked = await _db.MembershipDues
-                        .Where(d => d.Id == candidateDueId.Value && !d.IsPaid && d.PaymentHistoryId == null)
-                        .ExecuteUpdateAsync(s => s
-                            .SetProperty(d => d.IsPaid, true)
-                            .SetProperty(d => d.PaymentDate, now)
-                            .SetProperty(d => d.PaymentHistoryId, payment.Id), cancellationToken);
-                    if (linked == 1) dueId = candidateDueId;
-                }
+                dueId = await LinkSingleOpenDueAsync(payment, now, cancellationToken);
 
                 _db.FinancialRecords.Add(LedgerEntries.ForPayment(payment, adminUserId));
                 await _db.SaveChangesAsync(cancellationToken);
@@ -354,6 +346,22 @@ namespace GHCAA.Infrastructure.Services
 
             await AfterReviewAsync(payment, adminUserId, Enums.PaymentStatus.Failed, null, trimmed, cancellationToken);
             return new PaymentReviewResult { Outcome = PaymentReviewOutcome.Done };
+        }
+
+        // Call inside the transaction that completes the payment.
+        private async Task<int?> LinkSingleOpenDueAsync(PaymentHistory payment, DateTime paidAt, CancellationToken cancellationToken)
+        {
+            var dueId = await FindSingleOpenDueIdAsync(payment, cancellationToken);
+            if (!dueId.HasValue) return null;
+
+            // Guarded in the WHERE, so two payments completed together cannot both take one due.
+            var linked = await _db.MembershipDues
+                .Where(d => d.Id == dueId.Value && !d.IsPaid && d.PaymentHistoryId == null)
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(d => d.IsPaid, true)
+                    .SetProperty(d => d.PaymentDate, paidAt)
+                    .SetProperty(d => d.PaymentHistoryId, payment.Id), cancellationToken);
+            return linked == 1 ? dueId : null;
         }
 
         // Only a membership fee settles a due, and only when exactly one unpaid due of that member
@@ -646,12 +654,14 @@ namespace GHCAA.Infrastructure.Services
             };
 
             // An applicant may have paid the subscription, not the admission fee, before approval.
-            var paid = await _db.PaymentHistories
+            // Gateway approval accepts more than the fee, so the smallest payment that covers it counts.
+            var unlinked = await _db.PaymentHistories
                 .Where(p => p.MemberId == memberId && p.FinancialCategory == Enums.FinancialCategory.MembershipFee
-                    && p.Status == Enums.PaymentStatus.Completed && p.Amount == amount
+                    && p.Status == Enums.PaymentStatus.Completed
                     && !_db.MembershipDues.Any(d => d.PaymentHistoryId == p.Id))
-                .OrderBy(p => p.Id)
-                .FirstOrDefaultAsync(cancellationToken);
+                .ToListAsync(cancellationToken);
+            // Sorted in memory because SQLite cannot order by a decimal.
+            var paid = unlinked.Where(p => p.Amount >= amount).OrderBy(p => p.Amount).ThenBy(p => p.Id).FirstOrDefault();
             if (paid != null)
             {
                 due.IsPaid = true;

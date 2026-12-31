@@ -217,15 +217,19 @@ namespace GHCAA.Infrastructure.Services
 
         public async Task<bool> ConfirmPledgeReceiptAsync(ConfirmPledgeReceiptDto dto, int adminId, CancellationToken cancellationToken = default)
         {
+            await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
+
+            // The update changes nothing. It locks the row, so of two confirmations sent together
+            // the second waits here and then finds the pledge already linked to its ledger row.
+            var claimed = await _db.CampaignPledges
+                .Where(p => p.Id == dto.PledgeId && p.FinancialRecordId == null)
+                .ExecuteUpdateAsync(s => s.SetProperty(p => p.Status, p => p.Status), cancellationToken);
+
             var pledge = await _db.CampaignPledges
                 .Include(p => p.Campaign)
                 .FirstOrDefaultAsync(p => p.Id == dto.PledgeId, cancellationToken);
             if (pledge == null || pledge.Campaign == null) return false;
-
-            // Idempotent: a pledge already linked to a FinancialRecord has already been confirmed.
-            // Re-confirming (a retried request, a double click) must not write a second ledger row
-            // for the same money.
-            if (pledge.FinancialRecordId.HasValue) return true;
+            if (claimed == 0) return true;
 
             var record = new FinancialRecord
             {
@@ -246,6 +250,7 @@ namespace GHCAA.Infrastructure.Services
             pledge.FinancialRecordId = record.Id;
             pledge.Status = dto.AmountReceived >= pledge.Amount ? Enums.PledgeStatus.Paid : Enums.PledgeStatus.PartiallyPaid;
             await _db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
             return true;
         }
 

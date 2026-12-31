@@ -863,6 +863,33 @@ public class MemberServiceTests : TestBase
             Times.Once);
     }
 
+    [Category("FR-19")]
+    [Test]
+    public async Task RevertMemberApprovalAsync_RemovesOnlyTheUnpaidDueOfTheApprovalYear()
+    {
+        Member Approved(string key) => new()
+        {
+            FullName = key, Email = $"{key}@example.com", NID = key, MobileNo = key, FatherName = "F", MotherName = "M",
+            PresentAddress = "A", PermanentAddress = "P", EmergencyContactName = "E", EmergencyContactRelation = "R",
+            EmergencyContactPhone = "0", Status = Enums.MembershipStatus.Active, IsVerified = true,
+            ApprovedDate = new DateTime(2026, 5, 1, 0, 0, 0, DateTimeKind.Utc), ApprovedBy = 7
+        };
+        MembershipDue Due(int memberId, int year, bool paid) =>
+            new() { MemberId = memberId, Year = year, Amount = 1000, DueDate = new DateTime(year, 5, 31), IsPaid = paid };
+        var unpaid = Approved("rv1");
+        var settled = Approved("rv2");
+        _context.Members.AddRange(unpaid, settled);
+        await _context.SaveChangesAsync();
+        _context.MembershipDues.AddRange(Due(unpaid.Id, 2026, false), Due(unpaid.Id, 2025, false), Due(settled.Id, 2026, true));
+        await _context.SaveChangesAsync();
+
+        await _service.RevertMemberApprovalAsync(unpaid.Id, 9);
+        await _service.RevertMemberApprovalAsync(settled.Id, 9);
+
+        (await _context.MembershipDues.Where(d => d.MemberId == unpaid.Id).Select(d => d.Year).ToListAsync()).Should().Equal(2025);
+        (await _context.MembershipDues.AnyAsync(d => d.MemberId == settled.Id && d.Year == 2026)).Should().BeTrue();
+    }
+
     [Test]
     public async Task RevertMemberApprovalAsync_WithUnknownMember_ShouldReturnFalse()
     {

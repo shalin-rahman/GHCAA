@@ -80,7 +80,7 @@ namespace GHCAA.Infrastructure.Services
                     ChangeStatus(member, Enums.MembershipStatus.Active, approvedByAdminId, "Application approved");
                     member.IsVerified = true; // Mark as verified upon admin approval
                     member.MembershipNumber = membershipNumber;
-                    member.ApprovedDate = DateTime.UtcNow;
+                    member.ApprovedDate = now;
                     member.ApprovedBy = approvedByAdminId;
 
                     await _db.SaveChangesAsync(cancellationToken);
@@ -156,6 +156,17 @@ namespace GHCAA.Infrastructure.Services
                 if (member == null) return false;
                 if (member.Status != Enums.MembershipStatus.Active)
                     throw new InvalidOperationException("Only active members can have approval reverted.");
+
+                // Approval raised this due. Left in place it would bill an applicant and block the
+                // due of a later approval at another rate. A paid due stays with its payment.
+                if (member.ApprovedDate.HasValue)
+                {
+                    var approvedYear = member.ApprovedDate.Value.Year;
+                    var unpaidFirstDue = await _db.MembershipDues
+                        .Where(d => d.MemberId == memberId && d.Year == approvedYear && !d.IsPaid && d.PaymentHistoryId == null)
+                        .ToListAsync(cancellationToken);
+                    _db.MembershipDues.RemoveRange(unpaidFirstDue);
+                }
 
                 ChangeStatus(member, Enums.MembershipStatus.Applied, adminId, "Approval reverted");
                 member.IsVerified = false;

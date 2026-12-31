@@ -87,6 +87,24 @@ public class CampaignServiceTests : TestBase
     }
 
     [Test]
+    public async Task ConfirmPledgeReceiptAsync_WritesNothing_WhenAnotherRequestConfirmedFirst()
+    {
+        var campaign = await SeedCampaignAsync();
+        var pledge = new CampaignPledge { CampaignId = campaign.Id, DonorName = "Anisur Islam", Amount = 1000, PledgedAt = DateTime.UtcNow };
+        var first = new FinancialRecord { Year = 2026, FinancialCategory = Enums.FinancialCategory.Donation, Date = DateTime.UtcNow, Amount = 1000, Description = "Donation" };
+        _context.AddRange(pledge, first);
+        await _context.SaveChangesAsync();
+        // Written past the tracker, so the pledge still looks unconfirmed to this context.
+        await _context.CampaignPledges.Where(p => p.Id == pledge.Id)
+            .ExecuteUpdateAsync(s => s.SetProperty(p => p.FinancialRecordId, first.Id));
+
+        var dto = new GHCAA.Application.DTOs.ConfirmPledgeReceiptDto { PledgeId = pledge.Id, AmountReceived = 1000 };
+        (await NewService().ConfirmPledgeReceiptAsync(dto, adminId: 1)).Should().BeTrue();
+
+        (await _context.FinancialRecords.CountAsync(r => r.FinancialCategory == Enums.FinancialCategory.Donation)).Should().Be(1);
+    }
+
+    [Test]
     public async Task GetHonourRollAsync_ProgressExcludesUnconfirmedPledges()
     {
         var campaign = await SeedCampaignAsync(targetAmount: 1000m);

@@ -906,4 +906,65 @@ public class FinancialServiceTests : TestBase
         due.IsPaid.Should().BeTrue();
         due.PaymentHistoryId.Should().Be(payment.Id);
     }
+
+    [Category("FR-19")]
+    [Test]
+    public async Task RaiseFirstDue_TakesTheSmallestEarlierPaymentThatCoversIt()
+    {
+        var member = await CreateMinimalMemberAsync("FD6");
+        var approved = new DateTime(2026, 5, 1, 0, 0, 0, DateTimeKind.Utc);
+        var rate = await _service.GetApplicableFeeAsync(Enums.FinancialCategory.MembershipFee, Enums.MembershipType.General, approved);
+        await AddPaymentAsync(member.Id, "TRX-FD6A", rate - 1, Enums.PaymentStatus.Completed, approved.AddDays(-4));
+        await AddPaymentAsync(member.Id, "TRX-FD6B", rate + 500, Enums.PaymentStatus.Completed, approved.AddDays(-3));
+        var closest = await AddPaymentAsync(member.Id, "TRX-FD6C", rate + 50, Enums.PaymentStatus.Completed, approved.AddDays(-2));
+
+        await _service.RaiseFirstDueAsync(member.Id, Enums.MembershipType.General, approved);
+
+        var due = await _context.MembershipDues.SingleAsync(d => d.MemberId == member.Id);
+        due.IsPaid.Should().BeTrue();
+        due.PaymentHistoryId.Should().Be(closest.Id);
+    }
+
+    [Category("FR-19")]
+    [Test]
+    public async Task RaiseFirstDue_StaysOpen_WhenTheEarlierPaymentIsTooSmall()
+    {
+        var member = await CreateMinimalMemberAsync("FD7");
+        var approved = new DateTime(2026, 5, 1, 0, 0, 0, DateTimeKind.Utc);
+        var rate = await _service.GetApplicableFeeAsync(Enums.FinancialCategory.MembershipFee, Enums.MembershipType.General, approved);
+        await AddPaymentAsync(member.Id, "TRX-FD7", rate - 1, Enums.PaymentStatus.Completed, approved.AddDays(-2));
+
+        await _service.RaiseFirstDueAsync(member.Id, Enums.MembershipType.General, approved);
+
+        (await _context.MembershipDues.SingleAsync(d => d.MemberId == member.Id)).IsPaid.Should().BeFalse();
+    }
+
+    [Category("FR-23")]
+    [Test]
+    public async Task GatewayCompletion_MarksTheMatchingDuePaid()
+    {
+        var member = await CreateMinimalMemberAsync("LG7");
+        var due = await AddDueAsync(member.Id, 2026, 1000);
+        var payment = await AddPaymentAsync(member.Id, "TRX-LG7", 1000, Enums.PaymentStatus.Pending, DateTime.UtcNow);
+
+        await _service.UpdatePaymentStatusAsync(payment.Id, Enums.PaymentStatus.Completed);
+
+        var saved = await _context.MembershipDues.AsNoTracking().SingleAsync(d => d.Id == due.Id);
+        saved.IsPaid.Should().BeTrue();
+        saved.PaymentHistoryId.Should().Be(payment.Id);
+    }
+
+    [Category("FR-23")]
+    [TestCase(Enums.PaymentStatus.Failed, Enums.FinancialCategory.MembershipFee)]
+    [TestCase(Enums.PaymentStatus.Completed, Enums.FinancialCategory.Donation)]
+    public async Task GatewayUpdate_LeavesTheDueOpen_WhenNoFeeWasPaid(Enums.PaymentStatus status, Enums.FinancialCategory category)
+    {
+        var member = await CreateMinimalMemberAsync("LG8");
+        var due = await AddDueAsync(member.Id, 2026, 1000);
+        var payment = await AddPaymentAsync(member.Id, "TRX-LG8", 1000, Enums.PaymentStatus.Pending, DateTime.UtcNow, category);
+
+        await _service.UpdatePaymentStatusAsync(payment.Id, status);
+
+        (await _context.MembershipDues.AsNoTracking().SingleAsync(d => d.Id == due.Id)).IsPaid.Should().BeFalse();
+    }
 }

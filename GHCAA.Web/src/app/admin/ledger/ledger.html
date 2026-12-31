@@ -139,7 +139,7 @@
                         <button type="button" class="btn btn-secondary btn-sm" [attr.data-testid]="'reverse-' + tr.id"
                             (click)="openReverse(tr)">Reverse</button>
                         } @else {
-                        <span class="text-muted">{{ tr.reversesRecordId ? 'Reversal' : 'Reversed' }}</span>
+                        <span class="text-muted">{{ irreversibleLabel(tr) }}</span>
                         }
                     </td>
                 </tr>

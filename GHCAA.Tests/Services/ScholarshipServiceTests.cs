@@ -159,6 +159,77 @@ public class ScholarshipServiceTests : TestBase
         grants[0].Reference.Should().Be(application.ReferenceCode);
     }
 
+    private async Task<ScholarshipAward> SeedAwardAsync(Enums.DisbursementStatus status)
+    {
+        var call = await SeedOpenCallAsync();
+        var award = new ScholarshipAward
+        {
+            ScholarshipApplication = new ScholarshipApplication
+            {
+                ScholarshipCallId = call.Id,
+                ApplicantName = "Awarded Student",
+                ApplicantEmail = "awarded@example.com",
+                ApplicantPhone = "01700000002",
+                InstitutionName = "Govt. College",
+                Class = "Class 10",
+                GuardianName = "Guardian",
+                NeedStatement = "Need statement.",
+                MeritStatement = "Merit statement.",
+                ReferenceCode = "SCH-TEST-003"
+            },
+            Amount = 5000m,
+            DisbursementStatus = status
+        };
+        _context.ScholarshipAwards.Add(award);
+        await _context.SaveChangesAsync();
+        return award;
+    }
+
+    [Test]
+    public async Task DisburseAwardAsync_WritesNothing_WhenAnotherRequestPaidFirst()
+    {
+        var award = await SeedAwardAsync(Enums.DisbursementStatus.Approved);
+        // Written past the tracker, so the award still looks unpaid to this context.
+        await _context.ScholarshipAwards.Where(x => x.Id == award.Id)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.DisbursementStatus, Enums.DisbursementStatus.Paid));
+
+        (await NewService().DisburseAwardAsync(award.Id, 1)).Should().BeTrue();
+
+        (await _context.FinancialRecords.AnyAsync(x => x.FinancialCategory == Enums.FinancialCategory.Grant)).Should().BeFalse();
+    }
+
+    [Test]
+    public async Task DisburseAwardAsync_RefusesACancelledAward()
+    {
+        var award = await SeedAwardAsync(Enums.DisbursementStatus.Cancelled);
+
+        (await NewService().DisburseAwardAsync(award.Id, 1)).Should().BeFalse();
+    }
+
+    [TestCase(Enums.DisbursementStatus.Pending)]
+    [TestCase(Enums.DisbursementStatus.Approved)]
+    public async Task CreateAwardAsync_ChangesTheAmount_UntilTheAwardIsPaid(Enums.DisbursementStatus status)
+    {
+        var award = await SeedAwardAsync(status);
+
+        var result = await NewService().CreateAwardAsync(new CreateScholarshipAwardDto { ScholarshipApplicationId = award.ScholarshipApplicationId, Amount = 7000m });
+
+        result.Amount.Should().Be(7000m);
+        (await _context.ScholarshipAwards.AsNoTracking().SingleAsync(x => x.Id == award.Id)).Amount.Should().Be(7000m);
+    }
+
+    [TestCase(Enums.DisbursementStatus.Paid)]
+    [TestCase(Enums.DisbursementStatus.Cancelled)]
+    public async Task CreateAwardAsync_RefusesANewAmount_OnceTheAwardIsSettled(Enums.DisbursementStatus status)
+    {
+        var award = await SeedAwardAsync(status);
+
+        await FluentActions.Awaiting(() => NewService().CreateAwardAsync(new CreateScholarshipAwardDto { ScholarshipApplicationId = award.ScholarshipApplicationId, Amount = 7000m }))
+            .Should().ThrowAsync<InvalidOperationException>();
+
+        (await _context.ScholarshipAwards.AsNoTracking().SingleAsync(x => x.Id == award.Id)).Amount.Should().Be(5000m);
+    }
+
     [Test]
     public async Task CreateCallAsync_ClosingBeforeOpening_IsRejectedAsBadRequest()
     {

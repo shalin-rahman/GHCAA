@@ -112,22 +112,29 @@ public sealed class ScholarshipService : IScholarshipService
 
     public async Task<ScholarshipAwardDto> CreateAwardAsync(CreateScholarshipAwardDto dto, CancellationToken cancellationToken = default)
     {
+        await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
         var app = await _db.ScholarshipApplications.FirstOrDefaultAsync(x => x.Id == dto.ScholarshipApplicationId, cancellationToken) ?? throw new KeyNotFoundException("Application not found.");
         var award = await _db.ScholarshipAwards.FirstOrDefaultAsync(x => x.ScholarshipApplicationId == app.Id, cancellationToken);
         if (award == null) { award = new ScholarshipAward { ScholarshipApplicationId = app.Id, Amount = dto.Amount, AwardedOn = DateTime.UtcNow, DisbursementStatus = Enums.DisbursementStatus.Approved }; _db.ScholarshipAwards.Add(award); }
-        else if (award.DisbursementStatus == Enums.DisbursementStatus.Pending) award.Amount = dto.Amount;
+        else if (award.Amount != dto.Amount)
+        {
+            if (!await ClaimUnpaidAwardAsync(award.Id, cancellationToken))
+                throw new InvalidOperationException("The amount cannot change once an award is paid or cancelled.");
+            award.Amount = dto.Amount;
+        }
         app.Status = Enums.ScholarshipApplicationStatus.Awarded;
         await _db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return MapAward(award, app.ReferenceCode);
     }
 
     public async Task<bool> DisburseAwardAsync(int awardId, int adminId, CancellationToken cancellationToken = default)
     {
         await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
+        var claimed = await ClaimUnpaidAwardAsync(awardId, cancellationToken);
         var award = await _db.ScholarshipAwards.Include(x => x.ScholarshipApplication).FirstOrDefaultAsync(x => x.Id == awardId, cancellationToken);
         if (award == null || award.ScholarshipApplication == null) return false;
-        if (award.FinancialRecordId.HasValue || award.DisbursementStatus == Enums.DisbursementStatus.Paid) { await transaction.CommitAsync(cancellationToken); return true; }
-        if (award.DisbursementStatus == Enums.DisbursementStatus.Cancelled) return false;
+        if (!claimed) return award.DisbursementStatus != Enums.DisbursementStatus.Cancelled;
         var now = DateTime.UtcNow;
         var record = new FinancialRecord
         {
@@ -146,6 +153,14 @@ public sealed class ScholarshipService : IScholarshipService
         await _db.SaveChangesAsync(cancellationToken); await transaction.CommitAsync(cancellationToken);
         return true;
     }
+
+    // The update changes nothing. It locks the row until the transaction ends, so a second
+    // disbursement or an amount change waits here and then finds the award already settled.
+    private async Task<bool> ClaimUnpaidAwardAsync(int awardId, CancellationToken cancellationToken)
+        => await _db.ScholarshipAwards
+            .Where(x => x.Id == awardId && x.FinancialRecordId == null
+                && x.DisbursementStatus != Enums.DisbursementStatus.Paid && x.DisbursementStatus != Enums.DisbursementStatus.Cancelled)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.DisbursementStatus, x => x.DisbursementStatus), cancellationToken) == 1;
 
     private async Task<string> CreateReferenceCodeAsync(CancellationToken ct)
     {

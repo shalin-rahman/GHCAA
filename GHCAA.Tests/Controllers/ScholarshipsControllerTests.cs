@@ -87,6 +87,17 @@ namespace GHCAA.Tests.Controllers
             Assert.That(result, Is.InstanceOf<NotFoundResult>());
         }
 
+        [Test]
+        public async Task CreateAward_AmountChangeOnASettledAward_Returns409()
+        {
+            _service.Setup(s => s.CreateAwardAsync(It.IsAny<CreateScholarshipAwardDto>(), It.IsAny<CancellationToken>()))
+                .ThrowsAsync(new InvalidOperationException("settled"));
+
+            var result = await _controller.CreateAward(new CreateScholarshipAwardDto(), CancellationToken.None);
+
+            Assert.That((result as ObjectResult)?.StatusCode, Is.EqualTo(409));
+        }
+
         [TestCase(nameof(ScholarshipsController.AdminApplications))]
         [TestCase(nameof(ScholarshipsController.CreateFund))]
         [TestCase(nameof(ScholarshipsController.CreateCall))]

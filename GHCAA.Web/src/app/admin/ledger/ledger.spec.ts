@@ -84,6 +84,18 @@ describe('Ledger Component', () => {
             expect(button('reverse-6')).toBeNull();
         });
 
+        it('offers no Reverse on a payment entry, and says why', () => {
+            const payment = { ...entry, id: 7, recordType: 'Income', paymentHistoryId: 31 };
+            show(payment);
+
+            expect(button('reverse-7')).toBeNull();
+            expect(component.irreversibleLabel(payment)).toBe('Payment');
+
+            show(payment, { ...payment, id: 8, paymentHistoryId: null, amount: -200, reversesRecordId: 7 });
+            expect(component.irreversibleLabel(component.transactions()[0])).toBe('Reversed');
+            expect(component.irreversibleLabel(component.transactions()[1])).toBe('Reversal');
+        });
+
         it('shows a reversed expense as money back', () => {
             expect(component.signedAmount(entry)).toBe(-200);
             expect(component.signedAmount({ ...entry, amount: -200 })).toBe(200);

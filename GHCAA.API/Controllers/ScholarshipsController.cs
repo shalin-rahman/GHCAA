@@ -74,6 +74,7 @@ public sealed class ScholarshipsController : ControllerBase
     {
         try { return Ok(await _scholarships.CreateAwardAsync(dto, ct)); }
         catch (KeyNotFoundException ex) { return Problem(ex.Message, statusCode: 404); }
+        catch (InvalidOperationException ex) { return Problem(ex.Message, statusCode: 409); }
     }
 
     [HttpPost("admin/awards/{awardId:int}/disburse"), Authorize(Policy = Policies.AdminOnly)]

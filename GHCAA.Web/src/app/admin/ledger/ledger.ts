@@ -173,7 +173,13 @@ export class Ledger implements OnInit {
   }
 
   isReversible(record: FinancialRecord): boolean {
-    return !record.reversesRecordId && !this.reversedIds().has(record.id);
+    return !record.paymentHistoryId && !record.reversesRecordId && !this.reversedIds().has(record.id);
+  }
+
+  // Why an entry has no Reverse button. The API refuses to reverse a payment's entry here.
+  irreversibleLabel(record: FinancialRecord): string {
+    if (record.reversesRecordId) return 'Reversal';
+    return this.reversedIds().has(record.id) ? 'Reversed' : 'Payment';
   }
 
   openReverse(record: FinancialRecord) {
