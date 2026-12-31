@@ -19,7 +19,7 @@ are moved to plus addresses for the run and put back afterwards.
    time. Never copy the whole file: it points at the preprod database.
 3. curl, the .NET SDK, Node with npm, and Python on PATH. The runner script installs
    psycopg2, the web packages and Playwright's Chromium when they are missing. For a run by
-   hand: `python -m pip install psycopg2-binary`, then `cd GHCAA.Web; npm ci; npx playwright install chromium`.
+   hand: `python -m pip install psycopg2-binary bcrypt requests cryptography`, then `cd GHCAA.Web; npm ci; npx playwright install chromium`.
 4. Brevo allows email only from IPs on the account's list at
    <https://app.brevo.com/security/authorised_ips>. Step-up codes go out by email, so this
    machine's public IP must be on the list. A home or mobile connection changes IP often. When
@@ -180,18 +180,18 @@ with the reason.
 | Nominations | Filed on the member page; a member cannot propose themselves; consent saved; consent cannot be dated in the future. A nominee uploads a candidate photo on the member page and it waits as Pending; an approval for a path nobody reviewed (409) and a rejection without a reason (400) are refused; an official then approves it. Filled ER-17 and ER-29 refused (409) and blank ER-17 printed. |
 | Scrutiny | Filled ER-17 prints once scrutiny opens. Checklist ticked, each nomination accepted or rejected with a reason. |
 | Withdrawal, list, campaign | One candidate withdraws; the list is final; campaign opens. |
-| Ballot key and readiness | Polling refused without a key; key made in the browser; readiness items attested. |
-| Polling and voting | Two-person open; a ballot before the opening time refused; web and API ballots with tracking codes; each API reply carries the receipt PDF; a second ballot refused. |
-| Paper ballot counts | Issued, unused and spoiled entered and approved by two different people; parts above the number issued refused (400); the count refused while unapproved (400); self approval refused (409); approval of figures other than the ones entered refused (409); approval without the declare permission refused (403); a change after approval refused (409). |
+| Ballot key and readiness | Polling refused without a key; two key holders named and the key made in the browser; readiness items attested; polling refused while a copy is unconfirmed; a non-holder cannot confirm (403); each holder confirms on the officials dashboard; a second confirmation refused (409). |
+| Polling and voting | Two-person open; a ballot before the opening time refused; web and API ballots with tracking codes; each API reply carries the receipt PDF; a second ballot refused; a polling extension asked for on the officials dashboard and rejected by a second person, so none is used. |
+| Paper ballot counts | Issued, unused and spoiled entered and approved on the officials dashboard by two different people; parts above the number issued refused (400); the count refused while unapproved (400); self approval refused (409); approval of figures other than the ones entered refused (409); approval without the declare permission refused (403); a change after approval refused (409). |
 | Unopposed seat | The seat with one standing candidate is left off the ballot and declared elected unopposed. |
 | Close, count, declare | Two-person close; count with the key file; two-person declare; public results and tracking codes. |
-| Recounts | Requests recorded, allowed or refused, figures entered; a request dated after the window refused. |
+| Recounts | Requests recorded, allowed or refused, the decision shown as waiting until a second official approves it, figures entered; a request dated after the window refused. |
 | Key destroyed, forms, audit | Destroy refused inside the recount window; a handover item ticked and an unknown item refused; every form filled and blank; public form check; an unknown form code not found; audit chain verified. |
 | Print records | A record per filled print; the officials list returns every print; public check by print id; on the officials page the Print records table shows every print, Revoke stays disabled with a blank reason, and the Chief Commissioner revokes the newest print through the confirm dialog; second revoke refused and unknown id not found through the API; audit chain still whole. |
 | Archive | Two-person archive; public results after archiving. |
 
 Not covered yet, each waiting on its build: officer
-conflict declarations (37.16e), key copy holders (37.14a), polling extension (37.12y), the
+conflict declarations (37.16e), an approved polling extension (37.12y), the
 ten-year purge (37.14f), by-elections and vacant seats (95.4, 95.5). Not covered by choice:
 declaring an election with no contested seat (it needs a second election), test elections, the authenticator app, the print check's own rate limit
 and row reuse (37.16k), and the mobile screens, which have their own tests.

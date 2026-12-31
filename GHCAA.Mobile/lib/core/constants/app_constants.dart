@@ -152,6 +152,19 @@ class ElectionConstants {
   static const String recountNoResult =
       'This position has no declared result to recount.';
 
+  // 37.14a. Key holders. Same wording as ADMIN_ELECTIONS in app.constants.ts.
+  static const String keyHoldersTitle = 'Key copy holders';
+  static String keyHoldersHint(int count) =>
+      'Choose $count officials to keep a copy of the key file. Each one confirms it has their copy before polling can open.';
+  static const String keyHoldersTooFew =
+      'There are not enough accepted officials yet. Appoint them and have them accept first.';
+  static const String keyCopiesTitle = 'Key copies';
+  static const String keyCopyConfirmButton = 'Confirm my copy';
+  static const String keyCopyConfirmTitle = 'Confirm your key copy';
+  static const String keyCopyConfirmMessage =
+      'Confirm only if you have the key file and it is stored safely. This goes in the audit log and cannot be undone.';
+  static const String keyCopyConfirmed = 'Recorded in the audit log.';
+
   // ScrutinyCheckItem on the API, in enum order.
   static const List<Map<String, String>> scrutinyCheckItems = [
     {'value': 'MembershipVerified', 'label': 'Membership verified'},

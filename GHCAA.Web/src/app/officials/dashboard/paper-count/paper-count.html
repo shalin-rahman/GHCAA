@@ -1,0 +1,38 @@
+@if (visible) {
+    <div class="glass-card stack gap-2" data-card="paper">
+        <h2>{{ text.PAPER_COUNT_TITLE }}</h2>
+        @if (loadFailed()) {
+            <p class="text-danger-color" role="alert">{{ text.PAPER_COUNT_LOAD_FAILED }}</p>
+            <button type="button" class="btn btn-secondary btn-sm" data-action="retry-paper" (click)="reload()">{{ text.PAPER_COUNT_RETRY_BUTTON }}</button>
+        } @else if (record(); as r) {
+            <p data-row="paper-saved">Issued {{ r.issued }}, unused {{ r.unused }}, spoiled {{ r.spoiled }}. Entered {{ utcToLocal(r.enteredAt) | appDate }} {{ utcToLocal(r.enteredAt) | date:'shortTime' }}.</p>
+            @if (r.approvedAt) {
+                <p>Approved {{ utcToLocal(r.approvedAt) | appDate }} {{ utcToLocal(r.approvedAt) | date:'shortTime' }}.</p>
+            } @else if (can('Declare')) {
+                <button type="button" class="btn btn-primary btn-sm" data-action="approve-paper" [disabled]="saving()" (click)="approve()">{{ text.PAPER_COUNT_APPROVE_BUTTON }}</button>
+            }
+        } @else {
+            <p class="text-muted">Nothing entered yet.</p>
+        }
+        @if (can('Count') && !loadFailed() && !record()?.approvedAt) {
+            <div class="flex flex-wrap gap-2">
+                <div class="form-group">
+                    <label for="paper-issued">Issued</label>
+                    <input id="paper-issued" type="number" class="form-control" min="0" [(ngModel)]="form.issued">
+                </div>
+                <div class="form-group">
+                    <label for="paper-unused">Unused</label>
+                    <input id="paper-unused" type="number" class="form-control" min="0" [(ngModel)]="form.unused">
+                </div>
+                <div class="form-group">
+                    <label for="paper-spoiled">Spoiled</label>
+                    <input id="paper-spoiled" type="number" class="form-control" min="0" [(ngModel)]="form.spoiled">
+                </div>
+            </div>
+            @if (formError()) {
+                <p class="text-danger-color" role="alert">{{ formError() }}</p>
+            }
+            <button type="button" class="btn btn-secondary btn-sm" data-action="save-paper" [disabled]="saving()" (click)="save()">{{ text.PAPER_COUNT_SAVE_BUTTON }}</button>
+        }
+    </div>
+}

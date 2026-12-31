@@ -89,6 +89,17 @@ describe('ElectionsService', () => {
         expect(value).toEqual(approval);
     });
 
+    it('reads a 202 recount decision as a stored request and a 204 as done', () => {
+        let pending: unknown = 'unset';
+        service.decideRecount(12, 4, { allowed: true, reason: null }).subscribe(value => pending = value);
+        http.expectOne(API_ENDPOINTS.ADMIN_ELECTIONS.RECOUNT_DECISION(12, 4)).flush({ id: 31 }, { status: 202, statusText: 'Accepted' });
+        expect(pending).toEqual({ id: 31 });
+
+        service.decideRecount(12, 4, { allowed: true, reason: null }).subscribe(value => pending = value);
+        http.expectOne(API_ENDPOINTS.ADMIN_ELECTIONS.RECOUNT_DECISION(12, 4)).flush(null, { status: 204, statusText: 'No Content' });
+        expect(pending).toBeNull();
+    });
+
     it('returns null when declaration runs immediately', () => {
         let value: ElectionApprovalDto | null | undefined;
         service.declare(ELECTION.id).subscribe(v => value = v);
@@ -321,5 +332,83 @@ describe('ElectionsService candidate photo (37.16h)', () => {
         expect(req.request.method).toBe('POST');
         expect(req.request.body).toEqual({ photoPath: '/uploads/me.png', reason: 'Face not visible' });
         req.flush(null);
+    });
+});
+
+describe('ElectionsService key copies, extension and paper count (S31)', () => {
+    let service: ElectionsService;
+    let http: HttpTestingController;
+
+    beforeEach(() => {
+        TestBed.configureTestingModule({
+            imports: [HttpClientTestingModule],
+            providers: [ElectionsService]
+        });
+        service = TestBed.inject(ElectionsService);
+        http = TestBed.inject(HttpTestingController);
+    });
+
+    afterEach(() => http.verify());
+
+    // FR-39
+    it('sends the chosen holders with the ballot key', () => {
+        service.setBallotKey(12, 'PEM', [3, 4]).subscribe();
+
+        const request = http.expectOne(API_ENDPOINTS.ADMIN_ELECTIONS.BALLOT_KEY(12));
+        expect(request.request.body).toEqual({ publicKey: 'PEM', holderAppointmentIds: [3, 4] });
+        request.flush({});
+    });
+
+    // FR-39
+    it('lists the key copies', () => {
+        service.getKeyCopies(12).subscribe();
+
+        const request = http.expectOne(API_ENDPOINTS.ELECTIONS.KEY_COPIES(12));
+        expect(request.request.method).toBe('GET');
+        request.flush([]);
+    });
+
+    // FR-39
+    it('confirms the caller\'s own copy', () => {
+        service.confirmKeyCopy(12).subscribe();
+
+        const request = http.expectOne(API_ENDPOINTS.ELECTIONS.CONFIRM_KEY_COPY(12));
+        expect(request.request.method).toBe('POST');
+        request.flush(null);
+    });
+
+    it('asks for a polling extension and returns the pending approval', () => {
+        let id: number | undefined;
+        service.requestPollingExtension(12, 3, 'Power cut').subscribe(pending => id = pending.id);
+
+        const request = http.expectOne(API_ENDPOINTS.ADMIN_ELECTIONS.POLLING_EXTENSION(12));
+        expect(request.request.body).toEqual({ hours: 3, reason: 'Power cut' });
+        request.flush({ id: 7 }, { status: 202, statusText: 'Accepted' });
+        expect(id).toBe(7);
+    });
+
+    it('reads the paper count quietly, because none yet is a 404', () => {
+        service.getPaperCount(12).subscribe({ error: () => undefined });
+
+        const request = http.expectOne(API_ENDPOINTS.ELECTIONS.PAPER_COUNT(12));
+        expect(request.request.headers.get('X-Skip-Error-Notify')).toBe('true');
+        request.flush(null, { status: 404, statusText: 'Not Found' });
+    });
+
+    it('enters the paper count', () => {
+        service.enterPaperCount(12, { issued: 10, unused: 2, spoiled: 1 }).subscribe();
+
+        const request = http.expectOne(API_ENDPOINTS.ELECTIONS.PAPER_COUNT(12));
+        expect(request.request.method).toBe('POST');
+        expect(request.request.body).toEqual({ issued: 10, unused: 2, spoiled: 1 });
+        request.flush(null);
+    });
+
+    it('approves the figures that were on screen', () => {
+        service.approvePaperCount(12, { issued: 10, unused: 2, spoiled: 1 }).subscribe();
+
+        const request = http.expectOne(API_ENDPOINTS.ELECTIONS.PAPER_COUNT_APPROVE(12));
+        expect(request.request.body).toEqual({ issued: 10, unused: 2, spoiled: 1 });
+        request.flush(null);
     });
 });

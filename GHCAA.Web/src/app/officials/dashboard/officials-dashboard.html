@@ -43,6 +43,9 @@
                                 <span class="flex gap-2 items-center">
                                     <span class="status-badge" [class.done]="item.met" [class.warning]="!item.met">{{ item.met ? 'Done' : (item.advisory ? 'Warning' : 'Not yet') }}</span>
                                     {{ readinessLabel(item) }}
+                                    @if (readinessDetail(item); as detail) {
+                                        <span class="text-muted">{{ detail }}</span>
+                                    }
                                 </span>
                                 @if (canAttest(item)) {
                                     <button type="button" class="btn btn-outline btn-sm" [disabled]="attestingKey() !== null" (click)="attest(item)">Record as done</button>
@@ -120,6 +123,10 @@
                         }
                     </div>
                 }
+
+                <app-key-copies [electionId]="election.id" [copies]="keyCopies() ?? []" (changed)="keyCopyChanged()"></app-key-copies>
+                <app-polling-extension [election]="election" (requested)="extensionRequested()"></app-polling-extension>
+                <app-paper-count [election]="election"></app-paper-count>
 
                 @if (can('ViewDashboard')) {
                     <div class="glass-card" data-card="roll">

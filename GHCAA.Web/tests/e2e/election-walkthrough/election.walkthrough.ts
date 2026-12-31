@@ -617,6 +617,10 @@ test('election walkthrough', async ({ browser, baseURL }) => {
     await roWeb.goto(`/officials/elections/${eid}`);
     const roCard = card(roWeb.page, title);
     await roCard.getByRole('button', { name: /Make officer key/ }).click();
+    const holders = roCard.locator('[data-card=key-holders]');
+    for (const holder of [ro, cc]) await holders.locator('label').filter({ hasText: holder.name }).getByRole('checkbox').check();
+    await roWeb.shot('Naming the key holders', 'Each holder keeps a copy of the key file. A candidate, proposer or seconder cannot be one.');
+    await holders.locator('[data-action=make-key]').click();
     await roWeb.download(() => roWeb.confirm('The key warning'), keyFile);
     await toast(roWeb.page, /Key stored|second person must approve/i);
     await roWeb.shot('Officer key made', 'The private key file was saved on the officer\'s machine.');
@@ -644,6 +648,24 @@ test('election walkthrough', async ({ browser, baseURL }) => {
       await send('POST', `/elections/${eid}/readiness/attest`, await token(admin), { Condition: field(item, 'Key') });
       report.gap(`Readiness item ${field(item, 'Key')} had no "Record as done" button for the Chief Commissioner. The administrator recorded it through the API.`);
     }
+
+    // 37.14a: polling stays shut until every holder has confirmed their copy.
+    const confirmUrl = `/elections/${eid}/key-copy/confirm`;
+    await probe(cc, 'Polling cannot open while a key copy is unconfirmed', 'POST', `/elections/${eid}/phase`, 6, [400, 409]);
+    await probe(comm, 'An official who holds no copy cannot confirm one', 'POST', confirmUrl, undefined, [403]);
+    for (const [web, holder] of [[roWeb, ro], [ccWeb, cc]] as const) {
+      await web.goto('/officials');
+      const select = web.page.locator('#officials-election');
+      if (await shows(select, 5_000)) await select.selectOption(String(eid));
+      const copies = web.page.locator('[data-card=key-copies]');
+      const button = copies.locator('[data-action=confirm-copy]');
+      await expect(button).toBeVisible({ timeout: 15_000 });
+      await button.click();
+      await web.confirm(`${holder.name} confirms their key copy`);
+      await expect(button).toBeHidden({ timeout: 15_000 });
+      await web.shot('Key copy confirmed');
+    }
+    await probe(ro, 'A key copy cannot be confirmed twice', 'POST', confirmUrl, undefined, [409]);
     await ccWeb.goto('/officials');
     await ccWeb.shot('Readiness after the attestations', 'Every item should now be met.');
     const after = (await call('GET', `/elections/${eid}/readiness`, await token(admin))).body;
@@ -760,6 +782,34 @@ test('election walkthrough', async ({ browser, baseURL }) => {
     await ccWeb.goto('/officials');
     await ccWeb.shot('Turnout on the officials dashboard');
 
+    // 37.12y: asked and then rejected, so the closing time of the run stays put.
+    const picker = ccWeb.page.locator('#officials-election');
+    const extension = ccWeb.page.locator('[data-card=extension]');
+    await shows(picker.or(extension).first(), 5_000);
+    if (await picker.isVisible()) await picker.selectOption(String(eid));
+    await extension.locator('#extension-hours').fill('1');
+    await extension.locator('#extension-reason').fill('Power cut at the venue');
+    await extension.locator('[data-action=extend]').click();
+    await ccWeb.confirm('Asking for more polling time');
+    await expect(extension.getByRole('status')).toBeVisible({ timeout: 20_000 });
+    await ccWeb.shot('Extension asked for');
+    await commWeb.goto('/officials');
+    const commPicker = commWeb.page.locator('#officials-election');
+    const commBox = commWeb.page.locator('[data-card=approvals]');
+    await shows(commPicker.or(commBox).first(), 5_000);
+    if (await commPicker.isVisible()) await commPicker.selectOption(String(eid));
+    await commBox.getByRole('button', { name: 'Load approvals' }).click();
+    const extensionRow = commBox.locator('[data-row=approval]').filter({ has: commWeb.page.getByRole('button', { name: 'Reject' }) }).first();
+    await extensionRow.getByRole('button', { name: 'Reject' }).click();
+    await commWeb.confirm('Rejecting the extension');
+    await expect(extensionRow).toBeHidden({ timeout: 20_000 });
+    await commWeb.shot('Extension rejected');
+    await ccWeb.goto('/officials');
+    await shows(picker.or(extension).first(), 5_000);
+    if (await picker.isVisible()) await picker.selectOption(String(eid));
+    const unused = await shows(extension.getByText(/\b0 used\b/), 10_000);
+    note('check', 'Chief Commissioner', 'A rejected extension is not counted as used', undefined, { ok: unused });
+
     // 11. Close
     report.section('Polling closes', 'The Chief Commissioner closes the poll after the closing time. The Commissioner approves.');
     if (DEMO) move({ closes: new Date() });
@@ -779,14 +829,31 @@ test('election walkthrough', async ({ browser, baseURL }) => {
     const papers = `/elections/${eid}/paper-count`;
     const figures = { issued: 20, unused: 18, spoiled: 1 };
     await probe(ro, 'Unused and spoiled ballots above the number issued are refused', 'POST', papers, { issued: 5, unused: 4, spoiled: 2 }, [400]);
-    await call('POST', papers, await token(cc), figures);
-    note('api', cc.name, 'Paper ballot counts entered', `${figures.issued} issued, ${figures.unused} unused, ${figures.spoiled} spoiled.`);
+    // The card loads for the election picked on the dashboard.
+    const paperCard = async (web: Actor) => {
+      await web.goto('/officials');
+      const select = web.page.locator('#officials-election');
+      if (await shows(select, 5_000)) await select.selectOption(String(eid));
+      const box = web.page.locator('[data-card=paper]');
+      await expect(box).toBeVisible({ timeout: 15_000 });
+      return box;
+    };
+    const entry = await paperCard(ccWeb);
+    await entry.locator('#paper-issued').fill(String(figures.issued));
+    await entry.locator('#paper-unused').fill(String(figures.unused));
+    await entry.locator('#paper-spoiled').fill(String(figures.spoiled));
+    await entry.locator('[data-action=save-paper]').click();
+    await expect(entry.locator('[data-row=paper-saved]')).toBeVisible({ timeout: 15_000 });
+    await ccWeb.shot('Paper ballot counts entered');
     await probe(ro, 'The count is refused while the paper counts wait for approval', 'POST', `/elections/${eid}/count`, {}, [400]);
     await probe(cc, 'The person who entered the paper counts cannot approve them', 'POST', `${papers}/approve`, figures, [409]);
     await probe(ro, 'An officer without the declare permission cannot approve them', 'POST', `${papers}/approve`, figures, [403]);
     await probe(comm, 'Approving figures other than the ones entered is refused', 'POST', `${papers}/approve`, { ...figures, spoiled: 0 }, [409]);
-    await call('POST', `${papers}/approve`, await token(comm), figures);
-    note('api', comm.name, 'Paper ballot counts approved');
+    const approval = await paperCard(commWeb);
+    await approval.locator('[data-action=approve-paper]').click();
+    await commWeb.confirm('Approving the paper ballot counts');
+    await expect(approval.getByText(/^Approved /)).toBeVisible({ timeout: 15_000 });
+    await commWeb.shot('Paper ballot counts approved');
     await probe(ro, 'Approved paper counts cannot be changed', 'POST', papers, figures, [409]);
 
     // 12. Count
@@ -859,7 +926,7 @@ test('election walkthrough', async ({ browser, baseURL }) => {
     await visitor.show('/elections/results', 'Public results page');
 
     // 14. Recounts
-    report.section('Recount requests', 'Requests are recorded inside the recount window. The Tribunal allows or refuses each one, and the Returning Officer enters the recount figures for an allowed one.');
+    report.section('Recount requests', 'Requests are recorded inside the recount window. The Tribunal allows or refuses each one, the Commissioner approves that decision, and the Returning Officer enters the recount figures for an allowed one.');
     const tribunalWeb = await open(tribunal, 'Tribunal');
     await openFormRecords(tribunalWeb, eid, c.title);
     for (const rc of S.recounts) {
@@ -882,6 +949,11 @@ test('election walkthrough', async ({ browser, baseURL }) => {
         await block.locator('textarea').fill(rc.refusedBecause ?? 'Refused.');
         await block.getByRole('button', { name: 'Refuse' }).click();
       }
+      // A recount decision always needs a second official, and the Tribunal cannot approve.
+      await page.waitForLoadState('networkidle').catch(() => {});
+      if (!await shows(page.getByText('Waiting for a second approver.').first())) report.gap('The recount decision did not say it is waiting for a second approver.');
+      await approveOnDashboard(commWeb, eid, `Decision on the recount request from ${applicant.name}`);
+      await openFormRecords(tribunalWeb, eid, c.title);
       const gone = await expect(block).toBeHidden({ timeout: 15_000 }).then(() => true, () => false);
       if (!gone) note('check', tribunalWeb.person.name, `Recount request from ${applicant.name} still open after the decision`, undefined, { ok: false });
       await tribunalWeb.shot(`Recount request from ${applicant.name} ${rc.allow ? 'allowed' : 'refused'}`);

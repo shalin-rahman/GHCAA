@@ -1161,8 +1161,21 @@ public sealed class ElectionServiceTests : TestBase
         using var other = RSA.Create(3072);
         (await service.SetBallotKeyAsync(poll.Election.Id, Convert.ToBase64String(other.ExportSubjectPublicKeyInfo()), holders)).Success.Should().BeTrue();
 
-        var copies = await service.GetKeyCopiesAsync(poll.Election.Id);
-        copies.Should().HaveCount(2).And.OnlyContain(x => x.ConfirmedAt == null);
+        var copies = await service.GetKeyCopiesAsync(poll.Election.Id, 987654);
+        copies.Should().HaveCount(2).And.OnlyContain(x => x.ConfirmedAt == null && !x.IsMine);
+    }
+
+    [Test]
+    [Category("FR-39")]
+    public async Task GetKeyCopies_MarksTheCallersOwnCopy()
+    {
+        var (poll, holders, service) = await CampaignWithHoldersAsync();
+        (await service.SetBallotKeyAsync(poll.Election.Id, OfficerPublicKey, holders)).Success.Should().BeTrue();
+        var userId = HolderUser(holders[0]);
+
+        var copies = await service.GetKeyCopiesAsync(poll.Election.Id, userId);
+
+        copies.Where(x => x.IsMine).Select(x => x.AppointmentId).Should().Equal(holders[0]);
     }
 
     [Test]

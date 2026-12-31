@@ -40,7 +40,8 @@ IDs out of the active text (rule 9 in section 2).
   `python scripts/backlog_inventory.py --card <session or item id>` prints a card skeleton and
   the tracker entry.
 - **Next session:** S19 (88.4, verify member import counts on PostgreSQL). It needs a local PostgreSQL.
-  S30 closed 2026-12-31 and is not committed yet. S29 and earlier sessions are committed;
+  S31 closed 2026-12-31 without a walkthrough run or browser check (no local PostgreSQL). S30 and S31
+  are not committed yet. S32 follows S31. S29 and earlier sessions are committed;
   the progress log (section 12) has the order and evidence.
   Run the sequence in section 3 top to bottom. Do not skip ahead unless a card's "After" column is
   met and the owner asks.
@@ -165,7 +166,7 @@ summary text and link in sync with that card. Run top to bottom.
 | S28 | done 2026-12-23, see log | [Completed; see progress log](#12-progress-log) | | | | |
 | S29 | done 2026-12-30, see log | [Completed; see progress log](#12-progress-log) | | | | |
 | S30 | done 2026-12-31, see log | [Completed; see progress log](#12-progress-log) | | | | |
-| S31 | F5 web part 1 | [Build web readiness, key and polling controls](#s31) | M | web | | S30 |
+| S31 | done 2026-12-31, see log | [Completed; see progress log](#12-progress-log) | | | | |
 | S32 | F5 web part 2 | [Build web recount, conflict and purge workflows](#s32) | M | web | | S31 |
 | S33 | F6 mobile, 84.49 (B4-B5) | [Add election controls and safe key retries on mobile](#s33) | M | mobile | | S32 |
 | **D** | **Meetings, then the model work after it** | | | | | |
@@ -446,56 +447,6 @@ Tests carry the FR or NFR category of the tracker item (for example `[Category("
   always two-person, like `EmergencyRevoke`. (b) The election walkthrough accepts a nomination before
   consent. Default: add the consent step to the walkthrough in S32 and keep the rule.
 
-<a id="s31"></a>
-**S31 · F5 web part 1 · M**
-- Goal: officials and admins can do on the web what S24, S27, S28 and S29 added: set per-election
-  limits, name key holders and confirm copies, see what blocks polling, extend polling, and enter and
-  approve paper counts.
-- Before you start: S30 closed. `python scripts/verify-election.py --only web` is green.
-- Read (only these): `admin-elections.ts` and `admin-elections.html` (the create form),
-  `election.models.ts` (`CreateElectionRequest`, `ELECTION_PERMISSION_FLAGS`), `elections.service.ts`,
-  `officials-dashboard.ts` and `officials-dashboard.html` (readiness list and key card),
-  `confirm-dialog.ts`, `step-up-dialog.ts`, `WEB_SPECS` in `scripts/verify-election.py`;
-  `GHCAA.Web/tests/e2e/election-walkthrough/README.md`; the Contract parts of S24, S27, S28 and S29.
-- Change (only these files): `election.models.ts`, `elections.service.ts`, `app.constants.ts`,
-  `admin-elections.ts`, `officials-dashboard.ts`, each with its template, styles and spec;
-  `scripts/verify-election.py`; `GHCAA.Web/tests/e2e/election-walkthrough/election.walkthrough.ts`,
-  `web.ts`, `api.ts` and `README.md`; `docs/TODO.md`.
-- Do not touch: the ballot and voting pages; the key generation code in the browser; `scenario.json`;
-  the global interceptor (refusals already show through it); theme tokens (use the ones there).
-- Steps:
-  1. Models and service methods for every route in the four contracts. -> check: service spec.
-  2. Create and edit form: three optional number fields for the limits, with the OrgConfig default
-     as the hint and the server's refusal shown. -> check: component spec.
-  3. Officials dashboard, key card: choose holders from the accepted appointments when setting the
-     key; list copies with recorded and confirmed times; a holder sees "Confirm my copy" (step-up).
-     -> check: component spec.
-  4. Readiness list: show the `KeyCopies` item with what is missing. -> check: spec.
-  5. Polling extension: a request form (hours, reason) shown in Polling with the `ChangePhase`
-     permission, the count used and left, and the pending approval. -> check: spec.
-  6. Paper counts: entry form with the `Count` permission, approve button with `Declare`, the sum
-     rule checked before the call. Approve sends the three figures on screen; on 409 reload them.
-     -> check: spec.
-  7. Every action is hidden without its permission (`can(permission)`) and asks the confirm dialog
-     before a step that cannot be undone. -> check: one "hidden without the permission" test each.
-  8. Add each new or changed spec file to `WEB_SPECS`. Walkthrough: name holders at key set, confirm
-     each copy before polling opens, enter and approve a paper count; update "What the run covers".
-     -> check: `python scripts/verify-election.py --only web` and `scripts\run-election-walkthrough.bat`.
-  9. Browser check in light and dark. -> check: every new control shows and reads well.
-- Contract: none new (uses the routes of S24, S27, S28 and S29).
-- Tests: `admin-elections.spec.ts` :: "sends null for an empty limit", "shows the refusal for a limit
-  above the default"; `officials-dashboard.spec.ts` :: "key set sends the chosen holders", "only a
-  holder sees confirm", "readiness shows missing copies", "extension form hidden outside polling",
-  "extension request sends hours and reason", "paper count refuses parts above issued", "approve
-  hidden without the permission"; `elections.service.spec.ts` :: one test per new method.
-- Run: in `GHCAA.Web`: `npm run type-check; npm run test:unit -- src/app/admin/elections src/app/officials src/app/core/services/elections.service.spec.ts`;
-  then `python scripts/verify-election.py --only web` and `python scripts/ci-local.py --only web`.
-- Done when: the walkthrough is green with the new steps; 37.14a, 37.12y and
-  37.1p wait for S32 and S33.
-- Stop and ask if: `officials-dashboard.ts` would pass about 400 lines of new code. Default: put the
-  key copies, the extension and the paper count each in a small child component under
-  `GHCAA.Web/src/app/officials/dashboard/`, each with its spec in `WEB_SPECS`.
-
 <a id="s32"></a>
 **S32 · F5 web part 2 · M**
 - Goal: the web covers the rest of the new rules: recount decision by two people, reopening
@@ -520,7 +471,7 @@ Tests carry the FR or NFR category of the tracker item (for example `[Category("
      `ElectionApprovalAction` union, its labels and `ALWAYS_TWO_PERSON` in `election.models.ts`.
      -> check: service spec.
   2. Recount: the decide action shows "waiting for a second approver" on 202 and the open approval.
-     -> check: spec.
+     -> check: spec. Done early (2026-12-31). The message lasts until the panel is reloaded.
   3. Reopen nominations: an action on a seat with no valid candidate (`ManageSetup`), showing the
      date it stays open until. -> check: spec.
   4. Conflict declaration: on accepting an appointment (`my-appointments.ts`) the official picks none
@@ -590,6 +541,9 @@ Tests carry the FR or NFR category of the tracker item (for example `[Category("
   6. Refusals from the server show through `serverMessage`. -> check: one test with a conflict code.
   7. Add the new test file to `MOBILE_TESTS`. -> check: `python scripts/verify-election.py` passes
      seven of seven steps.
+- Already built (2026-12-31, after S31): the readiness `KeyCopies` label, the key copy models and
+  methods, "Confirm my copy" for a holder, the admin's key holder picker (`setBallotKey` now takes
+  `holderAppointmentIds`) and limits kept when form details are saved. Extend these, do not redo them.
 - Contract: none new.
 - Tests: `election_management_screen_test.dart` :: "dispose mid-key leaves no dialog", "slow save
   shows the timeout and retry", "retry sends the same key"; `election_service_test.dart` :: one test
@@ -4640,6 +4594,7 @@ brief asks for it.
 | 2026-12-30 | 37.1p backend (S29), PARTIAL | A seat with one accepted nomination is elected unopposed and left off the ballot; an election with no contested seat is declared by two people; paper ballot counts are entered, approved by someone else and printed on the closing form. A code and security review found three faults, fixed with tests: every seat unopposed left the election stuck, paper counts could change after the count, and an uncontested declare ignored reopened nominations. `ci-local.py` backend (2436 passed, 1 skipped) and contract pass, run with a temporary .NET 9 SDK. The election walkthrough was updated and not run. Screens wait for S32 and S33. | `ElectionService.cs`, `ElectionsController.cs`, `AdminElectionsController.cs`, `ElectionApprovalService.cs`, `ElectionDocumentService.cs`, `docs/API_CONTRACT_REGISTRY.md` |
 | 2026-12-31 | 37.14f backend (S30), PARTIAL | `PurgeBallotData` is a two-person request on an election declared more than ten years ago (SuperAdmin approves only when no approver is live). The purge writes `ElectionPurgeRecord` and deletes ballots, votes, receipts, approvals and audit entries in one transaction; results, documents and the board read the record afterwards. Code and security review fixes: documents print from the record, user delete is blocked by every election key to a user, and a destroyed key cannot be recorded after a purge. Backend 2458 passed, 1 skipped (Debug), format clean. Contract compared by hand: the `ci-local.py` swagger step looks for `net11` output, the build writes `net11.0`. Follow-up on the owner's answers: the second approver cannot be tied to the requester by appointment, purge is checked against the Approve permission, the audit chain continues after a purge, and migration `20261231100000_UniqueElectionPurgeRecord` makes the purge record unique per election | election services, DTOs, controllers, `UserService.cs`, their tests, `docs/API_CONTRACT_REGISTRY.md`, the security document, `docs/TODO.md`, this file |
 <!-- backlog-check: on -->
+| 2026-12-31 | 37.1p, 37.12y, 37.14a web screens (S31), PARTIAL | Per-election limit fields, key holder choice and copy confirm, readiness `KeyCopies` item, polling extension request and paper count entry and approval on the web. GET key-copies now gives an official without `SetBallotKey` only their own row (owner approved). Code review pass done and its web findings fixed. `verify-election.py --only web` 2/2, `ci-local.py --only web` 4/4. The election walkthrough passed later the same day (200 steps, no findings) on a throwaway PostgreSQL, after fixes to `local-election.py` (key holders, candidate consent, purge order, sender address). The light and dark browser check was not run. Mobile gaps found were fixed early from S33: form details keep the limits, `KeyCopies` has a label, the admin picks key holders when setting a key and a holder confirms their copy. `flutter analyze` clean, 458 tests pass without goldens; not tried on a device. | `election.models.ts`, `elections.service.ts`, `admin-elections`, `election-form-records`, `election-limit-fields/`, `officials-dashboard` and its `key-copies/`, `polling-extension/`, `paper-count/`, `ElectionsController.cs`, `ElectionService.cs`, `election.walkthrough.ts`, `verify-election.py` |
 
 ## 13. History
 

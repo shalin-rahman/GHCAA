@@ -111,6 +111,39 @@ export interface ElectionSettings {
     defaultPrintMode: ElectionPrintMode;
     printVerifyLimit: number;
     printVerifyWindowMinutes: number;
+    keyCopyCount: number;
+    maxExtensionHours: number;
+    maxPollingExtensions: number;
+    nominationReopenDays: number;
+}
+
+export interface ElectionKeyCopyDto {
+    appointmentId: number;
+    holderName: string;
+    recordedAt: string;
+    confirmedAt?: string | null;
+    destroyedAt?: string | null;
+    isMine: boolean;
+}
+
+export interface PaperCountFigures {
+    issued: number;
+    unused: number;
+    spoiled: number;
+}
+
+export interface PaperCountDto extends PaperCountFigures {
+    enteredByUserId: number;
+    enteredAt: string;
+    approvedByUserId?: number | null;
+    approvedAt?: string | null;
+}
+
+// Null means the OrgConfig default applies. A value may lower it, never raise it.
+export interface ElectionLimits {
+    maxPollingExtensions?: number | null;
+    maxExtensionHours?: number | null;
+    nominationReopenDays?: number | null;
 }
 
 // Same values as ElectionSettingsDto. Used when a stored config or the build fallback has no section.
@@ -128,7 +161,11 @@ export const DEFAULT_ELECTION_SETTINGS: ElectionSettings = {
     unfreezeCutoffDaysBeforeNominationClose: 2,
     defaultPrintMode: 'Blank',
     printVerifyLimit: 60,
-    printVerifyWindowMinutes: 15
+    printVerifyWindowMinutes: 15,
+    keyCopyCount: 2,
+    maxExtensionHours: 24,
+    maxPollingExtensions: 2,
+    nominationReopenDays: 3
 };
 
 export interface AdminElectionPositionDto {
@@ -181,6 +218,10 @@ export interface AdminElectionDto {
     isTest?: boolean;
     // 37.14m. Details the printed forms need that the setup form does not ask for.
     formDetails?: ElectionFormDetailsDto | null;
+    pollingExtensionCount?: number;
+    maxPollingExtensions?: number | null;
+    maxExtensionHours?: number | null;
+    nominationReopenDays?: number | null;
 }
 
 // Times come back in UTC with no zone mark. Silence and the recount window end are moments, the rest are days.
@@ -195,7 +236,7 @@ export interface ElectionFormDetailsDto {
 }
 
 // The whole set is sent each time. A field left null is cleared.
-export type UpdateElectionFormDetailsRequest = { [K in keyof ElectionFormDetailsDto]-?: string | null };
+export type UpdateElectionFormDetailsRequest = { [K in keyof ElectionFormDetailsDto]-?: string | null } & Required<ElectionLimits>;
 
 // Names match the backend ScrutinyCheckItem enum, in the order the checklist shows them.
 export const SCRUTINY_CHECK_LABELS = {
@@ -281,7 +322,8 @@ export const ELECTION_READINESS_LABELS: Record<string, string> = {
     'technical-audit': 'The technical audit is done',
     'appeals-decided': 'Every nomination appeal is decided',
     'paper-stock': 'Paper stock is ready',
-    'approvers': 'At least two officials can approve on this election'
+    'approvers': 'At least two officials can approve on this election',
+    'key-copies': 'Every key holder has confirmed their copy'
 };
 
 // The approvers item shows the long warning only while it is unmet. Mobile has the same rule in electionReadinessLabel.
@@ -290,7 +332,7 @@ export function electionReadinessLabel(item: ElectionReadinessItemDto): string {
     return ELECTION_READINESS_LABELS[item.key] ?? item.key;
 }
 
-export interface CreateElectionRequest {
+export interface CreateElectionRequest extends ElectionLimits {
     title: string;
     ecPeriodId: number;
     nominationOpensOn: string;

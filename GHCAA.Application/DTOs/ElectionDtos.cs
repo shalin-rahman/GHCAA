@@ -62,7 +62,7 @@ public static class ElectionLimitRules
 public record ExtendPollingRequest(int Hours, string? Reason);
 public record SetBallotKeyRequest(string PublicKey, IReadOnlyList<int>? HolderAppointmentIds = null);
 
-public record ElectionKeyCopyDto(int AppointmentId, string HolderName, DateTime RecordedAt, DateTime? ConfirmedAt, DateTime? DestroyedAt);
+public record ElectionKeyCopyDto(int AppointmentId, string HolderName, DateTime RecordedAt, DateTime? ConfirmedAt, DateTime? DestroyedAt, bool IsMine = false);
 // The private key, base64 PKCS#8. It is used for the count and not stored. Left out once the count has run, to read the stored results.
 public record CountElectionRequest(string? PrivateKey);
 // 95.2: PositionId is an EcPosition.Id. Title is matched against position keys and names when it is left out.

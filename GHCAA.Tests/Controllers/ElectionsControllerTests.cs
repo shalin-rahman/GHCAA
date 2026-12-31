@@ -412,16 +412,27 @@ namespace GHCAA.Tests.Controllers
             Assert.That(await _controller.ConfirmKeyCopy(1, CancellationToken.None), Is.InstanceOf<NotFoundResult>());
         }
 
-        [Test]
+        [TestCase(true, 2)]
+        [TestCase(false, 1)]
         [Category("FR-39")]
-        public async Task KeyCopies_ReturnsTheServiceList()
+        public async Task KeyCopies_WithoutTheKeyPermission_ReturnsOnlyTheCallersRow(bool allowed, int rows)
         {
-            var copies = new List<ElectionKeyCopyDto> { new(4, "Holder", DateTime.UtcNow, null, null) };
-            _electionServiceMock.Setup(x => x.GetKeyCopiesAsync(1, It.IsAny<CancellationToken>())).ReturnsAsync(copies);
+            SetUserContext(_controller, userId: 10, role: "ElectionOfficial");
+            var copies = new List<ElectionKeyCopyDto>
+            {
+                new(4, "Holder", DateTime.UtcNow, null, null),
+                new(5, "Me", DateTime.UtcNow, null, null, true)
+            };
+            _electionServiceMock.Setup(x => x.GetKeyCopiesAsync(1, 10, It.IsAny<CancellationToken>())).ReturnsAsync(copies);
+            var access = new Mock<IElectionAccessService>();
+            access.Setup(x => x.HasAsync(1, 10, It.IsAny<IReadOnlyCollection<string>>(), ElectionPermission.SetBallotKey, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(allowed);
 
-            var result = await _controller.KeyCopies(1, CancellationToken.None);
+            var result = await _controller.KeyCopies(1, access.Object, CancellationToken.None);
 
-            Assert.That(((OkObjectResult)result).Value, Is.EqualTo(copies));
+            var returned = (IReadOnlyList<ElectionKeyCopyDto>)((OkObjectResult)result).Value!;
+            Assert.That(returned, Has.Count.EqualTo(rows));
+            Assert.That(returned.Any(x => x.IsMine), Is.True);
         }
 
         [Test]

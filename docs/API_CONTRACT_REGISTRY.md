@@ -12,6 +12,12 @@ remove or rename). This file is the *record* of each time that rule was
 applied — one entry per change, so a client left behind is visible at a
 glance.
 
+### 2026-12-31 — GET /api/elections/{id}/key-copies, own row for every official
+- Change: the route no longer needs `SetBallotKey`. An official with that permission still gets every row. Any other official gets only their own, or an empty list. Each row gains `isMine`.
+- Reason: TODO 37.14a. A second key holder could not see the row they have to confirm.
+- Web: the officials dashboard key card (S31).
+- Mobile: no screen calls this route yet.
+
 ### 2026-12-31 — GET /api/admin/elections/purge-candidates, POST /api/admin/elections/{id}/purge, GET /api/admin/elections/{id}/purge-record
 - Change: new routes, all admin with step-up. `purge-candidates` lists `{ electionId, title, declaredOn }` for elections declared more than ten years ago and not yet purged. `POST {id}/purge` takes no body and answers 202 with a pending `PurgeBallotData` approval; 404 no election; 409 under ten years or already purged. A second person answers it through the existing approve route: a live election approver who was not appointed by the requester, directly or through others, or a SuperAdmin when there is no such approver. The approve route answers 403 to anyone else, saying which rule refused them. `POST {id}/purge` also needs the Approve permission on that election, checked like the other election permissions. The audit verify route counts purged entries in its total. `GET {id}/purge-record` answers `{ electionId, title, declaredOn, requestedByUserId, requestedBy, approvedByUserId, approvedBy, purgedAt, summary { ballotsCast, spoiled, ballotsPerSeat, rowsDeleted, auditChainHead } }`, 404 when not purged. `ElectionApprovalAction` gains `PurgeBallotData`. Public results keep their ballot totals after a purge.
 - Reason: TODO 37.14f, plan session S30.

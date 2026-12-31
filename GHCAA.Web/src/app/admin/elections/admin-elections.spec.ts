@@ -7,6 +7,7 @@ import { AdminElections } from './admin-elections';
 import { ElectionsService } from '../../core/services/elections.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { AdminService } from '../../core/services/admin.service';
+import { OrgConfigService } from '../../core/services/org-config.service';
 import { ConfirmDialogService } from '../../core/services/confirm-dialog.service';
 import { AdminElectionDto, AdminElectionStepResult, ElectionApprovalDto, ElectionReadinessDto, NominationViewDto, ELECTION_TOO_FEW_APPROVERS_WARNING } from '../../core/models/election.models';
 import { ExportUtil } from '../../core/utils/export.util';
@@ -36,6 +37,12 @@ describe('AdminElections ballot key', () => {
     beforeEach(async () => {
         electionsMock = {
             getAdminElections: vi.fn().mockReturnValue(of([election])),
+            getAppointments: vi.fn().mockReturnValue(of([
+                { id: 1, userId: 11, displayName: 'Rina', acceptedAt: '2026-10-01T00:00:00Z', isLive: true },
+                { id: 2, userId: 12, displayName: 'Kamal', acceptedAt: '2026-10-01T00:00:00Z', isLive: true },
+                { id: 3, userId: 13, displayName: 'Not accepted', acceptedAt: null, isLive: true },
+                { id: 4, userId: 14, displayName: 'Ended', acceptedAt: '2026-10-01T00:00:00Z', isLive: false }
+            ])),
             setBallotKey: vi.fn().mockReturnValue(of(ran({ ...election, ballotKeyFingerprint: 'ab12' }))),
             publish: vi.fn(),
             declare: vi.fn().mockReturnValue(of(null)),
@@ -58,6 +65,7 @@ describe('AdminElections ballot key', () => {
                 { provide: NotificationService, useValue: notifyMock },
                 { provide: ConfirmDialogService, useValue: confirmMock },
                 { provide: AdminService, useValue: adminMock },
+                { provide: OrgConfigService, useValue: { config: () => ({ elections: { maxPollingExtensions: 2, maxExtensionHours: 24, nominationReopenDays: 3 } }), dateFormat: () => 'dd-MM-yyyy' } },
                 { provide: AuthService, useValue: authMock }
             ]
         }).compileComponents();
@@ -90,6 +98,16 @@ describe('AdminElections ballot key', () => {
 
             expect(electionsMock.create).not.toHaveBeenCalled();
             expect(notifyMock.warning).toHaveBeenCalled();
+        });
+
+        it('drops an old server error when validation stops the next try or the form is reopened', () => {
+            component.createError.set('Polling closes before it opens.');
+            component.create();
+            expect(component.createError()).toBe('');
+
+            component.createError.set('Polling closes before it opens.');
+            component.toggleForm();
+            expect(component.createError()).toBe('');
         });
 
         it('sends the chosen period id', () => {
@@ -153,6 +171,35 @@ describe('AdminElections ballot key', () => {
             component.create();
 
             expect(electionsMock.create).toHaveBeenCalledWith(expect.objectContaining({ scrutinyOn: null, withdrawalClosesOn: null }));
+        });
+
+        it('sends null for an empty limit', () => {
+            electionsMock.create = vi.fn().mockReturnValue(of(election));
+            fillForm();
+            component.selectedPeriodId = 4;
+            component.form.maxPollingExtensions = 1;
+
+            component.create();
+
+            expect(electionsMock.create).toHaveBeenCalledWith(expect.objectContaining({
+                maxPollingExtensions: 1, maxExtensionHours: null, nominationReopenDays: null
+            }));
+        });
+
+        it('shows the refusal for a limit above the default', () => {
+            const detail = 'Polling extensions cannot be above 2, the default in the organisation settings.';
+            electionsMock.create = vi.fn().mockReturnValue(throwError(() => new HttpErrorResponse({ status: 400, error: { detail } })));
+            const fixture = TestBed.createComponent(AdminElections);
+            const page = fixture.componentInstance;
+            page.showForm.set(true);
+            Object.assign(page.form, { title: 'EC 2027', positions: [{ title: 'President', seats: 1 }], nominationOpensOn: '2027-03-01',
+                nominationClosesOn: '2027-03-08', pollingOpensOn: '2027-03-15', pollingClosesOn: '2027-03-16', maxPollingExtensions: 9 });
+            page.selectedPeriodId = 4;
+
+            page.create();
+            fixture.detectChanges();
+
+            expect(fixture.nativeElement.querySelector('[role="alert"]')?.textContent).toContain(detail);
         });
 
         it('keeps the form open and the choice when the server rejects the period', () => {
@@ -331,7 +378,37 @@ describe('AdminElections ballot key', () => {
         expect(electionsMock.keyDestroyed).not.toHaveBeenCalled();
     });
 
+    it('offers only accepted live officials as key holders', () => {
+        component.openKeyHolders(election);
+
+        expect(component.holderOptions().map(a => a.id)).toEqual([1, 2]);
+    });
+
+    it('will not make the key until the set number of holders is chosen', async () => {
+        const save = vi.spyOn(ExportUtil, 'saveFile').mockImplementation(() => {});
+        component.openKeyHolders(election);
+        component.toggleKeyHolder(1);
+
+        await component.createBallotKey(election);
+
+        expect(save).not.toHaveBeenCalled();
+        expect(electionsMock.setBallotKey).not.toHaveBeenCalled();
+    });
+
+    it('key set sends the chosen holders', async () => {
+        vi.spyOn(ExportUtil, 'saveFile').mockImplementation(() => {});
+        component.openKeyHolders(election);
+        component.toggleKeyHolder(2);
+        component.toggleKeyHolder(1);
+
+        await component.createBallotKey(election);
+
+        expect(electionsMock.setBallotKey).toHaveBeenCalledWith(7, expect.any(String), [2, 1]);
+        expect(component.holderPickerId()).toBeNull();
+    }, 30000);
+
     it('saves the private key before the public key is sent', async () => {
+        component.holderIds.set([1, 2]);
         const order: string[] = [];
         vi.spyOn(ExportUtil, 'saveFile').mockImplementation(() => { order.push('save'); });
         electionsMock.setBallotKey.mockImplementation(() => { order.push('upload'); return of(ran({ ...election, ballotKeyFingerprint: 'ab12' })); });
@@ -339,11 +416,12 @@ describe('AdminElections ballot key', () => {
         await component.createBallotKey(election);
 
         expect(order).toEqual(['save', 'upload']);
-        expect(electionsMock.setBallotKey).toHaveBeenCalledWith(7, expect.stringMatching(/^[A-Za-z0-9+/=]{300,}$/));
+        expect(electionsMock.setBallotKey).toHaveBeenCalledWith(7, expect.stringMatching(/^[A-Za-z0-9+/=]{300,}$/), [1, 2]);
         expect(component.elections()[0].ballotKeyFingerprint).toBe('ab12');
     }, 30000);
 
     it('does nothing when the officer cancels', async () => {
+        component.holderIds.set([1, 2]);
         confirmMock.confirm.mockReturnValue(of(false));
         const save = vi.spyOn(ExportUtil, 'saveFile').mockImplementation(() => {});
 
@@ -471,6 +549,7 @@ describe('AdminElections ballot key', () => {
         vi.spyOn(ExportUtil, 'saveFile').mockImplementation(() => {});
         electionsMock.setBallotKey.mockReturnValue(of({ election: null, pending: { ...request, action: 'ReplaceBallotKey', keyFingerprint: 'cd34' } }));
         component.elections.set([{ ...election, ballotKeyFingerprint: 'ab12' }]);
+        component.holderIds.set([1, 2]);
 
         await component.createBallotKey(component.elections()[0]);
 

@@ -583,12 +583,19 @@ public sealed class ElectionsController(
         };
     }
 
-    /// <summary>37.14a: who holds a key copy and who has confirmed.</summary>
+    /// <summary>37.14a: who holds a key copy and who has confirmed. Without the key permission an official sees only their own copy.</summary>
     [HttpGet("{id:int}/key-copies")]
     [Authorize(Policy = Policies.ElectionStaff)]
-    [GHCAA.API.Filters.RequireElectionPermission(ElectionPermission.SetBallotKey)]
-    public async Task<IActionResult> KeyCopies(int id, CancellationToken ct) =>
-        Ok(await service.GetKeyCopiesAsync(id, ct));
+    [ProducesResponseType<IReadOnlyList<ElectionKeyCopyDto>>(StatusCodes.Status200OK)]
+    public async Task<IActionResult> KeyCopies(int id, [FromServices] IElectionAccessService access, CancellationToken ct)
+    {
+        if (!int.TryParse(this.CurrentUserIdRaw(), out var userId))
+            return Unauthorized();
+        var copies = await service.GetKeyCopiesAsync(id, userId, ct);
+        if (await access.HasAsync(id, userId, CallerRoles(), ElectionPermission.SetBallotKey, ct))
+            return Ok(copies);
+        return Ok((IReadOnlyList<ElectionKeyCopyDto>)copies.Where(x => x.IsMine).ToList());
+    }
 
     /// <summary>Spec 023 (37.12f): a second person agrees, and the stored step runs.</summary>
     [HttpPost("approvals/{approvalId:int}/approve")]

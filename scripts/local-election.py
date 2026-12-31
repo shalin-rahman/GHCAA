@@ -30,6 +30,9 @@ The web walkthrough (GHCAA.Web/tests/e2e/election-walkthrough) drives this scrip
     who 1,2,201         usernames and member names as JSON
 GHCAA_LOCAL_STATE points it at its own state file, so it never mixes with a phone check.
 
+`prepare` also appoints the first voters as scrutineers to hold the ballot key copies.
+`restore` takes back the official role from those who did not have it.
+
 All accounts it touches use the password in PASSWORD below.
 """
 import argparse
@@ -58,6 +61,7 @@ PASSWORD = "LocalVote#2026"
 
 ADMIN_A = 2      # shalin, asks
 ADMIN_B = 1      # superadmin, approves
+OFFICIAL_ROLE = "ElectionOfficial"
 APP_VOTER = 200  # left for the phone to vote with
 VOTERS = list(range(201, 211))
 SEATS = [  # (candidates, proposers, seconders), each a member id with a user of the same id
@@ -99,6 +103,10 @@ def save_state(state):
 def sender_address():
     # Read without printing. The local .env often holds a localhost placeholder, so
     # .env.preprod is tried next. The codes must reach a mailbox the owner can open.
+    # An exported value wins over the files, as it does for the API.
+    exported = os.environ.get("GmailSettings__Email", "")
+    if "@" in exported and not exported.endswith("@localhost"):
+        return exported
     for name in (".env", ".env.preprod"):
         path = os.path.join(ROOT, "GHCAA.API", name)
         if not os.path.exists(path):
@@ -178,6 +186,9 @@ def restore(_args):
                 c.execute('update "Members" set "Email" = %s where "Id" = %s', (s["email"], s["member_id"]))
             elif "user_email" in s:
                 c.execute('update "Users" set "Email" = %s where "Id" = %s', (s["user_email"], int(uid)))
+        if state.get("made_official"):
+            c.execute('delete from "UserRoles" where "UsersId" = any(%s) and "RolesId" in '
+                      '(select "Id" from "Roles" where "Name" = %s)', (state.pop("made_official"), OFFICIAL_ROLE))
     state.pop("accounts")
     state.pop("tokens", None)
     # The marks stay while something is left to purge, which needs them.
@@ -322,6 +333,33 @@ def phase(state, eid, value):
     say(f"  phase -> {value}")
 
 
+def name_key_holders(state, eid):
+    """Appoints enough voters as scrutineers to hold the key copies, and has each one accept.
+    Scrutineers cannot appoint, so the admin keeps running the election afterwards."""
+    settings = field(call("GET", "/config").json(), "Elections") or {}
+    holders = VOTERS[:max(1, field(settings, "KeyCopyCount") or 2)]
+    a = stepped_up(state, ADMIN_A)
+    personas = call("GET", "/admin/election-personas", a).json()
+    scrutineer = next(field(p, "Id") for p in personas if "scrutineer" in field(p, "Name").lower())
+    with db() as conn, conn.cursor() as c:
+        # Accepting gives the account the official role. Note who lacked it, so restore can take it back.
+        c.execute('select u from unnest(%s) u where not exists (select 1 from "UserRoles" ur '
+                  'join "Roles" r on r."Id" = ur."RolesId" where ur."UsersId" = u and r."Name" = %s)',
+                  (holders, OFFICIAL_ROLE))
+        state["made_official"] = sorted(set(state.get("made_official", [])) | {row[0] for row in c.fetchall()})
+    save_state(state)
+    ids = []
+    for uid in holders:
+        made = call("POST", f"/elections/{eid}/appointments", a, {"PersonaId": scrutineer, "MemberId": uid}).json()
+        ids.append(field(made, "Id"))
+        call("POST", f"/me/election-appointments/{field(made, 'Id')}/accept", stepped_up(state, uid), {"AgreeToDeclaration": True})
+        # The cached token was issued before the role.
+        state["tokens"].pop(str(uid), None)
+        save_state(state)
+    say(f"  key holders: users {holders}")
+    return holders, ids
+
+
 def new_key():
     from cryptography.hazmat.primitives import serialization
     from cryptography.hazmat.primitives.asymmetric import rsa
@@ -412,20 +450,27 @@ def prepare(args):
 
     phase(state, eid, 2)
     for nid in nomination_ids:
+        # Scrutiny cannot accept a nomination until the candidate's consent is recorded.
+        call("PUT", f"/admin/elections/{eid}/nominations/{nid}/consent", stepped_up(state, ADMIN_A), {"ConsentAt": iso(datetime.now(timezone.utc))})
         call("POST", f"/elections/nominations/{nid}/scrutiny", stepped_up(state, ADMIN_A), {"Accepted": True, "Reason": "Local check"})
     for p in (3, 4, 5):
         phase(state, eid, p)
     for condition in ("mock-election", "technical-audit", "appeals-decided", "paper-stock"):
         call("POST", f"/elections/{eid}/readiness/attest", stepped_up(state, ADMIN_A), {"Condition": condition}, ok=(204, 409))
 
+    # Named even with --no-key, so there is someone to pick when the key is set from the phone.
+    holders, appointment_ids = name_key_holders(state, eid)
     if args.no_key:
-        say("no ballot key set. Set it from the phone, then run `open`.")
+        say("no ballot key set. Set it from the phone, have each holder confirm their copy, then run `open`.")
     else:
         public, private = new_key()
         with open(KEY_FILE, "w", encoding="utf-8") as f:
             f.write(private)
-        two_person(state, "POST", f"/admin/elections/{eid}/ballot-key", {"PublicKey": public})
-        say(f"  ballot key set. Private key saved to {KEY_FILE}")
+        two_person(state, "POST", f"/admin/elections/{eid}/ballot-key",
+                   {"PublicKey": public, "HolderAppointmentIds": appointment_ids})
+        for uid in holders:
+            call("POST", f"/elections/{eid}/key-copy/confirm", stepped_up(state, uid))
+        say(f"  ballot key set and copies confirmed. Private key saved to {KEY_FILE}")
     readiness(state)
 
 
@@ -661,7 +706,10 @@ def purge(args):
                 ("SeatVotes", 'delete from "SeatVotes" where "ElectionId" = any(%s)'),
                 ("Ballots", 'delete from "Ballots" where "ElectionId" = any(%s)'),
                 ("Nominations", 'delete from "Nominations" where "ElectionId" = any(%s)'),
-                # The rest go by cascade, the audit chain with them, whole.
+                # These two do not cascade, so the app cannot lose them with an election.
+                ("ElectionAuditEntries", 'delete from "ElectionAuditEntries" where "ElectionId" = any(%s)'),
+                ("ElectionPurgeRecords", 'delete from "ElectionPurgeRecords" where "ElectionId" = any(%s)'),
+                # The rest go by cascade.
                 ("Elections", 'delete from "Elections" where "Id" = any(%s)'),
             ]
             if e:

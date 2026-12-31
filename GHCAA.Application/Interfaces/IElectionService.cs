@@ -37,7 +37,7 @@ public interface IElectionService
     /// <summary>37.12y. Checks again, moves the close time, counts it, audits it and tells the voters. Null when done.</summary>
     Task NotifyPollingExtensionAsync(int id, CancellationToken ct = default);
     Task<string?> ExtendPollingAsync(int id, int hours, string? reason, int actorUserId, CancellationToken ct = default);
-    Task<IReadOnlyList<ElectionKeyCopyDto>> GetKeyCopiesAsync(int id, CancellationToken ct = default);
+    Task<IReadOnlyList<ElectionKeyCopyDto>> GetKeyCopiesAsync(int id, int callerUserId, CancellationToken ct = default);
     Task<(IReadOnlyList<ElectionResultDto>? Results, string? Error)> CountAsync(int id, string? privateKeyPkcs8Base64, CancellationToken ct = default);
     Task<bool> DeclareAsync(int id, CancellationToken ct = default);
     /// <summary>37.1p. Declares from the candidate list when every seat is unopposed or vacant.</summary>

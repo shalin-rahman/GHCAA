@@ -6,7 +6,7 @@ import {
     AdminElectionDto, AdminElectionStepResult, ElectionBoardDto, ElectionAuditEntryDto, ElectionAuditVerifyDto, OpenedBallotsDto, BallotViewDto, PublicElectionResultsDto, AppointRequest, CastBallotDto, ElectionApprovalDto, ElectionReadinessDto, CastBallotResultDto, CreateElectionRequest, ElectionAppointmentDto, ElectionPhase,
     ElectionCountStepResult, ElectionResultDto, ElectionRulesUnlockDto, ElectionSummaryDto,
     ElectionSeatViewDto, NominationDto, NominationPhotoResultDto, NominationViewDto, SaveCandidateRequest, ScrutinyDto,
-    DecideRecountRequest, ElectionRecountDto, RecordRecountRequest, RecountFigureDto, ScrutinyCheckDto, ScrutinyCheckItem, UpdateElectionFormDetailsRequest,
+    DecideRecountRequest, ElectionKeyCopyDto, ElectionRecountDto, PaperCountDto, PaperCountFigures, RecordRecountRequest, RecountFigureDto, ScrutinyCheckDto, ScrutinyCheckItem, UpdateElectionFormDetailsRequest,
     ElectionDocumentVerifyDto, ElectionFormPrintRowDto, ElectionFormPrintVerifyDto, ElectionPrintMode, PublicCandidateSeatDto
 } from '../models/election.models';
 
@@ -113,8 +113,10 @@ export class ElectionsService {
         return this.http.post<ElectionRecountDto>(API_ENDPOINTS.ADMIN_ELECTIONS.RECOUNTS(id), request);
     }
 
-    decideRecount(id: number, recountId: number, request: DecideRecountRequest): Observable<void> {
-        return this.http.put<void>(API_ENDPOINTS.ADMIN_ELECTIONS.RECOUNT_DECISION(id, recountId), request);
+    // Returns the stored request on a 202, or null when the decision was recorded at once.
+    decideRecount(id: number, recountId: number, request: DecideRecountRequest): Observable<ElectionApprovalDto | null> {
+        return this.http.put<ElectionApprovalDto | null>(API_ENDPOINTS.ADMIN_ELECTIONS.RECOUNT_DECISION(id, recountId), request, { observe: 'response' })
+            .pipe(map(response => response.status === 202 ? response.body : null));
     }
 
     recordRecountFigures(id: number, recountId: number, figures: RecountFigureDto[]): Observable<void> {
@@ -205,8 +207,37 @@ export class ElectionsService {
         return this.http.get<string[]>(API_ENDPOINTS.ELECTIONS.TRACKING_CODES(id), { headers: this.quietHeaders });
     }
 
-    setBallotKey(id: number, publicKey: string): Observable<AdminElectionStepResult> {
-        return this.runStep(API_ENDPOINTS.ADMIN_ELECTIONS.BALLOT_KEY(id), { publicKey });
+    setBallotKey(id: number, publicKey: string, holderAppointmentIds?: number[]): Observable<AdminElectionStepResult> {
+        return this.runStep(API_ENDPOINTS.ADMIN_ELECTIONS.BALLOT_KEY(id), { publicKey, holderAppointmentIds });
+    }
+
+    // Without the key permission the server answers only the caller's own row.
+    getKeyCopies(id: number): Observable<ElectionKeyCopyDto[]> {
+        return this.http.get<ElectionKeyCopyDto[]>(API_ENDPOINTS.ELECTIONS.KEY_COPIES(id));
+    }
+
+    // Needs a step-up. 403 for anyone who is not a holder.
+    confirmKeyCopy(id: number): Observable<void> {
+        return this.http.post<void>(API_ENDPOINTS.ELECTIONS.CONFIRM_KEY_COPY(id), {});
+    }
+
+    // Always waits for a second person, so the server answers 202 with the stored request.
+    requestPollingExtension(id: number, hours: number, reason: string): Observable<ElectionApprovalDto> {
+        return this.http.post<ElectionApprovalDto>(API_ENDPOINTS.ADMIN_ELECTIONS.POLLING_EXTENSION(id), { hours, reason });
+    }
+
+    // A 404 means nothing has been entered yet.
+    getPaperCount(id: number): Observable<PaperCountDto> {
+        return this.http.get<PaperCountDto>(API_ENDPOINTS.ELECTIONS.PAPER_COUNT(id), { headers: this.quietHeaders });
+    }
+
+    enterPaperCount(id: number, figures: PaperCountFigures): Observable<void> {
+        return this.http.post<void>(API_ENDPOINTS.ELECTIONS.PAPER_COUNT(id), figures);
+    }
+
+    // The figures the approver saw go back, so a changed entry is refused with a 409.
+    approvePaperCount(id: number, figures: PaperCountFigures): Observable<void> {
+        return this.http.post<void>(API_ENDPOINTS.ELECTIONS.PAPER_COUNT_APPROVE(id), figures);
     }
 
     // Reads the stored results. Without a key the server never counts or stores a count request.

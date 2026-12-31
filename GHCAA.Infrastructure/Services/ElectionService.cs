@@ -438,11 +438,17 @@ public sealed class ElectionService(ApplicationDbContext db, ILogger<ElectionSer
         }
     }
 
-    public async Task<IReadOnlyList<ElectionKeyCopyDto>> GetKeyCopiesAsync(int id, CancellationToken ct = default) =>
-        await _db.ElectionKeyCopies.AsNoTracking().Where(x => x.ElectionId == id).OrderBy(x => x.Id)
+    public async Task<IReadOnlyList<ElectionKeyCopyDto>> GetKeyCopiesAsync(int id, int callerUserId, CancellationToken ct = default)
+    {
+        // Same live-appointment rule as confirming, so a row marked as the caller's can be confirmed.
+        var now = DateTime.UtcNow;
+        var mine = await _db.ElectionAppointments.Where(ElectionAppointment.LiveAt(now))
+            .Where(a => a.ElectionId == id && a.UserId == callerUserId).Select(a => a.Id).ToListAsync(ct);
+        return await _db.ElectionKeyCopies.AsNoTracking().Where(x => x.ElectionId == id).OrderBy(x => x.Id)
             .Select(x => new ElectionKeyCopyDto(x.HolderAppointmentId,
                 _db.ElectionAppointments.Where(a => a.Id == x.HolderAppointmentId).Select(a => a.DisplayName).First(),
-                x.RecordedAt, x.ConfirmedAt, x.DestroyedAt)).ToListAsync(ct);
+                x.RecordedAt, x.ConfirmedAt, x.DestroyedAt, mine.Contains(x.HolderAppointmentId))).ToListAsync(ct);
+    }
 
     public async Task<int> FreezeVoterRollAsync(int id, CancellationToken ct = default)
     {

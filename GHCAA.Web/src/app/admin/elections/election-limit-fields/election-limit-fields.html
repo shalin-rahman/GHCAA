@@ -1,0 +1,15 @@
+<div class="form-group">
+    <label for="limit-extensions-{{ idSuffix }}">{{ text.LIMIT_EXTENSIONS_LABEL }}</label>
+    <input id="limit-extensions-{{ idSuffix }}" type="number" min="0" step="1" [(ngModel)]="limits.maxPollingExtensions" />
+    <small class="text-muted text-xs" *ngIf="defaults()?.maxPollingExtensions != null">{{ text.LIMIT_HINT(defaults()!.maxPollingExtensions!) }}</small>
+</div>
+<div class="form-group">
+    <label for="limit-extension-hours-{{ idSuffix }}">{{ text.LIMIT_EXTENSION_HOURS_LABEL }}</label>
+    <input id="limit-extension-hours-{{ idSuffix }}" type="number" min="1" step="1" [(ngModel)]="limits.maxExtensionHours" />
+    <small class="text-muted text-xs" *ngIf="defaults()?.maxExtensionHours != null">{{ text.LIMIT_HINT(defaults()!.maxExtensionHours!) }}</small>
+</div>
+<div class="form-group">
+    <label for="limit-reopen-days-{{ idSuffix }}">{{ text.LIMIT_REOPEN_DAYS_LABEL }}</label>
+    <input id="limit-reopen-days-{{ idSuffix }}" type="number" min="1" step="1" [(ngModel)]="limits.nominationReopenDays" />
+    <small class="text-muted text-xs" *ngIf="defaults()?.nominationReopenDays != null">{{ text.LIMIT_HINT(defaults()!.nominationReopenDays!) }}</small>
+</div>
