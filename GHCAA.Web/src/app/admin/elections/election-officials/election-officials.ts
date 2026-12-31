@@ -1,5 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { AppDatePipe } from '../../../core/pipes/app-date.pipe';
+import { utcToLocal } from '../../../core/utils/date.util';
 import { Component, Input, OnDestroy, OnInit, computed, inject, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
@@ -28,6 +29,7 @@ interface MemberHit { id: number; fullName: string; membershipNumber: string | n
     templateUrl: './election-officials.html'
 })
 export class ElectionOfficials implements OnInit, OnDestroy {
+    readonly utcToLocal = utcToLocal;
     private readonly electionsService = inject(ElectionsService);
     private readonly personasService = inject(ElectionPersonasService);
     private readonly networking = inject(NetworkingService);

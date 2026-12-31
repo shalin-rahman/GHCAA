@@ -60,10 +60,9 @@ void main() {
     ThemeData themeWith(String primary, String accent) => AppTheme.buildTheme(
         OrgBranding.fromJson({'primaryColor': primary, 'accentColor': accent}));
 
-    test('dark primary and accent get white labels', () {
+    test('a dark accent gets a white label', () {
       final scheme = themeWith('#1a237e', '#2f6f4f').colorScheme;
 
-      expect(scheme.onPrimary, Colors.white);
       expect(scheme.onSecondary, Colors.white);
     });
 
@@ -82,6 +81,31 @@ void main() {
         expect(AppTheme.contrastRatio(scheme.onSecondary, scheme.secondary),
             greaterThanOrEqualTo(AppTheme.minTextContrast), reason: c);
       }
+    });
+  });
+
+  group('dark surface foreground', () {
+    test('a near-black brand primary is replaced by a readable colour', () {
+      for (final accent in ['#c5a059', '#2f6f4f', '#1a237e']) {
+        final theme = AppTheme.buildTheme(OrgBranding.fromJson(
+            {'primaryColor': '#121212', 'accentColor': accent}));
+        for (final colour in [
+          theme.colorScheme.primary,
+          theme.textTheme.labelLarge!.color!,
+          theme.appBarTheme.iconTheme!.color!,
+        ]) {
+          expect(AppTheme.contrastRatio(colour, AppTheme.deepCharcoal),
+              greaterThanOrEqualTo(AppTheme.minTextContrast),
+              reason: accent);
+        }
+      }
+    });
+
+    test('a readable brand primary is kept', () {
+      final scheme = AppTheme.buildTheme(OrgBranding.fromJson(
+          {'primaryColor': '#c5a059', 'accentColor': '#2f6f4f'})).colorScheme;
+
+      expect(scheme.primary, const Color(0xFFC5A059));
     });
   });
 

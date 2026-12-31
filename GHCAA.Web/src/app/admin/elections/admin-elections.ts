@@ -23,7 +23,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { AdminService } from '../../core/services/admin.service';
 import { OrgConfigService } from '../../core/services/org-config.service';
 import { ElectionLimitFields } from './election-limit-fields/election-limit-fields';
-import { formatPeriodRange } from '../../core/utils/date.util';
+import { formatPeriodRange, utcToLocal } from '../../core/utils/date.util';
 import { ElectionOfficials } from './election-officials/election-officials';
 import { ElectionRulesUnlock } from './election-rules-unlock/election-rules-unlock';
 import { ElectionFormRecords } from './election-form-records/election-form-records';
@@ -43,6 +43,7 @@ type AdminElectionsTab = 'elections' | 'nominations';
     templateUrl: './admin-elections.html'
 })
 export class AdminElections {
+    readonly utcToLocal = utcToLocal;
     private readonly electionsService = inject(ElectionsService);
     private readonly notify = inject(NotificationService);
     private readonly confirmDialog = inject(ConfirmDialogService);

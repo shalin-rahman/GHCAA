@@ -151,12 +151,27 @@ class AppTheme {
     return (lighter + 0.05) / (darker + 0.05);
   }
 
+  /// [color] when it reads on [deepCharcoal], otherwise [fallback] lightened
+  /// until it does. The theme is dark only and the usual brand primary is near
+  /// black, which would hide text buttons, icons and focus borders.
+  static Color readableOnDark(Color color, Color fallback) {
+    bool reads(Color c) => contrastRatio(c, deepCharcoal) >= minTextContrast;
+    if (reads(color)) return color;
+    var lifted = fallback;
+    for (var step = 1; step <= 10 && !reads(lifted); step++) {
+      lifted = Color.lerp(fallback, Colors.white, step / 10)!;
+    }
+    return lifted;
+  }
+
   /// Builds the app [ThemeData] from tenant [OrgBranding], so white-labeled
   /// orgs get their configured primary/accent colors applied to
   /// theme-driven surfaces (buttons, app bar, inputs, color scheme).
   static ThemeData buildTheme(OrgBranding branding) {
-    final primary = parseHexColor(branding.primaryColor, defaultProfilePrimary);
+    final brandPrimary =
+        parseHexColor(branding.primaryColor, defaultProfilePrimary);
     final secondary = parseHexColor(branding.accentColor, defaultProfileAccent);
+    final primary = readableOnDark(brandPrimary, secondary);
 
     return ThemeData(
       useMaterial3: true,
@@ -239,8 +254,7 @@ class AppTheme {
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           // Interactive buttons use the gold accent (visible against the dark
-          // obsidian surfaces, with dark foreground text). `primary` is the
-          // dark brand base and would render dark-on-dark here.
+          // obsidian surfaces, with dark foreground text).
           backgroundColor: secondary,
           foregroundColor: readableTextOn(secondary),
           textStyle: const TextStyle(
@@ -253,7 +267,7 @@ class AppTheme {
             borderRadius: BorderRadius.circular(radiusM),
           ),
           elevation: 12,
-          shadowColor: primary.withValues(alpha: 0.5),
+          shadowColor: brandPrimary.withValues(alpha: 0.5),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
