@@ -71,6 +71,17 @@ public sealed class ScholarshipReviewConfiguration : IEntityTypeConfiguration<Sc
     }
 }
 
+public sealed class ScholarshipReviewerConfiguration : IEntityTypeConfiguration<ScholarshipReviewer>
+{
+    public void Configure(EntityTypeBuilder<ScholarshipReviewer> b)
+    {
+        b.HasKey(x => x.Id);
+        b.HasIndex(x => x.MemberId).IsUnique().HasFilter("\"RemovedAt\" IS NULL");
+        // No filter on Member.IsArchived: an admin must still see an archived reviewer to remove them.
+        b.HasOne(x => x.Member).WithMany().HasForeignKey(x => x.MemberId).OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
 public sealed class ScholarshipAwardConfiguration : IEntityTypeConfiguration<ScholarshipAward>
 {
     public void Configure(EntityTypeBuilder<ScholarshipAward> b)

@@ -157,15 +157,16 @@ namespace GHCAA.Infrastructure.Services
                 if (member.Status != Enums.MembershipStatus.Active)
                     throw new InvalidOperationException("Only active members can have approval reverted.");
 
-                // Approval raised this due. Left in place it would bill an applicant and block the
-                // due of a later approval at another rate. A paid due stays with its payment.
+                // Dues from the approval year on exist only because of the approval. Left in place they
+                // would bill an applicant and block the dues of a later approval at another rate.
+                // A paid due stays with its payment.
                 if (member.ApprovedDate.HasValue)
                 {
                     var approvedYear = member.ApprovedDate.Value.Year;
-                    var unpaidFirstDue = await _db.MembershipDues
-                        .Where(d => d.MemberId == memberId && d.Year == approvedYear && !d.IsPaid && d.PaymentHistoryId == null)
+                    var unpaidDues = await _db.MembershipDues
+                        .Where(d => d.MemberId == memberId && d.Year >= approvedYear && !d.IsPaid && d.PaymentHistoryId == null)
                         .ToListAsync(cancellationToken);
-                    _db.MembershipDues.RemoveRange(unpaidFirstDue);
+                    _db.MembershipDues.RemoveRange(unpaidDues);
                 }
 
                 ChangeStatus(member, Enums.MembershipStatus.Applied, adminId, "Approval reverted");

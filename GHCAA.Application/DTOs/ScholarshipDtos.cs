@@ -96,6 +96,21 @@ public class SubmitScholarshipReviewDto
     [MaxLength(2000)] public string? Comments { get; set; }
 }
 
+public class ScholarshipReviewerDto
+{
+    public int MemberId { get; set; }
+    public string FullName { get; set; } = null!;
+    public string? MembershipNumber { get; set; }
+    public DateTime AppointedAt { get; set; }
+    // False while the member is archived or not Active. The appointment stays until an admin removes it.
+    public bool CanReview { get; set; }
+}
+
+public class AppointScholarshipReviewerDto
+{
+    [Range(1, int.MaxValue)] public int MemberId { get; set; }
+}
+
 public class ScholarshipAwardDto
 {
     public int Id { get; set; }

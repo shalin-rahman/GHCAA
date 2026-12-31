@@ -865,14 +865,25 @@ public class MemberServiceTests : TestBase
 
     [Category("FR-19")]
     [Test]
-    public async Task RevertMemberApprovalAsync_RemovesOnlyTheUnpaidDueOfTheApprovalYear()
+    public async Task RevertMemberApprovalAsync_RemovesUnpaidDuesFromTheApprovalYearOn()
     {
         Member Approved(string key) => new()
         {
-            FullName = key, Email = $"{key}@example.com", NID = key, MobileNo = key, FatherName = "F", MotherName = "M",
-            PresentAddress = "A", PermanentAddress = "P", EmergencyContactName = "E", EmergencyContactRelation = "R",
-            EmergencyContactPhone = "0", Status = Enums.MembershipStatus.Active, IsVerified = true,
-            ApprovedDate = new DateTime(2026, 5, 1, 0, 0, 0, DateTimeKind.Utc), ApprovedBy = 7
+            FullName = key,
+            Email = $"{key}@example.com",
+            NID = key,
+            MobileNo = key,
+            FatherName = "F",
+            MotherName = "M",
+            PresentAddress = "A",
+            PermanentAddress = "P",
+            EmergencyContactName = "E",
+            EmergencyContactRelation = "R",
+            EmergencyContactPhone = "0",
+            Status = Enums.MembershipStatus.Active,
+            IsVerified = true,
+            ApprovedDate = new DateTime(2026, 5, 1, 0, 0, 0, DateTimeKind.Utc),
+            ApprovedBy = 7
         };
         MembershipDue Due(int memberId, int year, bool paid) =>
             new() { MemberId = memberId, Year = year, Amount = 1000, DueDate = new DateTime(year, 5, 31), IsPaid = paid };
@@ -880,7 +891,7 @@ public class MemberServiceTests : TestBase
         var settled = Approved("rv2");
         _context.Members.AddRange(unpaid, settled);
         await _context.SaveChangesAsync();
-        _context.MembershipDues.AddRange(Due(unpaid.Id, 2026, false), Due(unpaid.Id, 2025, false), Due(settled.Id, 2026, true));
+        _context.MembershipDues.AddRange(Due(unpaid.Id, 2025, false), Due(unpaid.Id, 2026, false), Due(unpaid.Id, 2027, false), Due(settled.Id, 2026, true));
         await _context.SaveChangesAsync();
 
         await _service.RevertMemberApprovalAsync(unpaid.Id, 9);

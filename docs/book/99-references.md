@@ -190,13 +190,9 @@ Accessed: 31 Dec. 2026.
 
 ## Governing documents of the Association
 
-These are primary sources rather than literature, and are cited in the text by article and section
-rather than by reference number.
-
-They are the Constitution of the Govt. Haraganga College Alumni Association (version 4.2, ratified and
+These primary sources are cited in the text by article and section. They are the Constitution of the Govt. Haraganga College Alumni Association (version 4.2, ratified and
 effective 1 July 2026, Articles I–XII), the Election Regulations, the Election Operational Manual, the
 Code of Conduct for Candidates and Members, the Manual Balloting Procedure, the Election Forms Set, the
 Ballot Box Sealing and Poll Integrity Certificate, and the Vote Counting Authorisation.
 
-All are held with the Association's records and in the constitution store of the platform. Section 5.5, the business rules
-catalogue, names the article behind each rule.
+All are held with the Association's records. Section 5.5, the business rules catalogue, names the article behind each rule.

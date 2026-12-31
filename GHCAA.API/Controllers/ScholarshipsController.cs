@@ -38,11 +38,13 @@ public sealed class ScholarshipsController : ControllerBase
     }
 
     [HttpGet("review-queue"), Authorize(Policy = Policies.MemberOnly)]
-    public async Task<IActionResult> ReviewQueue(CancellationToken ct) => Ok(await _scholarships.GetReviewQueueAsync(ct));
+    public async Task<IActionResult> ReviewQueue(CancellationToken ct) =>
+        await CanReviewAsync(ct) ? Ok(await _scholarships.GetReviewQueueAsync(ct)) : Forbid();
 
     [HttpGet("applications/{applicationId:int}/review"), Authorize(Policy = Policies.MemberOnly)]
     public async Task<IActionResult> ReviewApplication(int applicationId, CancellationToken ct)
     {
+        if (!await CanReviewAsync(ct)) return Forbid();
         var result = await _scholarships.GetApplicationForReviewAsync(applicationId, ct);
         return result == null ? NotFound() : Ok(result);
     }
@@ -50,6 +52,8 @@ public sealed class ScholarshipsController : ControllerBase
     [HttpPost("applications/{applicationId:int}/review"), Authorize(Policy = Policies.MemberOnly)]
     public async Task<IActionResult> SubmitReview(int applicationId, SubmitScholarshipReviewDto dto, CancellationToken ct)
     {
+        if (!await CanReviewAsync(ct)) return Forbid();
+        // An admin without a member record can read applications but cannot score them.
         if (!int.TryParse(this.CurrentMemberIdRaw(), out var memberId)) return Unauthorized();
         var result = await _scholarships.SubmitReviewAsync(applicationId, memberId, dto, ct);
         return result == null ? NotFound() : Ok(result);
@@ -57,6 +61,26 @@ public sealed class ScholarshipsController : ControllerBase
 
     [HttpGet("admin/applications"), Authorize(Policy = Policies.AdminOnly)]
     public async Task<IActionResult> AdminApplications(CancellationToken ct) => Ok(await _scholarships.GetApplicationsForAdminAsync(ct));
+
+    [HttpGet("admin/reviewers"), Authorize(Policy = Policies.AdminOnly)]
+    public async Task<IActionResult> Reviewers(CancellationToken ct) => Ok(await _scholarships.GetReviewersAsync(ct));
+
+    [HttpPost("admin/reviewers"), Authorize(Policy = Policies.AdminOnly)]
+    public async Task<IActionResult> AppointReviewer(AppointScholarshipReviewerDto dto, CancellationToken ct)
+    {
+        if (!int.TryParse(this.CurrentUserIdRaw(), out var adminId)) return Unauthorized();
+        try { return Ok(await _scholarships.AppointReviewerAsync(dto.MemberId, adminId, ct)); }
+        catch (KeyNotFoundException ex) { return Problem(ex.Message, statusCode: 404); }
+        catch (InvalidOperationException ex) { return Problem(ex.Message, statusCode: 409); }
+    }
+
+    [HttpDelete("admin/reviewers/{memberId:int}"), Authorize(Policy = Policies.AdminOnly)]
+    public async Task<IActionResult> RemoveReviewer(int memberId, CancellationToken ct)
+    {
+        if (!int.TryParse(this.CurrentUserIdRaw(), out var adminId)) return Unauthorized();
+        try { await _scholarships.RemoveReviewerAsync(memberId, adminId, ct); return NoContent(); }
+        catch (KeyNotFoundException ex) { return Problem(ex.Message, statusCode: 404); }
+    }
 
     [HttpPost("admin/funds"), Authorize(Policy = Policies.AdminOnly)]
     public async Task<IActionResult> CreateFund(CreateScholarshipFundDto dto, CancellationToken ct) => Ok(await _scholarships.CreateFundAsync(dto, ct));
@@ -84,4 +108,9 @@ public sealed class ScholarshipsController : ControllerBase
         var result = await _scholarships.DisburseAwardAsync(awardId, adminId, ct);
         return result ? Ok() : NotFound();
     }
+
+    // Asked on every request, not read from the token, so a removed reviewer loses access at once.
+    private async Task<bool> CanReviewAsync(CancellationToken ct) =>
+        User.IsInRole(Roles.SuperAdmin) || User.IsInRole(Roles.Admin)
+        || (int.TryParse(this.CurrentMemberIdRaw(), out var memberId) && await _scholarships.IsReviewerAsync(memberId, ct));
 }

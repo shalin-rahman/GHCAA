@@ -3,15 +3,15 @@
     python docs/book/build/pages.py            pages per chapter, budget, total
     python docs/book/build/pages.py --words    also words per section, to find the long ones
 
-The counted range runs from Chapter 1 to the end of the References and has to
-stay within 75 pages (item 67.5 in docs/TODO.md). The per-chapter budgets are
+The whole file, from the cover to the last appendix, has to stay within 75
+pages (item 67.5 in docs/TODO.md). The per-chapter budgets are
 read from the "Pages per chapter" table in docs/DOCUMENTATION_BOOK_OUTLINE.md, so the
 numbers live in one place. A chapter over its budget is reported; only the total
 past the limit is a failure, because the outline lets one chapter borrow pages
 from another as long as the total holds.
 
 The budget is for the PDF saved from Word. Reads the book's PDF unless another is
-named; the one `build.py --pdf` writes comes out shorter. Exits 1 when the counted range is
+named; the one `build.py --pdf` writes comes out shorter. Exits 1 when the file is
 over the limit or a chapter cannot be found in the PDF.
 """
 
@@ -28,14 +28,15 @@ import build
 import folios
 
 PAGE_LIMIT = 75
+FRONT = "Front"
 REFERENCES = "References"
 APPENDICES = "Appendices"
 OUTLINE = os.path.join(build.BOOK, os.pardir, "DOCUMENTATION_BOOK_OUTLINE.md")
 PDF = os.path.join(build.BOOK, "GHCAA-Documentation-Book.pdf")
 
 BUDGET_START = "Pages per chapter in the Word file"
-BUDGET_END = "**Counted range**"
-BUDGET_ROW = re.compile(r"^\|\s*(\d+|References)\b[^|]*\|\s*(\d+)\s*\|\s*$")
+BUDGET_END = "**Whole file**"
+BUDGET_ROW = re.compile(r"^\|\s*(\d+|Front|References|Appendices)\b[^|]*\|\s*(\d+)\s*\|\s*$")
 TITLE = re.compile(r"^#\s+((?:Chapter\s+(\d+)\b.*)|References|(?:Appendix\s.+?))\s*$")
 SECTION = re.compile(r"^##\s+(\S+)\s+(.*?)\s*$")
 FENCE = re.compile(r"^\s*(```|~~~)")
@@ -80,7 +81,7 @@ def chapter_pages(pages, titles):
     searched for from the page after the previous chapter's first page. A title
     quoted in the text of an earlier chapter is therefore not taken for its
     chapter. The last title runs to the end of the PDF. The appendices follow the
-    References and are listed but not counted.
+    References and count towards the limit.
     """
     cursor = folios.body_start(pages)
     starts, missing = [], []
@@ -118,19 +119,19 @@ def section_words(path):
 
 def report(counts, missing, budget, out=sys.stdout):
     """Print the table. Returns the number of failures."""
-    total = sum(n for key, n in counts.items() if key != APPENDICES)
+    total = sum(counts.values())
     out.write("  %-12s %5s %6s\n" % ("chapter", "pages", "budget"))
     for key, pages in counts.items():
         allowed = budget.get(key)
         over = " over by %d" % (pages - allowed) if allowed is not None and pages > allowed else ""
         out.write("  %-12s %5d %6s%s\n" % (key, pages, "-" if allowed is None else allowed, over))
-    out.write("  %-12s %5d %6d\n" % ("counted", total, PAGE_LIMIT))
+    out.write("  %-12s %5d %6d\n" % ("whole file", total, PAGE_LIMIT))
     failures = 0
     if missing:
         out.write("  NOT FOUND in the PDF: %s\n" % ", ".join(missing))
         failures += len(missing)
     if total > PAGE_LIMIT:
-        out.write("  OVER THE PAGE LIMIT: %d pages from Chapter 1 to the References, limit %d\n"
+        out.write("  OVER THE PAGE LIMIT: %d pages in the whole file, limit %d\n"
                   % (total, PAGE_LIMIT))
         failures += 1
     return failures
@@ -144,7 +145,9 @@ def check(pdf_path, out=sys.stdout):
         return 0
     with io.open(OUTLINE, encoding="utf-8") as handle:
         budget = budgets(handle.read())
-    counts, missing = chapter_pages(read(pdf_path), chapter_titles())
+    text = read(pdf_path)
+    counts, missing = chapter_pages(text, chapter_titles())
+    counts = {FRONT: len(text) - sum(counts.values()), **counts}
     return report(counts, missing, budget, out)
 
 

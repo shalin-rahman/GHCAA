@@ -34,10 +34,10 @@ import folio_stamp
 import folios
 
 # A4 print area in CSS pixels at 96 dpi, matching the @page margins in
-# ieee-print.css: portrait 20mm/18mm/22mm/18mm, landscape 18mm/20mm.
+# ieee-print.css: portrait 16.51mm with 27.94mm on the left, landscape 18mm/20mm.
 MM = 96.0 / 25.4
-PORTRAIT_W = 174 * MM          # 210 - 18 - 18
-PORTRAIT_H = 255 * MM          # 297 - 20 - 22
+PORTRAIT_W = 165.55 * MM       # 210 - 27.94 - 16.51
+PORTRAIT_H = 263 * MM          # 297 - 16.51 - 16.51
 LANDSCAPE_W = 257 * MM         # 297 - 20 - 20
 LANDSCAPE_H = 174 * MM         # 210 - 18 - 18
 

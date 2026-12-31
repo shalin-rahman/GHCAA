@@ -30,7 +30,7 @@ Pages per chapter in the Word file on 31 December 2026:
 | 1 Introduction | 4 |
 | 2 Literature and systems review | 8 |
 | References | 3 |
-| **Counted range** | **15** |
+| **Whole file** | **15** |
 
 | 3 After the block | 1 |
 """

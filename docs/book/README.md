@@ -13,7 +13,7 @@ state that only the author knows how to finish.
 
 | File | Part |
 |---|---|
-| `00-front-matter.md` | Cover, title page, signature page, declaration, acknowledgements, abstract, contents, lists of tables and figures, abbreviations, glossary |
+| `00-front-matter.md` | Cover, title page, signature page, declaration, acknowledgements, abstract, contents, lists of tables and figures, abbreviations |
 | `01-introduction.md` | Part I, Chapter 1 — Introduction |
 | `02-literature-review.md` | Part I, Chapter 2 — Literature and systems review |
 | `03-requirements.md` | Part I, Chapter 3 — Requirements engineering |
@@ -28,10 +28,11 @@ state that only the author knows how to finish.
 | `12-results.md` | Part IV, Chapter 12 — Results |
 | `13-conclusion.md` | Part IV, Chapter 13 — Conclusion |
 | `99-references.md` | IEEE numbered bibliography and the Association's governing documents |
-| `99-appendices.md` | Appendix A, the requirements, rules and supporting tables; Appendix B, the traceability matrix; Appendix C, the data dictionary |
+| `99-appendices.md` | Appendix A, the requirements and domain constraints as short tables; Appendix B, the traceability matrix |
+| `supplement-requirements.md` | The full requirements catalogue: every requirement in full, use cases, acceptance criteria, specification defects, the matrix and the data dictionary. Printed as its own PDF, not bound in the book |
 
 Every chapter is written and no `*[` placeholder is open. The appendices are printed after the References and
-are not part of the page count. Their tables carry no caption number and are cited as "Appendix A.12".
+count towards the page limit. Their tables carry no caption number and are cited by section, as "Appendix A.1".
 
 The bound order is fixed by the `CHAPTERS` list at the top of `build/build.py`. Adding a chapter means
 adding its filename there; the builder does not glob the directory, so a stray draft cannot wander
@@ -47,7 +48,7 @@ into the book by accident.
 | `powershell -File docs/book/build/word_pdf.ps1 <book.docx> <book.pdf>` | opens the Word file in Word, fills the contents and page numbers, saves it and its PDF, and prints the page each chapter starts on. Needs Word |
 | `python docs/book/build/traceability.py --check` | compares the traceability matrix in Appendix B with the test tags in the tree |
 | `python -m pytest -q docs/book/build` | runs the tests of these scripts. `test_appendices.py` guards the appendix tables and `test_table_widths.py` the column widths of the Word file |
-| `python docs/book/build/export_presentation.py` | writes `docs/presentation`: the FR/NFR list, taken from Appendix A, and the SRS as print PDFs |
+| `python docs/book/build/export_presentation.py` | writes `docs/presentation`: the FR/NFR list, taken from Appendix A and `supplement-requirements.md`, and the SRS as print PDFs |
 | `python docs/book/build/renumber.py --apply` | renumbers figures and tables into bound order and rebuilds the contents and the front-matter lists |
 | `python docs/book/build/prose.py refs` | checks every section reference: none broken, and each names what is at the destination. Prints the destination title beside every reference, which is how a reference that resolves to the wrong section is caught |
 | `python docs/book/build/prose.py prose 03` | lists the sentences in a chapter likely to need a second reading. A filter for a human pass, not a gate |
@@ -87,13 +88,16 @@ the two lists, and it stamps the page numbers. Without it the build reports a de
 
 - the same page numbering as the PDF, as Word page-number fields in three sections
 
-The Word file is the reference for length and layout. The book is 70 to 75 pages from Chapter 1 to the
-References, counted in Word at 11pt and 1.15 spacing. The Chrome PDF paginates differently, so its page count is
+The Word file is the reference for length and layout. The whole file, from the cover to the last appendix page, is
+70 to 75 pages, counted in Word (owner, 31 December 2026). Body and tables are 11pt with 1.15 spacing. Margins are
+1.10 inch on the left and 0.65 inch on the other three sides. They are set in `@page` in `build/ieee-print.css`, in
+`margins_mm` in `build/devtools.py` and in `export_docx.py`, and the three must match. The Chrome PDF paginates differently, so its page count is
 not the one to quote. The PDF handed in is the one saved from Word.
 
 The front pages follow `sample_book/Project Report Template.docx`: its order, headings and title-page
-wording. A grey cover is added before the title page. The declaration, abbreviations, glossary,
-contributions and ethics pages are not in the sample and are kept because the chapters refer to them.
+wording. A grey cover is added before the title page. The declaration and abbreviations are
+not in the sample. The glossary was dropped on 31 December 2026. Contributions are in Section 1.9 and research ethics
+in Sections 4.8 and 8.9.
 There is no running head.
 
 ## Building
@@ -115,10 +119,10 @@ A clean run reports:
 
 ```
   layout    : single-column
-  figures   : 36 captioned, 33 diagrams
-  tables    : 28 captioned
-  measured  : 98 figures and tables laid out
-  pages     : Chapter 1 to References, limit 75
+  figures   : 20 captioned, 17 diagrams
+  tables    : 15 captioned
+  measured  : 44 figures and tables laid out
+  pages     : whole file, limit 75
   status    : clean, ready to deliver
 ```
 
@@ -155,10 +159,10 @@ Every diagram is scaled at view time to fit inside one page, which is why no fig
 page break. The fit is computed in JavaScript rather than left to CSS because the landscape page is
 wider than anything the screen preview can show, so its scale has to be calculated:
 
-- portrait figures fit 174 x 224 mm (the A4 text block, less room for the caption)
+- portrait figures fit 165 x 224 mm (the A4 text block, less room for the caption)
 - landscape figures fit 257 x 148 mm
 - a diagram smaller than its box is left at its natural size, never enlarged, to hold the
-  page budget set in the outline (70 to 75 Word pages, Chapter 1 to References)
+  page budget set in the outline (70 to 75 Word pages for the whole file)
 
 `--audit` then reports any figure or table that still does not work on paper, in five kinds:
 
@@ -190,8 +194,7 @@ while most of the page height goes unused. The fixes, in the order to try them:
    crossing its boundary, so check the result rather than assuming.
 4. **Split it.** Four entity-relationship sub-models print better than one diagram of forty-nine
    tables. Splitting is not a compromise; a diagram nobody can read conveys nothing.
-5. **Set it as a table.** Some artefacts are tabular in the first place — the CRC card set is now
-   Table 5.2 for exactly this reason.
+5. **Set it as a table.** Some artefacts are tabular in the first place, such as a set of class cards.
 6. **Only then, `{landscape}`.** It buys 257mm of width and costs a page of its own. Word gives
    a landscape figure no more width than a portrait one, so its labels print smaller there than the
    build reports. No figure uses it now; Figure 6.1 was reshaped to fit portrait.
@@ -283,7 +286,7 @@ carries the bare number, which is the convention a reader expects there.
 
 **Tone.** Plain declarative English, British spelling, first person singular where the author is the
 one who did the thing. Vary sentence length. State what was done and what happened; do not editorialise
-about how significant it was. Prefer a concrete figure from the repository over a general claim — 443
+about how significant it was. Prefer a concrete figure from the repository over a general claim — 446
 endpoints, not "a comprehensive API". Name the limits explicitly: where something was not measured,
 not tested, or not achieved, say so in the sentence rather than in a hedge. No bullet lists standing in
 for argument, no three-adjective build-ups, and none of the vocabulary in `lint.py:BANNED`. Nothing in
@@ -298,12 +301,12 @@ states what the code does, and where the two disagree the code is right.
 
 **Keeping the numbers true.** Repository figures quoted in the text go stale as the code moves. These
 were re-taken on 30 and 31 December 2026 against the tree: 93 `DbSet` properties, 81 Fluent API configuration
-classes, 49 enumerations in `GHCAA.Domain`, 443 endpoint attributes (189 GET, 188 POST, 30 PUT, 31 DELETE, 5 PATCH)
+classes, 49 enumerations in `GHCAA.Domain`, 446 endpoint attributes (191 GET, 189 POST, 30 PUT, 31 DELETE, 5 PATCH)
 in 50 controller files that hold 51 classes, 64 interfaces under `GHCAA.Application/Interfaces`, 60 classes
 named `*Service` in `GHCAA.Infrastructure/Services`, the baseline and 44 later migrations under
 `GHCAA.Infrastructure/Data/Migrations/PgSql`, 123 web files with a component and 3,994 lines of `styles.scss`. The test
-suites hold 2,065 backend test methods with 499 case rows, 143 web spec files, 32 end-to-end and visual files, and
-84 mobile test files with 465 cases. Chapters 11 and 12 keep the 432 endpoints of 21 December 2026 where the
+suites hold 2,096 backend test methods with 510 case rows, 146 web spec files, 32 end-to-end and visual files, and
+85 mobile test files with 473 cases. Chapter 11 keeps the 432 endpoints of 21 December 2026 where the
 function-point sum uses them, with that date. `lint.py` compares the structure counts with the tree on every
 build. Re-take the rest before submission with the commands in `docs/PROJECT_MAP.md` and the test suites.
 

@@ -1,7 +1,8 @@
 #!/usr/bin/env python
 """Print the requirement catalogue and the SRS to A4 PDFs in docs/presentation.
 
-The catalogue is built from the tables of Appendix A of the book, sections A.1 to A.11, and references that only make sense inside the book (section signs, table and
+The catalogue is built from docs/book/supplement-requirements.md, the full form of the
+book's appendices. The traceability matrix is left out because the book prints it. References that only make sense inside the book (section signs, table and
 figure numbers, citation brackets) are rewritten or removed. The run stops if any are left,
 so a new reference in the appendix shows up here instead of reaching the printout.
 
@@ -45,6 +46,7 @@ td:first-child { white-space: nowrap; font-weight: 600; }
 tr.total td { border-top: 1pt solid #1B2430; font-weight: 600; }
 .qas table { font-size: 8pt; }
 .qas td:first-child { white-space: nowrap; }
+.supplement td:first-child { white-space: normal; }
 code { font-family: Consolas, monospace; font-size: 8.5pt; }
 hr { display: none; }
 """
@@ -72,7 +74,7 @@ PATTERNS = [
 LEFTOVER = re.compile(r"§|\bSections? \d+\.\d|\[\d+\]|Table \d|Figure \d|Appendix [A-Z]|Chapter \d|docs/|\.md\b|DC-\d|FR-\d{3}")
 CLAUSE = re.compile(r"Art\. [IVX]+ §[A-Z]+")
 
-REQUIREMENTS = ("docs", "book", "99-appendices.md")
+REQUIREMENTS = ("docs", "book", "supplement-requirements.md")
 PRIORITY = ("M", "S", "C")
 SOURCES = ("Source: D document analysis, with the constitution article cited where it applies; "
            "I interview; O observation; C competitor analysis; R dated stakeholder request.")
@@ -153,6 +155,18 @@ def requirement_groups(text):
     return fr, nfr, qas
 
 
+def supplement_sections(text):
+    """Return sections A.12 to A.16 and the data dictionary, which the book no longer prints."""
+    parts = [text[text.index("## A.12 "):text.index("# Appendix B")],
+             text[text.index("# Appendix C"):]]
+    text = clean("\n".join(parts)).replace("# Appendix C — ", "## ")
+    # The constraint table is in the book, so its numbers mean nothing in this printout.
+    text = re.sub(r",? \(?DC-\d+\)?", "", text)
+    lines = re.sub(r"^## A\.\d+ ", "## ", text, flags=re.M).splitlines()
+    body = md("\n".join(line for line in lines if line.strip() != "---"))
+    return ["<div class='supplement'>%s</div>" % body]
+
+
 def catalogue(text, today):
     fr, nfr, qas = requirement_groups(text)
     n_fr = sum(len(rows) for _, _, rows in fr)
@@ -185,6 +199,7 @@ def catalogue(text, today):
              md("Each scenario names a source, stimulus, artefact, environment, response and "
                 "response measure, so the requirement it tests can be checked."),
              "<div class='qas'>%s</div>" % table(qas[0][1], qas[0][2])]
+    body += supplement_sections(text)
 
     meta = ("%d functional requirements, %d non-functional requirements and %d quality-attribute "
             "scenarios. Printed %s." % (n_fr, n_nfr, n_qas, today))

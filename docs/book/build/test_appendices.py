@@ -57,10 +57,12 @@ class Appendices(unittest.TestCase):
         titles = pages.chapter_titles(self.dir.name, ["99-appendices.md"])
         self.assertEqual(titles, [("Appendices", "Appendix A — Requirement Tables")])
 
-    def test_appendix_pages_do_not_count_against_the_limit(self):
+    def test_front_and_appendix_pages_count_against_the_limit(self):
         out = io.StringIO()
-        counts = {"1": pages.PAGE_LIMIT, "Appendices": 14}
+        counts = {"Front": 1, "1": pages.PAGE_LIMIT - 15, "Appendices": 14}
         self.assertEqual(pages.report(counts, [], {}, out), 0)
+        counts["Front"] = 2
+        self.assertEqual(pages.report(counts, [], {}, io.StringIO()), 1)
         self.assertIn("14", out.getvalue())
 
     def test_matrix_is_read_from_appendix_b(self):

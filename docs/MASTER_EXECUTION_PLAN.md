@@ -20,7 +20,7 @@ IDs out of the active text (rule 9 in section 2).
 
 ## 1. Handover
 
-- **Date:** 2026-12-31. **Open:** 118 items (`python scripts/backlog_inventory.py`), held 12
+- **Date:** 2026-12-31. **Open:** 119 items (`python scripts/backlog_inventory.py`), held 12
   (`--state ONHOLD`).
 <!-- backlog-check: off -->
 - **Closed 2026-11-27 and committed:** S132 (84.103), S10 (84.92 backend; the item stays PARTIAL
@@ -199,7 +199,8 @@ summary text and link in sync with that card. Run top to bottom.
 | S58 | 84.97 | [Require termination reasons and show history](#s58) | M | API, web | | |
 | S59 | 84.67 | [Add mobile password change; owner decides on step-up](#s59) | M | mobile | | |
 | S60 | 34.D8 | [Repair the local admin role through the protected seeder](#s60) | M | local stack | | |
-| S61 | 84.65 | [Build the scholarship admin page](#s61) | M | web | | |
+| S137 | 84.110 | [Limit scholarship review to admins and appointed members](#s137) | L | API, migration | 9a | |
+| S61 | 84.65 | [Build the scholarship admin page](#s61) | M | web | | S137 |
 | S62 | 49.3.C | [Add account contact email and reset delivery](#s62) | L | API, web | 10 | |
 | S63 | 97.1 (backend) | [Add email-verification OTP endpoints](#s63) | M | API | | |
 | S64 | 97.1 (clients) | [Show and complete email verification in both clients](#s64) | M | web, mobile | | S63 |
@@ -1791,6 +1792,43 @@ the code does not have, or already has:
 - Done when: every walk step is recorded; 34.D8 closes or names the failed steps.
 - Stop and ask if: the fix needs a SQL change or a seeder code change.
 
+<a id="s137"></a>
+**S137 · 84.110 · L · migration 9a · security**
+- Goal: only an admin, or a member an admin appoints, can read and score scholarship applications
+  (owner, 2027-01-01).
+- Before you start: `grep -n "MemberOnly" GHCAA.API/Controllers/ScholarshipsController.cs` shows the
+  three review routes open to every member.
+- Read (only these): `ScholarshipsController.cs`; `IScholarshipService.cs`; `ScholarshipService.cs`;
+  `ScholarshipDtos.cs`; `Scholarship.cs`; `ScholarshipConfigurations.cs`; the scholarship part of
+  `docs/specs/009-campaigns-scholarships-archive/spec.md`.
+- Change (only these files): the files above except spec 009; `ApplicationDbContext.cs`; a new PgSql
+  migration `AddScholarshipReviewers` with its `.Designer.cs`;
+  `PgSqlApplicationDbContextModelSnapshot.cs`; `ScholarshipServiceTests.cs`;
+  `ScholarshipsControllerTests.cs`; `AuthorizationPolicyReflectionTests.cs`;
+  `docs/specs/015-payments-finance/spec.md`; the authorization catalog;
+  `docs/API_CONTRACT_REGISTRY.md`; `docs/TODO.md`; ledger row 9a.
+- Do not touch: the public and status routes; awards and disbursement; the clients (no screen calls
+  the review routes; S61 builds the admin page).
+- Steps:
+  1. `ScholarshipReviewer`: member, who appointed them and when, who removed them and when. One
+     current row per member. -> check: build.
+  2. Migration per rule 5. -> check: applies twice, rolls back; the snapshot's `LastMigrationId` names it.
+  3. Admin routes to appoint, list and remove, each change in the activity log. -> check: tests.
+  4. The three review routes check for an admin or a current reviewer on each request, so a removal
+     works at once and not at the next sign-in. -> check: tests.
+  5. Catalog, registry and spec 015. -> check: contract gate.
+- Contract: new `AdminOnly` routes `GET` and `POST api/scholarships/admin/reviewers` and
+  `DELETE api/scholarships/admin/reviewers/{memberId}`; the review routes answer 403 to anyone else.
+- Tests: `ScholarshipServiceTests.cs` :: `Reviewer_AppointedThenRemoved_LosesAccess`,
+  `RemoveReviewer_KeepsReviewsGiven`; `ScholarshipsControllerTests.cs` ::
+  `ReviewRoutes_PlainMember_Return403`, `ReviewRoutes_AppointedReviewer_AreAllowed`,
+  `ReviewRoutes_Admin_AreAllowed`.
+- Run: `dotnet test GHCAA.Tests/GHCAA.Tests.csproj --filter "FullyQualifiedName~Scholarship|FullyQualifiedName~AuthorizationPolicy"`,
+  then `python scripts/ci-local.py --only backend` and `--only contract`.
+- Done when: tests pass; both reviewers have read the diff; ledger row 9a has its timestamp; 84.110 DONE.
+- Stop and ask if: an admin with no member record has to score. A review is stored against a member,
+  so the default is that such an admin can read but not score.
+
 <a id="s61"></a>
 **S61 · 84.65 · M**
 - Goal: an admin manages scholarships on a web `admin/scholarships` page using the existing routes.
@@ -1816,7 +1854,7 @@ the code does not have, or already has:
   an award after confirm.
 - Run: `cd GHCAA.Web; npm run type-check; npm run test:unit -- src/app/admin/scholarships`.
 - Done when: tests pass; browser check done; 84.65 DONE, or PARTIAL naming edit and close.
-- Stop and ask if: the review queue (MemberOnly) is wanted on this admin page.
+- Stop and ask if: the review queue or the reviewer list (S137) is wanted on this admin page.
 
 <a id="s62"></a>
 **S62 · 49.3.C · L · migration 10**
@@ -4104,6 +4142,7 @@ One at a time, in this order. Each takes a timestamp later than the row above.
 | 7 | `AddMeetings` | S34 | |
 | 8 | `AddMemberLocation` | S43 | |
 | 9 | `AddEndReasonsAndElectionKind` | S45 | |
+| 9a | `AddScholarshipReviewers` | S137 | |
 | 10 | `AddUserContactEmail` | S62 | |
 | 11 | `AddMentorOptIn` | S65 | |
 | 12 | `AddEventFeedback` | S67 | |
@@ -4444,14 +4483,12 @@ brief asks for it.
 | 2026-12-27 | 88.5 backend (S17), PARTIAL | `POST api/admin/members/import/preview` returns columns, rows and cell errors and writes nothing. Preview and import share one check, and import now refuses the whole file (400 `{ errors }`) when any row or payment has an error; before, it saved the good rows. `MemberImport` tests 49 of 49, backend tests 2406 passed and 1 skipped, contract 4 of 4 after adding the route to the swagger snapshot. ci-local backend 6 of 7: format-verify fails on CRLF line endings in 56 working-copy files, none of them changed here. Diff reviewed inline, no reviewer agent. Web still shows a generic message for the 400 until S18 | `MemberImportController.cs`, `IMemberImportService.cs`, `MemberImportService.cs`, `MemberImportDtos.cs`, import and authorization tests, `swagger.json`, authorization catalog, `docs/API_CONTRACT_REGISTRY.md`, `docs/TODO.md`, this file |
 | 2026-12-30 | 88.5 grid (S18), DONE | New `DataGridComponent` in `common/data-grid` marks each invalid cell and allows editing. The member import modal previews the file, rechecks after each edit, keeps Import disabled while errors remain and sends the edited rows as a csv. Web: type-check, 1250 of 1250 unit tests and build pass (Node 26 needs `NODE_OPTIONS=--no-experimental-webstorage`); the npm audit step fails on 30 advisories in existing packages. Browser check in light and dark with two bad cells, using stubbed API responses. | `common/data-grid/`, `member-import-modal`, `admin.service.ts`, `app.constants.ts` |
 | 2026-12-30 | 37.1p backend (S29), PARTIAL | A seat with one accepted nomination is elected unopposed and left off the ballot; an election with no contested seat is declared by two people; paper ballot counts are entered, approved by someone else and printed on the closing form. A code and security review found three faults, fixed with tests: every seat unopposed left the election stuck, paper counts could change after the count, and an uncontested declare ignored reopened nominations. `ci-local.py` backend (2436 passed, 1 skipped) and contract pass, run with a temporary .NET 9 SDK. The election walkthrough was updated and not run. Screens wait for S32 and S33. | `ElectionService.cs`, `ElectionsController.cs`, `AdminElectionsController.cs`, `ElectionApprovalService.cs`, `ElectionDocumentService.cs`, `docs/API_CONTRACT_REGISTRY.md` |
-<<<<<<< HEAD
-| 2026-12-31 | Book cut (H05 to H08), DONE | The book is one 11pt Word file with a PDF saved from it, 75 pages from Chapter 1 to the References. The requirement catalogue, the traceability matrix, the data dictionary and the long tables are appendices. Closed 63.18, 64.8, 67.2, 67.4, 67.5, 67.7, 67.10 and 84.35. 63.34 closed the same day by the owner, and 98.34 left the on-hold list | `docs/book/`, `docs/book/build/`, `docs/DOCUMENTATION_BOOK_OUTLINE.md` |
+| 2026-12-31 | Book cut (H05 to H08), DONE | The book is one 11pt Word file with a PDF saved from it, 70 to 75 pages for the whole file, front pages and appendices included (owner, 2026-12-31), with margins of 1.10 inch left and 0.65 inch elsewhere. Short requirement tables and the traceability matrix are appendices. The full catalogue and the data dictionary are in `docs/book/supplement-requirements.md`. Closed 63.18, 64.8, 67.2, 67.4, 67.5, 67.7, 67.10 and 84.35. 63.34 closed the same day by the owner, and 98.34 left the on-hold list | `docs/book/`, `docs/book/build/`, `docs/DOCUMENTATION_BOOK_OUTLINE.md` |
 | 2026-12-31 | 84.96 (H03), DONE | The book now says the platform runs the ballot mechanics the Commission directs, and authority over conduct and result stays with the Commission. Changed in chapters 1, 2, 3, 8 and 12 and in Figure 5.4. The Word export now stops when a diagram was not drawn. Strict build clean; 75 Word pages | `docs/book/`, `docs/book/build/export_docx.py` |
-=======
 | 2026-12-31 | 37.14f backend (S30), PARTIAL | `PurgeBallotData` is a two-person request on an election declared more than ten years ago (SuperAdmin approves only when no approver is live). The purge writes `ElectionPurgeRecord` and deletes ballots, votes, receipts, approvals and audit entries in one transaction; results, documents and the board read the record afterwards. Code and security review fixes: documents print from the record, user delete is blocked by every election key to a user, and a destroyed key cannot be recorded after a purge. Backend 2458 passed, 1 skipped (Debug), format clean. Contract compared by hand: the `ci-local.py` swagger step looks for `net11` output, the build writes `net11.0`. Follow-up on the owner's answers: the second approver cannot be tied to the requester by appointment, purge is checked against the Approve permission, the audit chain continues after a purge, and migration `20261231100000_UniqueElectionPurgeRecord` makes the purge record unique per election | election services, DTOs, controllers, `UserService.cs`, their tests, `docs/API_CONTRACT_REGISTRY.md`, the security document, `docs/TODO.md`, this file |
->>>>>>> a4ee7f4f9ea4d3778fe3c27dcc7e08e205cd34fb
-<!-- backlog-check: on -->
 | 2026-12-31 | 37.1p, 37.12y, 37.14a web screens (S31), PARTIAL | Per-election limit fields, key holder choice and copy confirm, readiness `KeyCopies` item, polling extension request and paper count entry and approval on the web. GET key-copies now gives an official without `SetBallotKey` only their own row (owner approved). Code review pass done and its web findings fixed. `verify-election.py --only web` 2/2, `ci-local.py --only web` 4/4. The election walkthrough passed later the same day (200 steps, no findings) on a throwaway PostgreSQL, after fixes to `local-election.py` (key holders, candidate consent, purge order, sender address). The light and dark browser check was not run. Mobile gaps found were fixed early from S33: form details keep the limits, `KeyCopies` has a label, the admin picks key holders when setting a key and a holder confirms their copy. `flutter analyze` clean, 458 tests pass without goldens; not tried on a device. | `election.models.ts`, `elections.service.ts`, `admin-elections`, `election-form-records`, `election-limit-fields/`, `officials-dashboard` and its `key-copies/`, `polling-extension/`, `paper-count/`, `ElectionsController.cs`, `ElectionService.cs`, `election.walkthrough.ts`, `verify-election.py` |
+| 2027-01-01 | 84.110 (owner answer) | Scholarship applications are reviewed by an admin or a member an admin appoints. The gate G-REVW is cleared and session S137 is written, not built. |
+<!-- backlog-check: on -->
 
 ## 13. History
 

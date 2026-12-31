@@ -72,6 +72,19 @@ public class ScholarshipReview
     public Member? ReviewerMember { get; set; }
 }
 
+// A member an admin appointed to score applications. A removal closes the row, so past terms stay on record.
+public class ScholarshipReviewer
+{
+    public int Id { get; set; }
+    public int MemberId { get; set; }
+    // The two user ids carry no foreign key: a key would stop UserService.DeleteSystemAdminAsync deleting the account.
+    public int AppointedByUserId { get; set; }
+    public DateTime AppointedAt { get; set; } = DateTime.UtcNow;
+    public int? RemovedByUserId { get; set; }
+    public DateTime? RemovedAt { get; set; }
+    public Member? Member { get; set; }
+}
+
 public class ScholarshipAward
 {
     public int Id { get; set; }

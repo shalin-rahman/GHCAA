@@ -9,8 +9,14 @@ namespace GHCAA.Infrastructure.Services;
 
 public sealed class ScholarshipService : IScholarshipService
 {
+    private const string AlreadyReviewer = "This member is already a scholarship reviewer.";
     private readonly ApplicationDbContext _db;
-    public ScholarshipService(ApplicationDbContext db) => _db = db;
+    private readonly IActivityService _activity;
+    public ScholarshipService(ApplicationDbContext db, IActivityService activity)
+    {
+        _db = db;
+        _activity = activity;
+    }
 
     public async Task<IEnumerable<ScholarshipFundDto>> GetPublicFundsAsync(CancellationToken cancellationToken = default)
         => (await _db.ScholarshipFunds.Where(x => x.IsActive).OrderBy(x => x.Name).ToListAsync(cancellationToken)).Select(MapFund);
@@ -91,6 +97,54 @@ public sealed class ScholarshipService : IScholarshipService
         if (app.Status == Enums.ScholarshipApplicationStatus.Submitted) app.Status = Enums.ScholarshipApplicationStatus.UnderReview;
         await _db.SaveChangesAsync(cancellationToken);
         return MapReview(app);
+    }
+
+    public async Task<bool> IsReviewerAsync(int memberId, CancellationToken cancellationToken = default) =>
+        await _db.ScholarshipReviewers.AnyAsync(x => x.MemberId == memberId && x.RemovedAt == null
+            && !x.Member!.IsArchived && x.Member.Status == Enums.MembershipStatus.Active, cancellationToken);
+
+    public async Task<IEnumerable<ScholarshipReviewerDto>> GetReviewersAsync(CancellationToken cancellationToken = default) =>
+        // An archived reviewer must still be listed, or an admin could not remove them.
+        await _db.ScholarshipReviewers.IgnoreQueryFilters().AsNoTracking().Where(x => x.RemovedAt == null)
+            .OrderBy(x => x.Member!.FullName).ThenBy(x => x.MemberId)
+            .Select(x => new ScholarshipReviewerDto
+            {
+                MemberId = x.MemberId,
+                FullName = x.Member!.FullName,
+                MembershipNumber = x.Member.MembershipNumber,
+                AppointedAt = x.AppointedAt,
+                CanReview = !x.Member.IsArchived && x.Member.Status == Enums.MembershipStatus.Active
+            }).ToListAsync(cancellationToken);
+
+    public async Task<ScholarshipReviewerDto> AppointReviewerAsync(int memberId, int adminId, CancellationToken cancellationToken = default)
+    {
+        var member = await _db.Members.AsNoTracking().FirstOrDefaultAsync(x => x.Id == memberId, cancellationToken) ?? throw new KeyNotFoundException("Member not found.");
+        if (member.Status != Enums.MembershipStatus.Active) throw new InvalidOperationException("Only an active member can be appointed as a reviewer.");
+        if (await _db.ScholarshipReviewers.AnyAsync(x => x.MemberId == memberId && x.RemovedAt == null, cancellationToken)) throw new InvalidOperationException(AlreadyReviewer);
+
+        await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
+        var reviewer = new ScholarshipReviewer { MemberId = memberId, AppointedByUserId = adminId };
+        _db.ScholarshipReviewers.Add(reviewer);
+        try { await _db.SaveChangesAsync(cancellationToken); }
+        catch (DbUpdateException ex) when (DbErrors.IsUniqueViolation(ex))
+        {
+            // Another admin appointed the same member first.
+            _db.Entry(reviewer).State = EntityState.Detached;
+            throw new InvalidOperationException(AlreadyReviewer);
+        }
+        await _activity.LogActivityAsync(memberId, Constants.Scholarships.AuditTypes.ReviewerAppointed, "Appointed as a scholarship reviewer.", adminId, cancellationToken: cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return new ScholarshipReviewerDto { MemberId = memberId, FullName = member.FullName, MembershipNumber = member.MembershipNumber, AppointedAt = reviewer.AppointedAt, CanReview = true };
+    }
+
+    public async Task RemoveReviewerAsync(int memberId, int adminId, CancellationToken cancellationToken = default)
+    {
+        await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
+        var removed = await _db.ScholarshipReviewers.Where(x => x.MemberId == memberId && x.RemovedAt == null)
+            .ExecuteUpdateAsync(set => set.SetProperty(x => x.RemovedAt, DateTime.UtcNow).SetProperty(x => x.RemovedByUserId, adminId), cancellationToken);
+        if (removed == 0) throw new KeyNotFoundException("This member is not a scholarship reviewer.");
+        await _activity.LogActivityAsync(memberId, Constants.Scholarships.AuditTypes.ReviewerRemoved, "Removed as a scholarship reviewer.", adminId, cancellationToken: cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
     }
 
     public async Task<ScholarshipFundDto> CreateFundAsync(CreateScholarshipFundDto dto, CancellationToken cancellationToken = default)

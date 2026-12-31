@@ -74,7 +74,7 @@ class HtmlTests(unittest.TestCase):
 
     def test_every_front_section_is_wrapped_and_closed_before_the_body(self):
         out = html()
-        self.assertEqual(out.count('<section class="front"'), 2)
+        self.assertEqual(out.count('<section class="front'), 2)
         self.assertEqual(out.count("<section"), out.count("</section>"))
         self.assertLess(out.rindex("</section>"), out.index("PART I"))
 
@@ -123,7 +123,6 @@ class WordTests(unittest.TestCase):
         heads = [p for p in self.doc.paragraphs if p.text in ("Signature Page", "Abstract")]
         self.assertEqual(len(heads), 2)
         self.assertTrue(all(run.font.all_caps for p in heads for run in p.runs))
-        # The section break already starts the first one on a new page.
         self.assertTrue(heads[1].paragraph_format.page_break_before)
 
 

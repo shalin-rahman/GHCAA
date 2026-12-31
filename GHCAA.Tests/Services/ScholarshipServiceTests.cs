@@ -10,7 +10,7 @@ namespace GHCAA.Tests.Services;
 [TestFixture]
 public class ScholarshipServiceTests : TestBase
 {
-    private ScholarshipService NewService() => new(_context);
+    private ScholarshipService NewService() => new(_context, NewActivity());
 
     private async Task<ScholarshipCall> SeedOpenCallAsync()
     {
@@ -247,5 +247,128 @@ public class ScholarshipServiceTests : TestBase
 
         await FluentActions.Awaiting(() => NewService().CreateCallAsync(dto))
             .Should().ThrowAsync<InvalidRequestException>();
+    }
+
+    private async Task<(Member Member, int AdminId)> SeedMemberAndAdminAsync()
+    {
+        var member = await CreateAndSaveTestMemberAsync();
+        return (member, (await CreateAndSaveTestUserAsync(member.Id, "scholarship.admin")).Id);
+    }
+
+    private Task<List<ActivityLog>> ReviewerLogsAsync() => _context.ActivityLogs.AsNoTracking()
+        .Where(x => x.ActivityType == Constants.Scholarships.AuditTypes.ReviewerAppointed || x.ActivityType == Constants.Scholarships.AuditTypes.ReviewerRemoved)
+        .OrderBy(x => x.Id).ToListAsync();
+
+    [Test, Category("FR-059")]
+    public async Task Reviewer_AppointedThenRemoved_LosesAccess()
+    {
+        var (member, adminId) = await SeedMemberAndAdminAsync();
+        var service = NewService();
+        (await service.IsReviewerAsync(member.Id)).Should().BeFalse();
+
+        await service.AppointReviewerAsync(member.Id, adminId);
+        (await service.IsReviewerAsync(member.Id)).Should().BeTrue();
+
+        await service.RemoveReviewerAsync(member.Id, adminId);
+        (await service.IsReviewerAsync(member.Id)).Should().BeFalse();
+        (await service.GetReviewersAsync()).Should().BeEmpty();
+
+        var row = await _context.ScholarshipReviewers.AsNoTracking().SingleAsync();
+        row.AppointedByUserId.Should().Be(adminId);
+        row.RemovedByUserId.Should().Be(adminId);
+        row.RemovedAt.Should().NotBeNull();
+        var logs = await ReviewerLogsAsync();
+        logs.Select(x => x.ActivityType).Should().Equal(Constants.Scholarships.AuditTypes.ReviewerAppointed, Constants.Scholarships.AuditTypes.ReviewerRemoved);
+        logs.Should().OnlyContain(x => x.MemberId == member.Id && x.ActorId == adminId);
+    }
+
+    [Test]
+    public async Task RemoveReviewer_KeepsReviewsGiven()
+    {
+        var award = await SeedAwardAsync(Enums.DisbursementStatus.Approved);
+        var (member, adminId) = await SeedMemberAndAdminAsync();
+        var service = NewService();
+        await service.AppointReviewerAsync(member.Id, adminId);
+        await service.SubmitReviewAsync(award.ScholarshipApplicationId, member.Id, new SubmitScholarshipReviewDto { NeedScore = 80, MeritScore = 70 });
+
+        await service.RemoveReviewerAsync(member.Id, adminId);
+
+        var review = await _context.ScholarshipReviews.AsNoTracking().SingleAsync();
+        review.ReviewerMemberId.Should().Be(member.Id);
+        review.NeedScore.Should().Be(80);
+    }
+
+    [Test]
+    public async Task AppointReviewer_AfterRemoval_StartsANewRow()
+    {
+        var (member, adminId) = await SeedMemberAndAdminAsync();
+        var service = NewService();
+        await service.AppointReviewerAsync(member.Id, adminId);
+        await service.RemoveReviewerAsync(member.Id, adminId);
+
+        await service.AppointReviewerAsync(member.Id, adminId);
+
+        (await service.IsReviewerAsync(member.Id)).Should().BeTrue();
+        (await _context.ScholarshipReviewers.CountAsync()).Should().Be(2);
+    }
+
+    [Test]
+    public async Task AppointReviewer_Twice_IsRefusedAndLogsOnce()
+    {
+        var (member, adminId) = await SeedMemberAndAdminAsync();
+        var service = NewService();
+        await service.AppointReviewerAsync(member.Id, adminId);
+
+        await FluentActions.Awaiting(() => service.AppointReviewerAsync(member.Id, adminId)).Should().ThrowAsync<InvalidOperationException>();
+
+        (await _context.ScholarshipReviewers.CountAsync()).Should().Be(1);
+        (await ReviewerLogsAsync()).Should().ContainSingle();
+        _context.ChangeTracker.Entries<ScholarshipReviewer>().Should().NotContain(x => x.State == EntityState.Added);
+    }
+
+    [Test]
+    public async Task AppointReviewer_UnknownMember_IsNotFound()
+    {
+        await FluentActions.Awaiting(() => NewService().AppointReviewerAsync(999999, 1)).Should().ThrowAsync<KeyNotFoundException>();
+    }
+
+    [Test]
+    public async Task AppointReviewer_MemberNotActive_IsRefused()
+    {
+        var (member, adminId) = await SeedMemberAndAdminAsync();
+        member.Status = Enums.MembershipStatus.InactivePayment;
+        await _context.SaveChangesAsync();
+
+        await FluentActions.Awaiting(() => NewService().AppointReviewerAsync(member.Id, adminId)).Should().ThrowAsync<InvalidOperationException>();
+    }
+
+    [Test]
+    public async Task RemoveReviewer_NotAReviewer_IsNotFoundAndLogsNothing()
+    {
+        var (member, adminId) = await SeedMemberAndAdminAsync();
+
+        await FluentActions.Awaiting(() => NewService().RemoveReviewerAsync(member.Id, adminId)).Should().ThrowAsync<KeyNotFoundException>();
+
+        (await ReviewerLogsAsync()).Should().BeEmpty();
+    }
+
+    [TestCase(true, Enums.MembershipStatus.Active)]
+    [TestCase(false, Enums.MembershipStatus.InactivePayment)]
+    public async Task Reviewer_WhoIsNoLongerAnActiveMember_LosesAccessButCanBeRemoved(bool archived, Enums.MembershipStatus status)
+    {
+        var (member, adminId) = await SeedMemberAndAdminAsync();
+        var service = NewService();
+        await service.AppointReviewerAsync(member.Id, adminId);
+        member.IsArchived = archived;
+        member.Status = status;
+        await _context.SaveChangesAsync();
+        DetachAll();
+
+        (await service.IsReviewerAsync(member.Id)).Should().BeFalse();
+        var listed = (await service.GetReviewersAsync()).Should().ContainSingle().Subject;
+        listed.FullName.Should().Be(member.FullName);
+        listed.CanReview.Should().BeFalse();
+        await service.RemoveReviewerAsync(member.Id, adminId);
+        (await service.GetReviewersAsync()).Should().BeEmpty();
     }
 }

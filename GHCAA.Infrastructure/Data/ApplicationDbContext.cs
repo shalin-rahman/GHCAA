@@ -313,6 +313,7 @@ namespace GHCAA.Infrastructure.Data
         public DbSet<ScholarshipApplication> ScholarshipApplications { get; set; } = null!;
         public DbSet<ScholarshipDocument> ScholarshipDocuments { get; set; } = null!;
         public DbSet<ScholarshipReview> ScholarshipReviews { get; set; } = null!;
+        public DbSet<ScholarshipReviewer> ScholarshipReviewers { get; set; } = null!;
         public DbSet<ScholarshipAward> ScholarshipAwards { get; set; } = null!;
 
         // Forum Module

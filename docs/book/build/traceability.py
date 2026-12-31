@@ -46,32 +46,32 @@ CLIENT_TESTS = [
     (os.path.join(REPO, "GHCAA.Mobile", "test"), "_test.dart"),
 ]
 
-# (requirement, DC/clause, use case, design element, artefact). Appendix B is a
+# (requirement, DC/clause, Figure 3.2 package, design element, artefact). Appendix B is a
 # representative extract, so this list matches it rather than every tagged requirement.
 ROWS = [
-    ("FR-01", "—", "UC-01", "Registration sequence, §5.4",
+    ("FR-01", "—", "P1", "Registration flow, §5.3",
      "Registration endpoint and application service"),
-    ("FR-02", "DC-08", "UC-01, UC-02", "Membership state machine, §5.4",
+    ("FR-02", "DC-08", "P1", "Membership state machine, §5.4",
      "Membership status transitions"),
-    ("FR-03", "—", "UC-04 (profile)", "Masking projection, §8.9",
+    ("FR-03", "—", "P1", "Masking projection, §8.9",
      "Field-visibility model and directory projection"),
-    ("FR-19", "DC-14", "UC-02", "Approval flow, §5.4",
+    ("FR-19", "DC-14", "P1", "Approval flow, §5.3",
      "Obligation raising on approval"),
-    ("FR-21", "DC-14", "UC-04", "Ledger model, §5.4",
+    ("FR-21", "DC-14", "P4", "Ledger model, §6.5",
      "Payment and verification records"),
-    ("FR-25", "DC-14", "UC-04", "Append-only rule, §5.5",
+    ("FR-25", "DC-14", "P4", "Append-only rule, §5.5",
      "Receipt generation; reversal entry"),
-    ("FR-32", "DC-16", "UC-07", "Version resolution, §5.5",
+    ("FR-32", "DC-16", "P6", "Version resolution, §5.5",
      "Always-current reader"),
-    ("FR-33", "DC-16", "UC-07", "Supersede-not-delete rule, §5.5",
+    ("FR-33", "DC-16", "P6", "Supersede-not-delete rule, §5.5",
      "Version synchronisation at start-up"),
-    ("FR-36", "DC-03", "UC-09", "Eligibility rule, §5.5",
+    ("FR-36", "DC-03", "P6", "Eligibility rule, §5.5",
      "Voting eligibility guard"),
-    ("FR-37", "DC-13", "UC-08, UC-09", "Threshold reporting, §5.5",
+    ("FR-37", "DC-13", "P6", "Threshold reporting, §5.5",
      "Count and threshold report"),
-    ("FR-44", "DC-14", "UC-02, UC-04", "Archival deletion, §6.5",
+    ("FR-44", "DC-14", "P4", "Archival deletion, §8.10",
      "Global filter on archived records"),
-    ("NFR-S5", "DC-07", "UC-02", "Session invalidation, §8.3",
+    ("NFR-S5", "DC-07", "P2", "Session invalidation, §8.3",
      "Security-stamp check per request"),
 ]
 
@@ -225,7 +225,7 @@ def generate():
 
 
 def print_table(rows, markdown):
-    headers = ("Req", "DC / clause", "Use case", "Design element (Ch. 5–6)",
+    headers = ("Req", "DC / clause", "Package", "Design element (Ch. 5–8)",
                "Implementation artefact (Ch. 7)", "Test (Ch. 9)")
     if markdown:
         print("| " + " | ".join(headers) + " |")

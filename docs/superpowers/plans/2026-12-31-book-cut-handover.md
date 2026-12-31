@@ -6,10 +6,19 @@ and layout decisions in `2026-12-30-book-counts-review-and-sizes.md`; that plan'
 
 ## Goal
 
-One 11pt book as a Word file and a PDF saved from Word, 70 to 75 pages from Chapter 1 to the References,
-every chapter checked against the code and the latest plans.
+One 11pt book as a Word file and a PDF saved from Word, 70 to 75 pages for the whole file, front pages and
+appendices included, every chapter checked against the code and the latest plans.
 
 ## Owner's decisions (they govern)
+
+Latest, 31 December 2026 (these win over the lists below):
+
+- The limit of 70 to 75 pages covers the whole Word file: front pages, chapters, references and appendices.
+- Margins are 1.10 inch on the left and 0.65 inch at the top, right and bottom. Type stays 11pt and spacing 1.15.
+- To reach the limit, some tables, figures and pages were dropped. They were listed for the owner. The book before
+  this cut, 104 pages, is in `2026-12-31-book-cut-tools/book-104-pages.zip` with its sources.
+- Full requirement tables, use cases, acceptance criteria, specification defects and the data dictionary are in
+  `docs/book/supplement-requirements.md`, printed as `docs/presentation/GHCAA-FR-NFR-List.pdf`.
 
 30 and 31 December 2026:
 
@@ -245,7 +254,8 @@ and `pages.py` (word counts, run in `docs/book`), `drift.py` (count mismatches),
 - The outline's 276, 49 and 898 stay as dated inputs to its page estimate.
 - Contents in one column, abbreviations in two. If wrong, one CSS line.
 - Chapter 4 is "Methodology", 12 "Results", 13 "Conclusion"; the others keep their names. If wrong, three titles.
-- Declaration, Abbreviations, Glossary, Contributions and Ethics stay though the sample lacks them. Keywords
+- Declaration and Abbreviations stay though the sample lacks them. The Glossary is gone, Contributions are in
+  Section 1.9 and Ethics in Sections 4.8 and 8.9 (second cut, 31 December 2026). Keywords
   sits under the Abstract. The List of Listings is gone.
 - Page numbers are stamped on the Chrome PDF with PyMuPDF.
 - The Signature Page has no Examiner line and no certifying sentence. If the department wants them, add a paragraph.
@@ -271,5 +281,5 @@ and `pages.py` (word counts, run in `docs/book`), `drift.py` (count mismatches),
    the Commission".
 2. **Answered and applied 2026-12-31. Claims the code contradicted**, the unmet NFRs, the features with no FR and
    the Table 2.1 total. The findings file lists them. The daily part of NFR-R2 waits for a scheduled backup.
-3. **Answered 2026-12-31: the department has accepted all of it.** Does the department accept the appendix outside the page count, the extra front pages, A4 instead of the
+3. **Answered 2026-12-31: the department has accepted all of it.** That answer covered the appendix outside the page count; the owner has since put it inside. Does the department accept the appendix outside the page count, the extra front pages, A4 instead of the
    sample's Letter, 11pt instead of 12pt, and no 1.5 inch binding margin?

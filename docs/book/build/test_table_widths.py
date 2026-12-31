@@ -8,7 +8,7 @@ import export_docx as ex
 
 def test_widths_fill_the_page():
     rows = [["Name", "Text"], ["A", "some words " * 20]]
-    assert abs(sum(ex.column_widths(rows, 2)) - 180.0) < 0.5
+    assert abs(sum(ex.column_widths(rows, 2)) - ex.TEXT_MM) < 0.5
 
 
 def test_long_text_gets_the_room():
@@ -112,11 +112,11 @@ def test_a_short_column_gives_its_spare_room_to_the_text():
     rows = [["ID", "Requirement", "Priority"]] + [["FR-01", "a target to meet " * n, "Must"] for n in (3, 12)]
     widths = ex.column_widths(rows, 3)
     assert widths[2] < ex.text_width("Priority", True) + ex.CELL_PAD + 2
-    assert abs(sum(widths) - 180.0) < 0.5
+    assert abs(sum(widths) - ex.TEXT_MM) < 0.5
 
 
 def test_a_first_column_that_fits_one_line_is_no_wider_than_its_text():
     rows = [["Term", "Yes"], ["EF Core", "No"]]
     widths = ex.column_widths(rows, 2)
     assert widths[0] < ex.text_width("EF Core") + ex.CELL_PAD + 2
-    assert abs(sum(widths) - 180.0) < 0.5
+    assert abs(sum(widths) - ex.TEXT_MM) < 0.5

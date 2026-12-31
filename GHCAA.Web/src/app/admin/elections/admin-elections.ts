@@ -22,13 +22,9 @@ import { SearchBarComponent } from '../../common/search-bar/search-bar.component
 import { PageHeaderComponent } from '../../common/page-header/page-header.component';
 import { AuthService } from '../../core/services/auth.service';
 import { AdminService } from '../../core/services/admin.service';
-<<<<<<< HEAD
-import { formatPeriodRange, toDisplayDate, utcToLocal } from '../../core/utils/date.util';
-=======
 import { OrgConfigService } from '../../core/services/org-config.service';
 import { ElectionLimitFields } from './election-limit-fields/election-limit-fields';
-import { formatPeriodRange } from '../../core/utils/date.util';
->>>>>>> a4ee7f4f9ea4d3778fe3c27dcc7e08e205cd34fb
+import { formatPeriodRange, toDisplayDate, utcToLocal } from '../../core/utils/date.util';
 import { ElectionOfficials } from './election-officials/election-officials';
 import { ElectionRulesUnlock } from './election-rules-unlock/election-rules-unlock';
 import { ElectionFormRecords } from './election-form-records/election-form-records';

@@ -765,6 +765,15 @@ namespace GHCAA.Domain
             }
         }
 
+        public static class Scholarships
+        {
+            public static class AuditTypes
+            {
+                public const string ReviewerAppointed = "ScholarshipReviewerAppointed";
+                public const string ReviewerRemoved = "ScholarshipReviewerRemoved";
+            }
+        }
+
         // 84.45: machine-readable codes on ProblemDetails.Extensions["code"], for clients that need
         // to branch on the failure rather than just show its text. Only failures a client actually
         // reacts to get a code — everything else stays a plain Problem(detail:, statusCode:).

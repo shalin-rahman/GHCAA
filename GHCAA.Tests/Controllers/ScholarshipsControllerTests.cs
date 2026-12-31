@@ -98,11 +98,110 @@ namespace GHCAA.Tests.Controllers
             Assert.That((result as ObjectResult)?.StatusCode, Is.EqualTo(409));
         }
 
+        private async Task<IActionResult[]> CallReviewRoutesAsync() =>
+        [
+            await _controller.ReviewQueue(CancellationToken.None),
+            await _controller.ReviewApplication(2, CancellationToken.None),
+            await _controller.SubmitReview(2, new SubmitScholarshipReviewDto(), CancellationToken.None)
+        ];
+
+        private void SetupReviewAnswers()
+        {
+            _service.Setup(s => s.GetApplicationForReviewAsync(2, It.IsAny<CancellationToken>())).ReturnsAsync(new ScholarshipReviewDto());
+            _service.Setup(s => s.SubmitReviewAsync(2, 100, It.IsAny<SubmitScholarshipReviewDto>(), It.IsAny<CancellationToken>())).ReturnsAsync(new ScholarshipReviewDto());
+        }
+
+        [Test, Category("FR-059")]
+        public async Task ReviewRoutes_PlainMember_Return403()
+        {
+            SetupReviewAnswers();
+
+            var results = await CallReviewRoutesAsync();
+
+            Assert.That(results, Is.All.InstanceOf<ForbidResult>());
+            _service.Verify(s => s.GetReviewQueueAsync(It.IsAny<CancellationToken>()), Times.Never);
+            _service.Verify(s => s.SubmitReviewAsync(It.IsAny<int>(), It.IsAny<int>(), It.IsAny<SubmitScholarshipReviewDto>(), It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        [Test, Category("FR-059")]
+        public async Task ReviewRoutes_AppointedReviewer_AreAllowed()
+        {
+            SetupReviewAnswers();
+            _service.Setup(s => s.IsReviewerAsync(100, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+
+            Assert.That(await CallReviewRoutesAsync(), Is.All.InstanceOf<OkObjectResult>());
+
+            // Removed between two requests on the same sign-in.
+            _service.Setup(s => s.IsReviewerAsync(100, It.IsAny<CancellationToken>())).ReturnsAsync(false);
+            Assert.That(await CallReviewRoutesAsync(), Is.All.InstanceOf<ForbidResult>());
+        }
+
+        [TestCase(Constants.Roles.Admin)]
+        [TestCase(Constants.Roles.SuperAdmin)]
+        [Category("FR-059")]
+        public async Task ReviewRoutes_Admin_AreAllowed(string role)
+        {
+            SetupReviewAnswers();
+            SetUserContext(_controller, memberId: 100, role: role, userId: 1);
+
+            Assert.That(await CallReviewRoutesAsync(), Is.All.InstanceOf<OkObjectResult>());
+        }
+
+        [Test]
+        public async Task ReviewRoutes_AdminWithoutMemberRecord_CanReadButNotScore()
+        {
+            SetupReviewAnswers();
+            SetUserContext(_controller, memberId: null, role: Constants.Roles.Admin, userId: 1);
+
+            var results = await CallReviewRoutesAsync();
+
+            Assert.That(results[0], Is.InstanceOf<OkObjectResult>());
+            Assert.That(results[1], Is.InstanceOf<OkObjectResult>());
+            Assert.That(results[2], Is.InstanceOf<UnauthorizedResult>());
+        }
+
+        [TestCase(typeof(KeyNotFoundException), 404)]
+        [TestCase(typeof(InvalidOperationException), 409)]
+        public async Task AppointReviewer_Refusals_MapToTheirStatus(Type error, int status)
+        {
+            SetUserContext(_controller, memberId: null, role: Constants.Roles.Admin, userId: 5);
+            _service.Setup(s => s.AppointReviewerAsync(7, 5, It.IsAny<CancellationToken>())).ThrowsAsync((Exception)Activator.CreateInstance(error, "refused")!);
+
+            var result = await _controller.AppointReviewer(new AppointScholarshipReviewerDto { MemberId = 7 }, CancellationToken.None);
+
+            Assert.That((result as ObjectResult)?.StatusCode, Is.EqualTo(status));
+        }
+
+        [Test]
+        public async Task RemoveReviewer_PassesTheSignedInAdmin()
+        {
+            SetUserContext(_controller, memberId: null, role: Constants.Roles.Admin, userId: 5);
+
+            var result = await _controller.RemoveReviewer(7, CancellationToken.None);
+
+            Assert.That(result, Is.InstanceOf<NoContentResult>());
+            _service.Verify(s => s.RemoveReviewerAsync(7, 5, It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        [Test]
+        public async Task RemoveReviewer_NotAReviewer_Returns404()
+        {
+            SetUserContext(_controller, memberId: null, role: Constants.Roles.Admin, userId: 5);
+            _service.Setup(s => s.RemoveReviewerAsync(7, 5, It.IsAny<CancellationToken>())).ThrowsAsync(new KeyNotFoundException("none"));
+
+            var result = await _controller.RemoveReviewer(7, CancellationToken.None);
+
+            Assert.That((result as ObjectResult)?.StatusCode, Is.EqualTo(404));
+        }
+
         [TestCase(nameof(ScholarshipsController.AdminApplications))]
         [TestCase(nameof(ScholarshipsController.CreateFund))]
         [TestCase(nameof(ScholarshipsController.CreateCall))]
         [TestCase(nameof(ScholarshipsController.CreateAward))]
         [TestCase(nameof(ScholarshipsController.Disburse))]
+        [TestCase(nameof(ScholarshipsController.Reviewers))]
+        [TestCase(nameof(ScholarshipsController.AppointReviewer))]
+        [TestCase(nameof(ScholarshipsController.RemoveReviewer))]
         public void AdminActions_RequireAdminOnlyPolicy(string action)
         {
             var attr = typeof(ScholarshipsController).GetMethod(action)!.GetCustomAttribute<AuthorizeAttribute>();

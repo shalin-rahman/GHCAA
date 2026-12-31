@@ -52,6 +52,7 @@ CONTENTS_HEADING = "table of contents"
 
 # Matches --body in ieee-print.css. Word holds whole and half points only.
 BODY_PT = 11
+TEXT_MM = 165.5                  # A4 less a 1.10in left and a 0.65in right margin
 
 # Same four spans as build.inline(), renumbered for one combined pattern:
 # 1 code, 2 link label, 3 link target (dropped — a docx run carries no href
@@ -256,7 +257,7 @@ def tighten(widths, cols, total):
     return [w + spare * s / sum(short) for w, s in zip(fixed, short)]
 
 
-def column_widths(rows, count, total=180.0):
+def column_widths(rows, count, total=TEXT_MM):
     """The widths that make the table shortest while keeping ordinary words whole."""
     plain = [[soft_breaks(re.sub(r"`([^`]*)`", pad_code, c).replace("*", "").replace("<br>", "\n"))
               for c in r] for r in rows]
@@ -304,7 +305,7 @@ def column_widths(rows, count, total=180.0):
     return tighten(widths, cols, total)
 
 
-def fit_columns(table, rows, total=180.0):
+def fit_columns(table, rows, total=TEXT_MM):
     widths = column_widths(rows, len(table.columns), total)
     table.autofit = False
     margins = OxmlElement("w:tblCellMar")
@@ -457,7 +458,7 @@ class DocxBuilder(object):
         self.diagram_index += 1
         path = os.path.join(self.diagrams_dir, "diagram-%03d.png" % self.diagram_index)
         if os.path.exists(path):
-            full = Inches(7.05 if landscape else 6.85)
+            full = Inches(6.5)
             share = trim_white(path)
             self.doc.add_picture(path, width=int(full * share))
             self.place_picture()
@@ -577,8 +578,9 @@ class DocxBuilder(object):
         # Heading 2 keeps these in the contents field at the level of a chapter section.
         h = self.doc.add_heading(level=2)
         h.alignment = WD_ALIGN_PARAGRAPH.CENTER
-        h.paragraph_format.page_break_before = not self.fresh_page
-        h.paragraph_format.space_before = Pt(0)
+        run_on = text.lower() in build.RUN_ON
+        h.paragraph_format.page_break_before = not self.fresh_page and not run_on
+        h.paragraph_format.space_before = Pt(20 if run_on else 0)
         h.paragraph_format.space_after = Pt(14)
         self.fresh_page = False
         self.on_signature_page = text.lower() == "signature page"
@@ -781,10 +783,10 @@ def new_document():
     section = document.sections[0]
     section.page_width = Mm(210)
     section.page_height = Mm(297)
-    section.top_margin = Mm(15)
-    section.bottom_margin = Mm(17)
-    section.left_margin = Mm(15)
-    section.right_margin = Mm(15)
+    section.top_margin = Inches(0.65)
+    section.bottom_margin = Inches(0.65)
+    section.left_margin = Inches(1.10)
+    section.right_margin = Inches(0.65)
 
     normal = document.styles["Normal"]
     normal.font.name = "Times New Roman"
@@ -821,6 +823,15 @@ def new_document():
                 style.paragraph_format.space_after = space_after
 
     # Looks like a section heading, but at body level, which the contents field skips.
+    # Word's own contents styles inherit wide spacing and take the list to five pages.
+    for name, before, indent in (("toc 1", 3, 0), ("toc 2", 0, 12)):
+        entry = document.styles.add_style(name, WD_STYLE_TYPE.PARAGRAPH, builtin=True)
+        entry.base_style = normal
+        entry.paragraph_format.line_spacing = 1.0
+        entry.paragraph_format.space_before = Pt(before)
+        entry.paragraph_format.space_after = Pt(0)
+        entry.paragraph_format.left_indent = Pt(indent)
+
     figures = document.styles.add_style("Figures Heading", WD_STYLE_TYPE.PARAGRAPH)
     figures.base_style = document.styles["Heading 2"]
     level = OxmlElement("w:outlineLvl")

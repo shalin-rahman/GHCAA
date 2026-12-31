@@ -16,7 +16,7 @@ partial class PgSqlApplicationDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261231063114_LedgerReversalAndAmendmentProposals";
+    public override string LastMigrationId => "20270101100000_AddScholarshipReviewers";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -1658,13 +1658,8 @@ partial class PgSqlApplicationDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTime>("PurgedAt")
                     .HasColumnType("timestamp with time zone");
 
-<<<<<<< HEAD
                 b.Property<int>("RequestedByUserId")
                     .HasColumnType("integer");
-=======
-                    b.HasIndex("ElectionId")
-                        .IsUnique();
->>>>>>> a4ee7f4f9ea4d3778fe3c27dcc7e08e205cd34fb
 
                 b.Property<string>("SummaryJson")
                     .IsRequired()
@@ -1679,7 +1674,8 @@ partial class PgSqlApplicationDbContextModelSnapshot : ModelSnapshot
 
                 b.HasIndex("ApprovedByUserId");
 
-                b.HasIndex("ElectionId");
+                b.HasIndex("ElectionId")
+                    .IsUnique();
 
                 b.HasIndex("RequestedByUserId");
 
@@ -5628,6 +5624,37 @@ partial class PgSqlApplicationDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("ScholarshipReviews");
             });
 
+        modelBuilder.Entity("GHCAA.Domain.Models.ScholarshipReviewer", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("integer");
+                NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(id);
+
+                b.Property<DateTime>("AppointedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<int>("AppointedByUserId")
+                    .HasColumnType("integer");
+
+                b.Property<int>("MemberId")
+                    .HasColumnType("integer");
+
+                b.Property<DateTime?>("RemovedAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<int?>("RemovedByUserId")
+                    .HasColumnType("integer");
+
+                b.HasKey("Id");
+
+                b.HasIndex("MemberId")
+                    .IsUnique()
+                    .HasFilter("\"RemovedAt\" IS NULL");
+
+                b.ToTable("ScholarshipReviewers");
+            });
+
         modelBuilder.Entity("GHCAA.Domain.Models.ScrutinyDecision", b =>
             {
                 var id = b.Property<int>("Id")
@@ -7080,6 +7107,17 @@ partial class PgSqlApplicationDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("ReviewerMember");
 
                 b.Navigation("ScholarshipApplication");
+            });
+
+        modelBuilder.Entity("GHCAA.Domain.Models.ScholarshipReviewer", b =>
+            {
+                b.HasOne("GHCAA.Domain.Models.Member", "Member")
+                    .WithMany()
+                    .HasForeignKey("MemberId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.Navigation("Member");
             });
 
         modelBuilder.Entity("GHCAA.Domain.Models.ScrutinyDecision", b =>

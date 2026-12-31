@@ -196,7 +196,7 @@ ASSUMED = [
      "specification review was one session that day, not two on 3 and 29 July as previously stated — "
      "the 29 July commit that touches the file edits an unrelated mobile-CI row, not a specification "
      "finding. One session (2h preparation + 2h session + 1h logging = 5h), whose output was the 5 "
-     "specification defects of Table 3.8; plus the architecture and engineering audit of 4 September "
+     "specification defects of the requirements catalogue, section A.13; plus the architecture and engineering audit of 4 September "
      "2026 against the brief in docs/materials/REVIEW.md, recorded in "
      "docs/archive/ARCHITECTURE_AUDIT_2026-09.md, at 5h. That second session is a design review rather than a "
      "specification review, and its output was 15 tracker items (82.14-82.28) rather than "

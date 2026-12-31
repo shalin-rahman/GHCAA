@@ -354,7 +354,7 @@ counting it twice would inflate the figure.
 - **84.100**: [DONE 2026-11-21] The 36-file load failure no longer occurs (130 of 130 files, twice); ci-local now fails the web step on any failed spec file.
 - **92.1–92.5** — No approval flow can be switched off or given to another role; all are
   hardcoded AdminOnly. Spec 022 first.
-- **67.5**: [DONE 2026-12-31] The book is 75 Word pages from Chapter 1 to the References.
+- **67.5**: [DONE 2026-12-31] The whole book file is within 75 Word pages, front pages and appendices included.
 - **42.1–42.5** — Done 2026-10-21 by merging into 37.14s (form wording from settings, print any form
   blank or filled).
 - **51.4–51.5** — Remaining file-storage hardening: broader regression coverage and admin-configurable
@@ -399,6 +399,7 @@ counting it twice would inflate the figure.
 - **84.107**: [DONE 2026-12-14] Pkcs pin raised to 10.0.16, which lifts Microsoft.Bcl.Cryptography past GHSA-jhxf-6qff-p2jg.
 - **84.108**: [DONE 2026-12-14] All C# is LF; `.editorconfig` and `.gitattributes` pin it, so a Windows format run matches CI.
 - **84.109**: [DONE 2026-12-31] The rules and quality targets the dissertation review found unmet: append-only ledger, amount check, status history, amendment voting, quorum, voter roll, sign-in limit, backup drill.
+- **84.110**: [TODO] Any member can read and score scholarship applications; only an admin or a member an admin appoints may (owner, 2027-01-01).
 - **84.4**: Web/Mobile client parity table; depends on 84.3 existing first. (84.5, the
   authorization and error catalogs, is done.)
 - **84.6 / 84.7** — Election ballot workflow scope and white-label second-institution deployability —
@@ -1035,7 +1036,7 @@ and Fig. 2.2 (concept map of the reviewed literature). Every other diagram of th
 gets the same treatment. Figs. 3.11, 3.12, 5.1 and 5.19 get the single-line redraw first, and the
 author sees the result before deciding whether any of them goes. Each redraw still has to fit one A4
 page with labels at 7pt or larger and no overlaps, and the build's diagram audit is the check.
-  - **Done, 2026-12-31.** The owner set the length at 70 to 75 pages, 11pt, counted in Word. The Word file runs 75 pages from Chapter 1 to the References. Requirement tables, the matrix and the data dictionary moved to the appendices.
+  - **Done, 2026-12-31.** The owner set the length at 70 to 75 pages, 11pt, counted in Word, for the whole file from cover to appendices. Short requirement tables and the matrix are appendices. The full catalogue and the data dictionary moved to `docs/book/supplement-requirements.md`.
   - **Review, 2026-10-14.** The archived 67.5 of 2026-09-02 was renumbered to 67.8 the same day, so this item is the only 67.5.
 
 67.7 [DONE 2026-12-31] **Priority: P1 | Depends on: none; merge list confirmed 2026-09-27.** The 24 confirmed
@@ -1557,6 +1558,8 @@ Plan cards S10 and S11 (checked against the code on 2026-11-15): a rejection set
 84.108 [DONE 2026-12-14] **Priority: P2 | Depends on: none.** Format-verify on Windows reported 13 errors in `DependencyInjection.cs` that asked for CRLF in an LF file. With no `.editorconfig`, `dotnet format` used the OS newline, so Windows and the Linux runner disagreed, and the repo held 328 CRLF, 338 LF and 1 mixed .cs file. ci-local hid the errors with a note. **Acceptance:** one line ending for C# on every machine; format-verify passes on Windows with no excuse; a test fails if the pin is removed. **Closed 2026-12-14** (owner chose both the LF conversion and the ci-local change). 408 .cs files converted from CRLF to LF; `git diff --ignore-cr-at-eol` shows no other change. New `.editorconfig` sets `[*.cs] end_of_line = lf`; `.gitattributes` adds `*.cs text eol=lf`. ci-local no longer excuses Windows line endings. `guard.py` diffs with `--ignore-cr-at-eol`, so a line-ending change does not count as added lines. Tests: `CSharpLineEndingTests` in `scripts/test_ci_local.py` (16 OK) and a guard test for the flag. `ci-local.py --only backend` 7/7, full Release suite passed.
 
 84.109 [DONE 2026-12-31] **Priority: P2 | Depends on: none.** The dissertation review found rules the code did not keep and quality targets with no evidence. Ledger entries could be edited and deleted, verification did not check the amount against a due, a verified payment did not always reach the ledger, status changes left no history, arrears did not stop an amendment vote, and nothing counted a quorum. Sign-in allowed 10 tries a minute against a target of 5 (NFR-S3), no test guarded the layer rule (NFR-M1), ten Must requirements had no tagged test (NFR-F1), the design trace was checked one way only (NFR-F2), and no backup had been restored (NFR-R2). **Acceptance:** each rule is enforced on the server with a tagged test; web and mobile follow the changed routes; a dump restores with equal row counts; the book describes what the code now does. **Closed 2026-12-31.** Route changes are in `API_CONTRACT_REGISTRY.md` under that date, the drill result in `RECOVERY_RUNBOOK.md`. Two limits remain: the daily production backup needs a schedule set by the owner, and office holders have no screen to open an amendment or to read its tally and the quorum (84.93). Members can see and vote on an open amendment on web and mobile. The contract check had stopped running because three files named the build folder `net11` instead of `net11.0` (`ci-local.py`, `diff_swagger.py` and the standard CI workflow); the name is corrected and `docs/api/swagger.json` holds the new routes.
+
+84.110 [TODO] **Priority: P2 | Depends on: none.** Any member can read and score scholarship applications. `review-queue` and the two `applications/{id}/review` routes in `ScholarshipsController` only need `MemberOnly`, and there is no record of who is a reviewer. Spec 009 asks for explicit reviewer boundaries. Owner, 2027-01-01: an admin reviews, or a member an admin appoints. This needs a reviewer table and its migration. Session S137 in the master plan builds it. **Acceptance:** an admin can appoint a member as reviewer, list the reviewers and remove one, and each change is in the activity log; the three routes answer 403 to a member who is neither an admin nor a current reviewer; removing a reviewer ends access at once and keeps the reviews already given; reviewers still do not see who applied; tests cover a plain member, an appointed reviewer, a removed reviewer and an admin; the contract registry and the authorization catalog match.
 
 The items 84.65 to 84.69 are the owner's answers of 2026-11-03 to the product questions from the spec review. Priorities are proposals.
 

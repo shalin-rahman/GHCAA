@@ -275,6 +275,10 @@ def split_opening(blocks):
     return blocks[:first], blocks[first + 1:second], blocks[second + 1:]
 
 
+# Front sections that follow the one before them on the same page, to save pages.
+RUN_ON = {"list of figures", "list of abbreviations and acronyms"}
+
+
 def is_part(text):
     return bool(re.match(r"^PART\s", text))
 
@@ -425,7 +429,7 @@ class Renderer(object):
                     self.front = False
                 if self.front and level == 2:
                     self.close_section()
-                    self.w('<section class="front">')
+                    self.w('<section class="front%s">' % (" run-on" if text.lower() in RUN_ON else ""))
                     self.section_open = True
                 cls = ' class="part-title"' if is_part(text) else ""
                 self.w('<h%d id="%s"%s>%s</h%d>' % (level, slug(text), cls, inline(text), level))
@@ -533,7 +537,7 @@ try {
   // because the landscape page is wider than anything the screen preview can
   // show, so its scale cannot be measured, only calculated.
   const MMPX = 96 / 25.4;
-  const PORTRAIT = { w: 174 * MMPX, h: 224 * MMPX };   // 255mm page less the caption
+  const PORTRAIT = { w: 165 * MMPX, h: 224 * MMPX };   // 264mm page less the caption
   const LANDSCAPE = { w: 257 * MMPX, h: 148 * MMPX };  // 174mm page less the caption
   const MAX_ENLARGE = 0.72;                             // labels print at about 7.5pt, never larger
 
@@ -775,7 +779,7 @@ def main(argv=None):
                 if not args.two_column:
                     # Imported here: pages.py imports this module.
                     import pages
-                    print("  pages     : Chapter 1 to References, limit %d" % pages.PAGE_LIMIT)
+                    print("  pages     : whole file, limit %d" % pages.PAGE_LIMIT)
                     failures += pages.check(pdf_path)
         except (printer.BrowserMissing, RuntimeError, OSError,
                 subprocess.TimeoutExpired, folios.PdfError) as exc:

@@ -29,14 +29,14 @@ Every count was taken from the repository on 2026-12-31:
 | What | Count |
 | --- | --- |
 | API controllers | 50 |
-| HTTP endpoints | 443 |
+| HTTP endpoints | 446 |
 | Entity types | 93, of which 28 are for elections and polls |
 | PostgreSQL migrations | 45 |
 | Commits | 451 |
-| Backend tests, `[Test]` and `[TestCase]` | 1,922 and 499 |
-| Angular specs | 1,280 |
-| Flutter tests | 465 |
-| Election test attributes in the backend | 687, in 19 files: `[Test]` and `[TestCase]` in files with `Election` in the name |
+| Backend tests, `[Test]` and `[TestCase]` | 1,949 and 510 |
+| Angular specs | 1,326 |
+| Flutter tests | 473 |
+| Election test attributes in the backend | 709, in 19 files: `[Test]` and `[TestCase]` in files with `Election` in the name |
 | Tracker | 86 TODO, 18 PARTIAL, 5 IN PROGRESS |
 
 These figures are written into build_deck.py. If code has landed since that date, recount them

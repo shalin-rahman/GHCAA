@@ -227,8 +227,8 @@ FR, NFR, QAS = catalogue.requirement_groups(catalogue.read(*catalogue.REQUIREMEN
 N_FR = sum(len(r) for _, _, r in FR)
 N_NFR = sum(len(r) for _, _, r in NFR)
 N_QAS = len(QAS[0][2])
-TESTS = [("Backend tests  [Test]", 1922), ("Backend cases  [TestCase]", 499),
-         ("Angular specs", 1280), ("Flutter tests", 465)]
+TESTS = [("Backend tests  [Test]", 1949), ("Backend cases  [TestCase]", 510),
+         ("Angular specs", 1326), ("Flutter tests", 473)]
 N_TESTS = sum(n for _, n in TESTS)
 
 
@@ -249,7 +249,7 @@ text(s, LEFT, 4.05, 11, 0.5,
      [("Platform progress. Focus: the election module and the data model.", 18, MUTED)])
 hline(s, LEFT, 5.35, WIDTH)
 text(s, LEFT, 5.5, 8, 1.3, [
-    ("Md Habibur Rahman  ·  EMIT, Batch 7  ·  2512220", 15, INK, True, 4),
+    ("Md Habibur Rahman  ·  EMIT, Batch 7  ·  2507220", 15, INK, True, 4),
     ("Supervised by Professor Dr. Kazi Muheymin-Us-Sakib", 14, MUTED, False, 4),
 ])
 s.notes_slide.notes_text_frame.text = (
@@ -262,7 +262,7 @@ s = new_slide(2, "Where the project stands",
               "These are counts of what exists in the code, not of features used in production. "
               "Test declarations are not a pass rate; quote the latest run separately.")
 tiles = [
-    ("443", "HTTP endpoints across 50 API controllers"),
+    ("446", "HTTP endpoints across 50 API controllers"),
     ("93", "entity types in the database; 28 serve elections and polls"),
     ("45", "PostgreSQL schema migrations"),
     ("{:,}".format(N_TESTS), "test declarations across backend, web and mobile"),
@@ -652,7 +652,7 @@ dl.font.size = Pt(11.5)
 dl.font.color.rgb = INK
 dl.position = XL_LABEL_POSITION.OUTSIDE_END
 hline(s, LEFT, 5.35, 7.0)
-text(s, LEFT, 5.45, 3.4, 1.3, [("687", 32, INK, True), ("election test attributes in 19 backend files", 11, MUTED)])
+text(s, LEFT, 5.45, 3.4, 1.3, [("709", 32, INK, True), ("election test attributes in 19 backend files", 11, MUTED)])
 text(s, LEFT + 3.6, 5.45, 3.4, 1.3, [("{:,}".format(N_TESTS), 32, INK, True),
                                      ("declarations in all, counted from source", 11, MUTED)])
 
