@@ -40,6 +40,9 @@ Run commands from the repository root unless a working directory is shown.
 | Check the master plan and its cards against the tracker | `python scripts/backlog_inventory.py --check docs/MASTER_EXECUTION_PLAN.md` |
 | Print a card skeleton and the tracker entry for a session or item | `python scripts/backlog_inventory.py --card <id>` |
 
+If the .NET or Flutter version on `PATH` is older than the pipeline's, see
+`docs/LOCAL_TOOLCHAIN.md`.
+
 The standard GitHub Actions pipeline is
 `.github/workflows/ghcaa-ci-standard.yml`; it runs backend formatting and
 package checks, web type-checking and unit tests, Flutter analysis and tests,
@@ -96,6 +99,10 @@ Application interfaces from clients.
 - Dates displayed to users use `dd-MM-yyyy`. Do not introduce `MM/dd/yyyy` or
   another UI date format. The API has a global date converter; do not work around
   it with ad-hoc serialization.
+- The API sends times with no zone mark. A time the server recorded (created,
+  sent, paid, approved and the like) is UTC, so convert it before showing it:
+  `utcToLocal` on web, `AppUtils.parseUtc` on mobile. Leave dates a person typed
+  (event dates, deadlines, date of birth, terms) as they are.
 - Payment flows are admin-configurable and support manual wallet/bank/mobile
   financial service instructions. Never add or commit live payment gateway keys.
 - Keep secrets in environment variables, user secrets, or the host configuration.

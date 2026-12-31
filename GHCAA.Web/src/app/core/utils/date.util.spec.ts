@@ -77,6 +77,11 @@ describe('UTC and datetime-local helpers', () => {
         expect(utcToLocal('2026-10-21T14:30:00+06:00')?.toISOString()).toBe('2026-10-21T08:30:00.000Z');
     });
 
+    it('leaves a Date as it is', () => {
+        const d = new Date(2026, 9, 21, 9, 5);
+        expect(utcToLocal(d)).toBe(d);
+    });
+
     it('gives null for empty or bad values', () => {
         expect(utcToLocal(null)).toBeNull();
         expect(utcToLocal('')).toBeNull();
