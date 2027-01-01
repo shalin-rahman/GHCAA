@@ -643,7 +643,7 @@ class _FinancialPortalScreenState extends ConsumerState<FinancialPortalScreen> {
                                           const SizedBox(height: 2),
                                           Text(
                                               AppUtils.formatDate(
-                                                item['date'],
+                                                AppUtils.parseUtc(item['date']?.toString()),
                                                 format: dateFormat.identifier,
                                               ),
                                               style: const TextStyle(

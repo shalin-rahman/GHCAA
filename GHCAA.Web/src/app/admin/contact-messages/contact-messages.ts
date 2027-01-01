@@ -10,6 +10,7 @@ import { LoadingPanelComponent } from '../../common/loading-panel/loading-panel'
 import { PageHeaderComponent } from '../../common/page-header/page-header.component';
 import { SearchBarComponent } from '../../common/search-bar/search-bar.component';
 import { ModalHeaderComponent } from '../../common/modal-header/modal-header.component';
+import { utcToLocal } from '../../core/utils/date.util';
 
 @Component({
   selector: 'app-contact-messages',
@@ -20,6 +21,7 @@ import { ModalHeaderComponent } from '../../common/modal-header/modal-header.com
   styleUrl: './contact-messages.scss'
 })
 export class ContactMessages implements OnInit {
+  readonly utcToLocal = utcToLocal;
   private contactService = inject(ContactService);
   private notify = inject(NotificationService);
   private confirmDialog = inject(ConfirmDialogService);

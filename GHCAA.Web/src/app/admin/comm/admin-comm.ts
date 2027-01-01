@@ -15,6 +15,7 @@ import { LoadingPanelComponent } from '../../common/loading-panel/loading-panel'
 import { SearchBarComponent } from '../../common/search-bar/search-bar.component';
 import { ModalHeaderComponent } from '../../common/modal-header/modal-header.component';
 import { PageHeaderComponent } from '../../common/page-header/page-header.component';
+import { utcToLocal } from '../../core/utils/date.util';
 
 @Component({
     selector: 'app-admin-comm',
@@ -24,6 +25,7 @@ import { PageHeaderComponent } from '../../common/page-header/page-header.compon
     styleUrl: './admin-comm.scss'
 })
 export class AdminComm implements OnInit {
+  readonly utcToLocal = utcToLocal;
     private commService = inject(AdminCommService);
     private notify = inject(NotificationService);
     private confirmDialog = inject(ConfirmDialogService);

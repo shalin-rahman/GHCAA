@@ -209,7 +209,7 @@
                         <button (click)="removePhoto(photo.id)" class="remove-btn" title="Remove Photo">
                             ✕
                         </button>
-                        <small>{{ photo.uploadedAt | appDate }}</small>
+                        <small>{{ utcToLocal(photo.uploadedAt) | appDate }}</small>
                     </div>
                 </div>
                 } @empty {

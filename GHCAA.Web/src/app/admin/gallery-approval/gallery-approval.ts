@@ -12,6 +12,7 @@ import { PageHeaderComponent } from '../../common/page-header/page-header.compon
 import { SearchBarComponent } from '../../common/search-bar/search-bar.component';
 import { NotifyToggleComponent } from '../../common/notify-toggle/notify-toggle.component';
 import { ModalHeaderComponent } from '../../common/modal-header/modal-header.component';
+import { utcToLocal } from '../../core/utils/date.util';
 
 type PendingItem = { kind: 'album'; album: EventGallery } | { kind: 'photo'; photo: EventPhoto };
 
@@ -24,6 +25,7 @@ type PendingItem = { kind: 'album'; album: EventGallery } | { kind: 'photo'; pho
   styleUrl: './gallery-approval.scss'
 })
 export class GalleryApproval implements OnInit {
+  readonly utcToLocal = utcToLocal;
   private galleryService = inject(GalleryService);
   private notify = inject(NotificationService);
 

@@ -6,6 +6,7 @@ import '../../core/widgets/app_scaffold.dart';
 import '../../features/activity/activity_service.dart';
 import '../../core/widgets/async_value_widget.dart';
 import '../../core/widgets/glass_tile.dart';
+import '../../core/utils/app_utils.dart';
 
 final activityHistoryTrackerProvider = FutureProvider.autoDispose<List<dynamic>>((ref) => ref.read(activityServiceProvider).getMyActivity());
 final activitySearchQueryProvider = StateProvider.autoDispose<String>((ref) => "");
@@ -112,7 +113,7 @@ class _MemberActivityHistoryScreenState extends ConsumerState<MemberActivityHist
                                   child: GlassTile(
                                     icon: _getIconForAction(log['action']),
                                     title: (log['action'] ?? 'SYSTEM EVENT').toUpperCase(),
-                                    subtitle: '${log['details']}\n${log['createdAt'] ?? ''}',
+                                    subtitle: '${log['details']}\n${log['createdAt'] != null ? AppUtils.formatDate(AppUtils.parseUtc(log['createdAt']), includeTime: true) : ''}',
                                     onTap: () {
                                       HapticFeedback.lightImpact();
                                     },

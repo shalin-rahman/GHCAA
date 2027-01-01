@@ -69,7 +69,7 @@
 <ng-template #commentBody let-c>
     <div class="comment-head">
         <strong class="author">{{ c.authorName }}</strong>
-        <span class="posted">{{ c.postedAt | appDate }}</span>
+        <span class="posted">{{ utcToLocal(c.postedAt) | appDate }}</span>
         @if (canRemove(c)) {
             <button type="button" class="btn btn-link btn-sm remove-btn" (click)="remove(c)" aria-label="Remove comment">
                 <app-icon name="trash" [size]="14"></app-icon>

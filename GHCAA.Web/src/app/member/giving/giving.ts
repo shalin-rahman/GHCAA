@@ -8,6 +8,7 @@ import { LoadingPanelComponent } from '../../common/loading-panel/loading-panel'
 import { getPledgeStatusLabel, getPledgeStatusClass } from '../../core/constants/app.constants';
 import { AppCurrencyPipe } from '../../core/pipes/app-currency.pipe';
 import { PageHeaderComponent } from '../../common/page-header/page-header.component';
+import { utcToLocal } from '../../core/utils/date.util';
 
 @Component({
     selector: 'app-giving',
@@ -17,6 +18,7 @@ import { PageHeaderComponent } from '../../common/page-header/page-header.compon
     styleUrl: './giving.scss'
 })
 export class Giving implements OnInit {
+  readonly utcToLocal = utcToLocal;
     private campaignService = inject(CampaignService);
     getPledgeStatusLabel = getPledgeStatusLabel;
     getPledgeStatusClass = getPledgeStatusClass;

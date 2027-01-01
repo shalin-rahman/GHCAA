@@ -519,7 +519,7 @@
                                 <span class="icon">📅</span>
                                 <div class="meta">
                                     <label>Date & Time</label>
-                                    <strong>{{ invitationData()?.registeredAt | appDate }}</strong>
+                                    <strong>{{ utcToLocal(invitationData()?.registeredAt) | appDate }}</strong>
                                 </div>
                             </div>
                         </div>
@@ -536,7 +536,7 @@
                                 <div class="seal">
                                     <span class="seal-txt">{{ orgConfigService.config()?.branding?.approvalSeal }}</span>
                                 </div>
-                                <p class="seal-date">Validated on {{ invitationData()?.registeredAt | appDate
+                                <p class="seal-date">Validated on {{ utcToLocal(invitationData()?.registeredAt) | appDate
                                     }}</p>
                             </div>
                         </div>

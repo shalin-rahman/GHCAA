@@ -5,7 +5,7 @@ import { ElectionsService } from '../../core/services/elections.service';
 import { PublicElectionResultsDto } from '../../core/models/election.models';
 import { LogoSpinnerComponent } from '../../common/logo-spinner/logo-spinner';
 import { SearchBarComponent } from '../../common/search-bar/search-bar.component';
-import { toDisplayDate } from '../../core/utils/date.util';
+import { toDisplayDate, utcToLocal } from '../../core/utils/date.util';
 
 // Rendering thousands of codes at once makes the page slow. The filter box narrows the list.
 const TRACKING_CODE_PAGE = 200;
@@ -19,6 +19,7 @@ const TRACKING_CODE_PAGE = 200;
 export class ElectionResults {
     private readonly elections = inject(ElectionsService);
     readonly toDisplayDate = toDisplayDate;
+    readonly utcToLocal = utcToLocal;
     readonly codePage = TRACKING_CODE_PAGE;
 
     results = signal<PublicElectionResultsDto | null>(null);

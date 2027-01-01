@@ -18,6 +18,7 @@ import { LoadingPanelComponent } from '../../common/loading-panel/loading-panel'
 import { PageHeaderComponent } from '../../common/page-header/page-header.component';
 import { ImgFallbackDirective } from '../../common/directives/img-fallback.directive';
 import { safeImageUrl } from '../../core/utils/image.util';
+import { utcToLocal } from '../../core/utils/date.util';
 
 @Component({
   selector: 'app-member-articles',
@@ -27,6 +28,7 @@ import { safeImageUrl } from '../../core/utils/image.util';
   styleUrl: './articles.scss'
 })
 export class MemberArticles implements OnInit {
+  readonly utcToLocal = utcToLocal;
   private newsService = inject(NewsService);
   private notify = inject(NotificationService);
   private confirmDialog = inject(ConfirmDialogService);

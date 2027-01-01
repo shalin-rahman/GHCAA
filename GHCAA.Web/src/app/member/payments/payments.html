@@ -59,7 +59,7 @@
                             <tr>
                                 <td>{{ getCategoryLabel(item.financialCategory) }}</td>
                                 <td class="txn-id">{{ item.transactionId }}</td>
-                                <td class="payment-date">{{ item.paidAt | appDate }}</td>
+                                <td class="payment-date">{{ utcToLocal(item.paidAt) | appDate }}</td>
                                 <td class="amount">{{ item.amount | appCurrency }}</td>
                                 <td>
                                     <span class="status-badge" [ngClass]="getStatusClass(item.status)">{{ getStatusLabel(item.status) }}</span>

@@ -29,6 +29,7 @@ const TYPE_LABELS: Record<CredentialType, string> = {
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class MemberCredentialsComponent implements OnChanges {
+  readonly utcToLocal = utcToLocal;
   private credentials = inject(CredentialVerificationService);
   private notify = inject(NotificationService);
 

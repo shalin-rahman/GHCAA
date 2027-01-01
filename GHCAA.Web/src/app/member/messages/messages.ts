@@ -14,6 +14,7 @@ import { LogoSpinnerComponent } from '../../common/logo-spinner/logo-spinner';
 import { SEARCH_DEBOUNCE_MS } from '../../core/constants/app.constants';
 import { debounce } from '../../core/utils/debounce.util';
 import { ModalHeaderComponent } from '../../common/modal-header/modal-header.component';
+import { utcToLocal } from '../../core/utils/date.util';
 
 @Component({
   selector: 'app-messages',
@@ -23,6 +24,7 @@ import { ModalHeaderComponent } from '../../common/modal-header/modal-header.com
   styleUrl: './messages.scss'
 })
 export class Messages implements OnInit, AfterViewChecked {
+  readonly utcToLocal = utcToLocal;
   chat = inject(ChatService);
   auth = inject(AuthService);
   route = inject(ActivatedRoute);

@@ -25,7 +25,7 @@
                 <div class="convo-info">
                     <div class="convo-top">
                         <span class="name">{{ c.fullName }}</span>
-                        <span class="time">{{ c.lastMessageTime | date:'shortTime' }}</span>
+                        <span class="time">{{ utcToLocal(c.lastMessageTime) | date:'shortTime' }}</span>
                     </div>
                     <div class="convo-bottom">
                         <p class="last-msg" [class.unread]="!c.isRead">{{ c.lastMessage }}</p>
@@ -59,7 +59,7 @@
             <div class="msg-row" [class.is-me]="m.senderId !== chat.activeThreadId()">
                 <div class="bubble">
                     <p>{{ m.messageContent }}</p>
-                    <span class="msg-time">{{ m.sentAt | date:'shortTime' }}</span>
+                    <span class="msg-time">{{ utcToLocal(m.sentAt) | date:'shortTime' }}</span>
                 </div>
             </div>
             } @empty {

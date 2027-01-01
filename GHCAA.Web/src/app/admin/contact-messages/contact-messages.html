@@ -37,7 +37,7 @@
                         <span class="badge" [class.badge-accent]="msg.subject?.includes('Help')">{{ msg.subject
                             }}</span>
                     </td>
-                    <td>{{ msg.createdAt | appDate }}</td>
+                    <td>{{ utcToLocal(msg.createdAt) | appDate }}</td>
                     <td>
                         <div class="actions-cell">
                             <button class="btn btn-secondary btn-sm" (click)="viewMessage(msg)">View Detail</button>
@@ -76,7 +76,7 @@
                 </div>
                 <div class="row">
                     <span class="label">Date:</span>
-                    <span class="val">{{ selectedMessage().createdAt | appDate }}</span>
+                    <span class="val">{{ utcToLocal(selectedMessage().createdAt) | appDate }}</span>
                 </div>
             </div>
             <div class="msg-content glass-card">

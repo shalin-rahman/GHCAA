@@ -17,7 +17,7 @@ import { ROUTES, LIST_PAGE_SIZE, EVENT_REFUND_CAUTION, CANCELLABLE_REGISTRATION_
 import { appendById } from '../../core/utils/paging.util';
 import { Subscription, filter, switchMap } from 'rxjs';
 import { ConfirmDialogService } from '../../core/services/confirm-dialog.service';
-import { getEventStatusMeta } from '../../core/utils/date.util';
+import { getEventStatusMeta, utcToLocal } from '../../core/utils/date.util';
 import { OrgConfigService } from '../../core/services/org-config.service';
 import { ModalHeaderComponent } from '../modal-header/modal-header.component';
 import { PageHeaderComponent } from '../page-header/page-header.component';
@@ -35,6 +35,7 @@ import { serverErrorMessage } from '../../core/utils/http.util';
   styleUrl: './events.scss'
 })
 export class Events implements OnInit {
+  readonly utcToLocal = utcToLocal;
   private eventsService = inject(EventsService);
   private auth = inject(AuthService);
   private fb = inject(FormBuilder);

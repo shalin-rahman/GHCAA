@@ -13,7 +13,7 @@ import { GalleryService } from '../../core/services/gallery.service';
 import { EventGallery, EventPhoto } from '../../core/models/business.models';
 import { NotificationService } from '../../core/services/notification.service';
 import { ConfirmDialogService } from '../../core/services/confirm-dialog.service';
-import { toWireDate, toDisplayDate } from '../../core/utils/date.util';
+import { toWireDate, toDisplayDate, utcToLocal } from '../../core/utils/date.util';
 import { AppDateInputComponent } from '../../common/date-input/date-input.component';
 import { OrgConfigService } from '../../core/services/org-config.service';
 
@@ -26,6 +26,7 @@ import { OrgConfigService } from '../../core/services/org-config.service';
     styleUrl: './admin-gallery.scss'
 })
 export class AdminGallery implements OnInit {
+  readonly utcToLocal = utcToLocal;
     private galleryService = inject(GalleryService);
     private notify = inject(NotificationService);
     private confirmDialog = inject(ConfirmDialogService);

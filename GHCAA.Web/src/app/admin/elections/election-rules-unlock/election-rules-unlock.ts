@@ -1,5 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { AppDatePipe } from '../../../core/pipes/app-date.pipe';
+import { utcToLocal } from '../../../core/utils/date.util';
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
@@ -19,6 +20,7 @@ import { ElectionRulesUnlockDto } from '../../../core/models/election.models';
     templateUrl: './election-rules-unlock.html'
 })
 export class ElectionRulesUnlock {
+    readonly utcToLocal = utcToLocal;
     private readonly electionsService = inject(ElectionsService);
     private readonly notify = inject(NotificationService);
     private readonly confirmDialog = inject(ConfirmDialogService);

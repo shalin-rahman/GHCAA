@@ -12,6 +12,7 @@ import { NotificationService } from '../../core/services/notification.service';
 import { Icon } from '../icon/icon';
 import { LoadMoreComponent } from '../load-more/load-more';
 import { LoadingPanelComponent } from '../loading-panel/loading-panel';
+import { utcToLocal } from '../../core/utils/date.util';
 
 // Comments under a poll (and later a meeting). Text is bound with {{ }}, so it is always escaped.
 @Component({
@@ -23,6 +24,7 @@ import { LoadingPanelComponent } from '../loading-panel/loading-panel';
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class CommentThreadComponent implements OnInit {
+  readonly utcToLocal = utcToLocal;
   @Input({ required: true }) source!: CommentSource;
   // Tells the parent the new top-level count after a post or removal.
   @Output() countChange = new EventEmitter<number>();

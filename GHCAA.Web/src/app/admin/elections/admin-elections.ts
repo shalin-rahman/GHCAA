@@ -44,6 +44,7 @@ type AdminElectionsTab = 'elections' | 'nominations';
     templateUrl: './admin-elections.html'
 })
 export class AdminElections {
+    readonly utcToLocal = utcToLocal;
     private readonly electionsService = inject(ElectionsService);
     private readonly notify = inject(NotificationService);
     private readonly confirmDialog = inject(ConfirmDialogService);

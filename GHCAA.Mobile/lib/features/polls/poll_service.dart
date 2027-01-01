@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api/api_client.dart';
+import '../../core/utils/app_utils.dart';
 
 final pollServiceProvider = Provider<PollService>((ref) {
   return PollService(ref.read(dioProvider));
@@ -72,7 +73,7 @@ class Poll {
       description: json['description'],
       allowMultipleChoice: json['allowMultipleChoice'] ?? false,
       isActive: json['isActive'] ?? false,
-      createdAt: DateTime.parse(json['createdAt']),
+      createdAt: AppUtils.parseUtc(json['createdAt'])!,
       expiryDate: json['expiryDate'] != null ? DateTime.parse(json['expiryDate']) : null,
       options: (json['options'] as List?)?.map((o) => PollOption.fromJson(o)).toList() ?? [],
       totalVotes: json['totalVotes'] ?? 0,
@@ -113,7 +114,7 @@ class PollComment {
         authorId: json['authorId'] ?? 0,
         authorName: json['authorName'] ?? '',
         content: json['content'] ?? '',
-        postedAt: DateTime.parse(json['postedAt']),
+        postedAt: AppUtils.parseUtc(json['postedAt'])!,
         removed: json['removed'] ?? false,
         replies: (json['replies'] as List?)?.map((r) => PollComment.fromJson(r)).toList() ?? const [],
       );

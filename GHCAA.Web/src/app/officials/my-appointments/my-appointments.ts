@@ -1,5 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { AppDatePipe } from '../../core/pipes/app-date.pipe';
+import { utcToLocal } from '../../core/utils/date.util';
 import { FormsModule } from '@angular/forms';
 import { Component, inject, signal } from '@angular/core';
 import { ElectionsService } from '../../core/services/elections.service';
@@ -18,6 +19,7 @@ import { PageHeaderComponent } from '../../common/page-header/page-header.compon
     styles: ['.declaration-text { white-space: pre-wrap; }']
 })
 export class MyAppointments {
+    readonly utcToLocal = utcToLocal;
     private readonly elections = inject(ElectionsService);
     private readonly notify = inject(NotificationService);
     private readonly auth = inject(AuthService);

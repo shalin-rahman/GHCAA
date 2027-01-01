@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/api/api_client.dart';
+import '../../core/utils/app_utils.dart';
 
 class ForumCategory {
   final int id;
@@ -72,8 +73,8 @@ class ForumTopic {
       authorId: json['authorId'] ?? 0,
       authorName: json['authorName'] ?? '',
       authorPhotoUrl: json['authorPhotoUrl'],
-      createdAt: json['createdAt'] != null ? DateTime.parse(json['createdAt']) : DateTime.now(),
-      lastUpdatedAt: json['lastUpdatedAt'] != null ? DateTime.parse(json['lastUpdatedAt']) : null,
+      createdAt: json['createdAt'] != null ? AppUtils.parseUtc(json['createdAt'])! : DateTime.now(),
+      lastUpdatedAt: json['lastUpdatedAt'] != null ? AppUtils.parseUtc(json['lastUpdatedAt'])! : null,
       viewCount: json['viewCount'] ?? 0,
       isPinned: json['isPinned'] ?? false,
       isLocked: json['isLocked'] ?? false,
@@ -113,8 +114,8 @@ class ForumPost {
       authorId: json['authorId'] ?? 0,
       authorName: json['authorName'] ?? '',
       authorPhotoUrl: json['authorPhotoUrl'],
-      createdAt: json['createdAt'] != null ? DateTime.parse(json['createdAt']) : DateTime.now(),
-      updatedAt: json['updatedAt'] != null ? DateTime.parse(json['updatedAt']) : null,
+      createdAt: json['createdAt'] != null ? AppUtils.parseUtc(json['createdAt'])! : DateTime.now(),
+      updatedAt: json['updatedAt'] != null ? AppUtils.parseUtc(json['updatedAt'])! : null,
       parentPostId: json['parentPostId'],
     );
   }

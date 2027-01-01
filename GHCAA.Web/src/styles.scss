@@ -212,6 +212,11 @@ p {
   }
 }
 
+/* The primary fill is near black, so on dark surfaces the button needs an edge to be seen. */
+body.dark-theme .btn-primary {
+  border: 1px solid var(--control-border-color);
+}
+
 .btn-accent {
   background: var(--gold-gradient);
   color: var(--text-on-accent);

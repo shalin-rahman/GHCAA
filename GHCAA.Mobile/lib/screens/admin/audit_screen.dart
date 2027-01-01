@@ -6,6 +6,7 @@ import '../../core/widgets/glass_tile.dart';
 import '../../core/widgets/async_value_widget.dart';
 import '../../features/activity/activity_service.dart';
 import '../../core/widgets/empty_state_widget.dart';
+import '../../core/utils/app_utils.dart';
 
 final auditSearchQueryProvider = StateProvider.autoDispose<String>((ref) => "");
 
@@ -104,7 +105,7 @@ class _AdminAuditScreenState extends ConsumerState<AdminAuditScreen> {
                                 child: GlassTile(
                                   icon: _getIconForAction(log['action']),
                                   title: log['action'] ?? 'System Event',
-                                  subtitle: 'By Member #${log['memberId']} | ${log['createdAt'] ?? 'Date Unknown'}',
+                                  subtitle: 'By Member #${log['memberId']} | ${log['createdAt'] != null ? AppUtils.formatDate(AppUtils.parseUtc(log['createdAt']), includeTime: true) : 'Date Unknown'}',
                                   onTap: () => _showDetails(context, log),
                                   trailing: const Icon(Icons.info_outline, size: 16, color: AppTheme.royalGold),
                                 ),
@@ -144,7 +145,12 @@ class _AdminAuditScreenState extends ConsumerState<AdminAuditScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _detailRow('Details', log['details']),
-            _detailRow('Timestamp', log['createdAt']),
+            _detailRow(
+                'Timestamp',
+                log['createdAt'] != null
+                    ? AppUtils.formatDate(AppUtils.parseUtc(log['createdAt']),
+                        includeTime: true)
+                    : null),
             _detailRow('Member ID', log['memberId']?.toString()),
             _detailRow('IP Address', log['ipAddress']),
             _detailRow('Source', log['source']),

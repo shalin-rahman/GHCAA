@@ -7,6 +7,7 @@ import { ForumCategory, ForumTopic, CreateForumTopicDto } from '../../core/model
 import { LoadingPanelComponent } from '../../common/loading-panel/loading-panel';
 import { PageHeaderComponent } from '../../common/page-header/page-header.component';
 import { AppDatePipe } from '../../core/pipes/app-date.pipe';
+import { utcToLocal } from '../../core/utils/date.util';
 
 @Component({
     selector: 'app-forum',
@@ -16,6 +17,7 @@ import { AppDatePipe } from '../../core/pipes/app-date.pipe';
     styleUrls: ['./forum.scss']
 })
 export class Forum implements OnInit {
+  readonly utcToLocal = utcToLocal;
     private forumService = inject(ForumService);
     private router = inject(Router);
 

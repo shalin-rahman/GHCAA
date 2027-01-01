@@ -148,7 +148,7 @@ class ScholarshipApplication {
         needStatement: json['needStatement'] as String? ?? '',
         meritStatement: json['meritStatement'] as String? ?? '',
         status: json['status']?.toString() ?? '',
-        submittedAt: AppUtils.parseDate(json['submittedAt'] as String?),
+        submittedAt: AppUtils.parseUtc(json['submittedAt'] as String?),
         referenceCode: json['referenceCode'] as String? ?? '',
       );
 }
@@ -175,7 +175,7 @@ class ScholarshipStatus {
         referenceCode: json['referenceCode'] as String? ?? '',
         status: json['status']?.toString() ?? '',
         academicYear: json['academicYear'] as String? ?? '',
-        submittedAt: AppUtils.parseDate(json['submittedAt'] as String?),
+        submittedAt: AppUtils.parseUtc(json['submittedAt'] as String?),
         awardAmount: (json['awardAmount'] as num?)?.toDouble(),
         disbursementStatus: json['disbursementStatus']?.toString(),
       );

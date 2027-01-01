@@ -6,6 +6,7 @@ import { NotificationService } from '../../core/services/notification.service';
 import { ScholarshipService } from '../../core/services/scholarship.service';
 import { CreateScholarshipApplication, ScholarshipCall, ScholarshipFund, ScholarshipStatus } from '../../core/models/business.models';
 import { AppDatePipe } from '../../core/pipes/app-date.pipe';
+import { utcToLocal } from '../../core/utils/date.util';
 
 @Component({
     selector: 'app-scholarships',
@@ -15,6 +16,7 @@ import { AppDatePipe } from '../../core/pipes/app-date.pipe';
     styleUrl: './scholarships.scss'
 })
 export class Scholarships implements OnInit {
+  readonly utcToLocal = utcToLocal;
     private service = inject(ScholarshipService);
     private notify = inject(NotificationService);
     loading = signal(true);

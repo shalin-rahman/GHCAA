@@ -18,6 +18,7 @@ import { PageHeaderComponent } from '../../common/page-header/page-header.compon
 import { ModalHeaderComponent } from '../../common/modal-header/modal-header.component';
 import { OrgConfigService } from '../../core/services/org-config.service';
 import { AppCurrencyPipe } from '../../core/pipes/app-currency.pipe';
+import { utcToLocal } from '../../core/utils/date.util';
 
 @Component({
     selector: 'app-payments',
@@ -27,6 +28,7 @@ import { AppCurrencyPipe } from '../../core/pipes/app-currency.pipe';
     styleUrl: './payments.scss'
 })
 export class Payments implements OnInit {
+  readonly utcToLocal = utcToLocal;
     private financialService = inject(FinancialService);
     private notify = inject(NotificationService);
     private confirmDialog = inject(ConfirmDialogService);

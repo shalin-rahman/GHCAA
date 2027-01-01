@@ -328,7 +328,7 @@ class _ChatsScreenState extends ConsumerState<ChatsScreen>
   String _formatTime(dynamic time) {
     if (time == null) return '';
     try {
-      final dt = DateTime.parse(time.toString());
+      final dt = AppUtils.parseUtc(time.toString())!;
       final now = DateTime.now();
       if (dt.year == now.year && dt.month == now.month && dt.day == now.day) {
         return AppUtils.formatTime(dt);

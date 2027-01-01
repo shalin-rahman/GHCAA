@@ -20,6 +20,8 @@ import tempfile
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# Vitest loads its modules twice and fails when the Windows drive letter is lowercase.
+ROOT = ROOT[0].upper() + ROOT[1:]
 WEB = os.path.join(ROOT, "GHCAA.Web")
 MOBILE = os.path.join(ROOT, "GHCAA.Mobile")
 API = os.path.join(ROOT, "GHCAA.API")

@@ -16,6 +16,7 @@ import { PageHeaderComponent } from '../../common/page-header/page-header.compon
 import { SearchBarComponent } from '../../common/search-bar/search-bar.component';
 import { LogoSpinnerComponent } from '../../common/logo-spinner/logo-spinner';
 import { ModalHeaderComponent } from '../../common/modal-header/modal-header.component';
+import { utcToLocal } from '../../core/utils/date.util';
 
 @Component({
     selector: 'app-admin-news',
@@ -26,6 +27,7 @@ import { ModalHeaderComponent } from '../../common/modal-header/modal-header.com
     styleUrl: './admin-news.scss'
 })
 export class AdminNews implements OnInit {
+  readonly utcToLocal = utcToLocal;
     private newsService = inject(NewsService);
     private notify = inject(NotificationService);
     private confirmDialog = inject(ConfirmDialogService);

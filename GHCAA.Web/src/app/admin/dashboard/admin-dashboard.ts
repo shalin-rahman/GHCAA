@@ -15,6 +15,7 @@ import { SUBMISSION_STATUS_MAP } from '../../core/constants/app.constants';
 import { PageHeaderComponent } from '../../common/page-header/page-header.component';
 import { LoadingPanelComponent } from '../../common/loading-panel/loading-panel';
 import { AppCurrencyPipe } from '../../core/pipes/app-currency.pipe';
+import { utcToLocal } from '../../core/utils/date.util';
 
 interface StatCard {
   icon: string;
@@ -40,6 +41,7 @@ interface PendingRow {
   styleUrl: './admin-dashboard.scss'
 })
 export class AdminDashboard implements OnInit {
+  readonly utcToLocal = utcToLocal;
   private adminService = inject(AdminService);
   public nav = inject(NavService);
   private newsService = inject(NewsService);

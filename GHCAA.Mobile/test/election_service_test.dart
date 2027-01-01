@@ -857,7 +857,7 @@ void main() {
 
     expect(entries.map((e) => e.seq), [1, 2]);
     expect(entries.first.actorUserId, 4);
-    expect(entries.first.at, DateTime.utc(2026, 10, 1, 9));
+    expect(entries.first.at, DateTime.utc(2026, 10, 1, 9).toLocal());
     expect(entries.last.actorUserId, isNull);
     expect(entries.last.hash, 'cd34');
   });

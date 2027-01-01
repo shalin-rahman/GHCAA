@@ -6,6 +6,7 @@ import { CommonModule } from '@angular/common';
 import { AppDatePipe } from '../../core/pipes/app-date.pipe';
 import { FormsModule } from '@angular/forms';
 import { AdminService } from '../../core/services/admin.service';
+import { utcToLocal } from '../../core/utils/date.util';
 
 @Component({
     selector: 'app-admin-audit',
@@ -16,6 +17,7 @@ import { AdminService } from '../../core/services/admin.service';
     changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class AdminAudit implements OnInit {
+  readonly utcToLocal = utcToLocal;
     private adminService = inject(AdminService);
 
     logs = signal<any[]>([]);

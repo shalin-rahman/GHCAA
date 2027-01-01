@@ -4,6 +4,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
 import { safeImageUrl } from '../../core/utils/image.util';
+import { utcToLocal } from '../../core/utils/date.util';
 import { ElectionsService } from '../../core/services/elections.service';
 import { ElectionPersonasService } from '../../core/services/election-personas.service';
 import { NotificationService } from '../../core/services/notification.service';
@@ -42,6 +43,7 @@ export class OfficialsDashboard {
     getElectionPhaseLabel = getElectionPhaseLabel;
     getElectionPhaseClass = getElectionPhaseClass;
     approvalLabels = ELECTION_APPROVAL_ACTION_LABELS;
+    readonly utcToLocal = utcToLocal;
 
     list = signal<AdminElectionDto[]>([]);
     loading = signal(true);

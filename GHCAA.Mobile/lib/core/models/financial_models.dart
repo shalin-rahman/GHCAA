@@ -1,3 +1,4 @@
+import '../utils/app_utils.dart';
 /// Typed shape for GET /financials/my-history (PaymentHistory) and
 /// GET /financials/my-dues (MembershipDue). Required fields mirror GHCAA.Domain's
 /// non-nullable columns (Amount, PaidAt, IsPaid) — a missing one means the API
@@ -27,7 +28,7 @@ class LedgerEntry {
   factory LedgerEntry.fromJson(Map<String, dynamic> json) {
     return LedgerEntry(
       amount: (json['amount'] as num).toDouble(),
-      paidAt: DateTime.parse(json['paidAt'] as String),
+      paidAt: AppUtils.parseUtc(json['paidAt'] as String)!,
       financialCategory: json['financialCategory'] as String,
       notes: json['notes'] as String?,
       status: json['status']?.toString(),

@@ -75,6 +75,12 @@ describe('OfficialsDashboard', () => {
         expect(page.showKeyCard()).toBe(false);
     });
 
+    it('reads server times as UTC', () => {
+        const page = create(['ViewAudit']);
+
+        expect(page.utcToLocal('2026-10-01T10:00:00')?.toISOString()).toBe('2026-10-01T10:00:00.000Z');
+    });
+
     it('loads each card only for its own permission', () => {
         const page = create(['DecideNominations', 'ViewAudit']);
 
