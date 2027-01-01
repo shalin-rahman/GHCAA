@@ -305,16 +305,16 @@ were re-taken on 1 January 2027 against the tree: 94 `DbSet` properties, 82 Flue
 classes, 49 enumerations in `GHCAA.Domain`, 449 endpoint attributes (192 GET, 190 POST, 30 PUT, 32 DELETE, 5 PATCH)
 in 50 controller files that hold 51 classes, 64 interfaces under `GHCAA.Application/Interfaces`, 60 classes
 named `*Service` in `GHCAA.Infrastructure/Services`, the baseline and 46 later migrations under
-`GHCAA.Infrastructure/Data/Migrations/PgSql`, 127 web files with a component and 3,994 lines of `styles.scss`. The test
+`GHCAA.Infrastructure/Data/Migrations/PgSql`, 127 web files with a component and 4,010 lines of `styles.scss`. The test
 suites hold 2,112 backend test methods with 519 case rows, 146 web spec files, 32 end-to-end and visual files, and
 85 mobile test files with 473 cases. Chapter 11 keeps the 432 endpoints and 93 entity sets of 21 December 2026 where the
 function-point sum uses them, with that date. `lint.py` compares the structure counts with the tree on every
 build. Re-take the rest before submission with the commands in `docs/PROJECT_MAP.md` and the test suites.
 
-The Chapter 11 effort figures (tasks, commit-days, critical path, line counts and the effort
-estimates) come from one run of `python docs/book/build/wbs.py`, taken on 3 November 2026. The
-chapter and the outline's Chapter 11 block must quote the same run. Re-run it and refresh both
-together.
+The Chapter 11 figures come from two dated counts. Size and effort (endpoints, entity sets, line
+counts) are of 21 December 2026. Tasks, work packages and commit-days are of 30 December 2026, from
+`python docs/book/build/wbs.py`. The chapter and the outline's Chapter 11 block must quote the same
+counts. Re-run and refresh both together.
 
 ## Before submission
 

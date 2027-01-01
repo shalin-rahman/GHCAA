@@ -3910,7 +3910,7 @@ left out:
   44, 59, 60, 62, 63 and 68.
 - Chapters 7 and 9 to 13 hold no diagram. The outline lists 24 figures for chapter 11, 8 for
   chapter 7, and 20, 10, 10 and 2 artefacts for chapters 9, 10, 12 and 13. All of them would not
-  fit the 80 to 90 pages the owner set on 2026-11-16, so H04 asks which to draw first.
+  fit the page limit (at most 78 pages since 2027-01-01), so H04 asks which to draw first.
 - No tool in the repo measures latency, complexity, coupling or maintainability index. Backend
   coverage files exist under the test project's TestResults folder (Cobertura, from
   `coverlet.collector`); the web client has `npm run test:coverage`.
@@ -4487,6 +4487,7 @@ brief asks for it.
 | 2027-01-01 | 84.110 (S137), DONE; 84.111 (added), S138 (added) | New `ScholarshipReviewers` table and three admin routes to appoint, list and remove a reviewer. The review routes check for an admin or a current reviewer on every request and answer 403 to anyone else. An admin with no member record can read but not score. Backend suite 2548 passed, 0 failed, 1 skipped; contract 4/4. The migration was applied, reapplied and rolled back on a fresh PostgreSQL database and on a copy of the local one. Code and security review done; the older gaps they found are 84.111. |
 | 2027-01-01 | 84.112, DONE | The audit log on web and mobile and the mobile activity screens read the fields the API sends. The Visual profile seeds on SQLite, and the stale end-to-end selectors are fixed. `tests/e2e` 59 passed, 1 skipped. The 38 web screenshot baselines were replaced after the redesign and pass 39 of 39. The mobile images moved to 84.113. |
 | 2027-01-01 | 84.114, DONE | New membership numbers continue after the highest number of the month, archived members included. Before, registration failed once the newest numbered member was archived. The three walkthroughs pass; election and event ran on the build before this change. |
+| 2027-01-02 | 84.115, DONE | Final read of the dissertation at the owner's request. Findings fixed, 78 pages in the Word PDF, strict build clean, build tests 141 passed. The viva checklist, the findings list and the book README follow the book. Open track H cards are unchanged. |
 <!-- backlog-check: on -->
 
 ## 13. History

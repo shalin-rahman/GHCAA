@@ -1,7 +1,7 @@
 # Viva checklist
 
 Likely questions, short answers taken from the book, and the demo steps. Section numbers point to the
-book as built on 2027-01-01. If the book changes, check the numbers here again.
+book as built on 2027-01-02. If the book changes, check the numbers here again.
 
 ## Before the day
 
@@ -130,6 +130,17 @@ The method transfers. The cost figure does not (§13.2). It has been tried on on
 There was no formal ethics review. Permission and consent were verbal and were not documented (§4.8, on
 ethics). Participants are named by office only.
 
+**You built it and you judged it. Who else checked the work?**
+Two outside checks were made (§4.9, on the limits of the method). An officer of the Association went
+through the modules with me in the formal technical review on 3 July 2026. The Law Secretary read the
+requirements against the constitution and found two clauses I had read wrongly (§3.8, on requirements
+validation). Every other judgement is mine, and the book says so.
+
+**How much of this is AI or older code?**
+The Declaration discloses both. I wrote the platform as sole maintainer, with AI-assisted tools and with
+code reused from my earlier projects. The effort estimate takes off 14% for reuse, which was measured, and
+30% for tooling, which is my judgement (§11.5, on effort). Tool use was not logged, so I give no share of the code.
+
 **Did Spec Kit specifications drive the build?**
 No. I adopted Spec Kit on 21 September 2026, after most of the platform existed. The domain specs describe the
 code and found seven defects, all fixed (§3.9).
@@ -161,8 +172,8 @@ Not in the pipeline. Backend tests use the in-memory provider and SQLite, so a q
 on PostgreSQL. This is a stated threat to validity (§9.4.2 and §12.9).
 
 **Was there an independent security audit?**
-No, and no penetration test. I assessed the system myself against OWASP ASVS 4.0.3. Of the twelve
-chapters in Table 8.2, six are met, three are partial and three were not assessed.
+No, and no penetration test. I assessed the system myself against OWASP ASVS 4.0.3. Of the fourteen
+chapters in Table 8.2, six are met, three are partial and five were not assessed.
 
 **Does it comply with data protection law?**
 I do not claim that. §8.9 compares the design with the law and names the gaps. The time of consent is stored

@@ -1,7 +1,26 @@
 # Book review findings
 
-As of 31 December 2026. "Verified" was checked in the code or the text. "To check" was only noticed. `08:78` means
+As of 31 December 2026, with a closing note of 2 January 2027 below. "Verified" was checked in the code or the text. "To check" was only noticed. `08:78` means
 line 78 of the Chapter 8 file before any cut.
+
+## Closed on 2 January 2027
+
+The whole book was read once more, its findings were fixed and the file stayed at 78 pages. The lists below are kept
+as the record of the earlier review, not as open work. A search on 2 January found none of the old counts or wordings
+marked "Verified" below still in the chapters.
+
+Changed by the final read:
+
+- The Law Secretary found two misread clauses, so the book now names two outside checks, not one (§3.8, §4.9).
+- The Declaration discloses AI-assisted tools and code reused from earlier projects.
+- Figure 12.1 was taken again with made-up applicants.
+- Appendix B names shorter tests for FR-01, FR-02 and NFR-S5. `PREFERRED` in `traceability.py` holds the choice.
+
+Not checked: web references [54] to [68], the law passages in §8.9 against the official text, the middleware order in
+Chapter 6 and the retention days.
+
+With the owner: the supervisor's approval of the title, signatures and dates, and the department's rule on disclosing
+AI tools.
 
 ## For the owner: do not edit
 
@@ -34,7 +53,7 @@ These would change an argument or a finding.
 | 5 | Counts now 93; sixteen edits. BR-01, 02, 03, 05, 08, 09, the FR-36 gap, token times and payment queue order were checked and are right |
 | 7 | Counts re-dated 31 December 2026, Table 7.1 recounted; about twenty statements corrected. The full list is `FIX` in `2026-12-31-book-cut-tools/cmp7.py` |
 
-## To fix
+## To fix (list of 31 December 2026, closed above)
 
 ### Front matter
 
