@@ -20,10 +20,17 @@ test.describe('Messaging Feature', () => {
 
     // Verify UI elements
     await expect(page.getByText('Conversations', { exact: true })).toBeVisible();
-    await expect(page.getByPlaceholder('Search people...')).toBeVisible();
-    await expect(page.getByPlaceholder('Type a message...')).toBeVisible();
+    await expect(page.locator('input[placeholder="Search people..."]')).toBeVisible();
 
-    // Type a message
+    // The message box only appears once a conversation is open
+    await page.getByRole('button', { name: 'New Message' }).click();
+    const modal = page.locator('.modal-overlay');
+    await modal.locator('input[placeholder="Search by name or member ID..."]').fill('Roksana');
+    await modal.locator('li', { hasText: 'Roksana' }).first().click();
+    await modal.getByPlaceholder('Type your first message').fill('Hello from the E2E suite');
+    await modal.getByRole('button', { name: 'Send' }).click();
+    await expect(modal).not.toBeVisible();
+
     await page.getByPlaceholder('Type a message...').fill('Hello this is an E2E test message');
     
     // Check if the input contains the typed message

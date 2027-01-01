@@ -2,7 +2,7 @@
     background: var(--bg-color);
     color: var(--text-main);
     min-height: 100vh;
-    padding: 5rem 2rem;
+    padding: calc(5rem - var(--page-pad)) 2rem 5rem;
 }
 
 /* Inside the member portal the layout already pads the page and there is no public navbar to clear. */

@@ -13,9 +13,8 @@ using Moq;
 namespace GHCAA.Tests.Services
 {
     // Regression coverage for TODO 44.18: a protected account's SuperAdmin role must survive
-    // a full Users-table wipe+reseed (the shape of Program.cs's Visual-profile
-    // OverrideEFCoreMigratedData path), as long as ProtectedSuperAdminSeeder.EnsureAsync runs
-    // after that reseed rather than before it.
+    // a full wipe and reseed of the Users table, as long as ProtectedSuperAdminSeeder.EnsureAsync
+    // runs after that reseed rather than before it.
     [TestFixture]
     public class ProtectedSuperAdminSeederTests : TestBase
     {
@@ -70,8 +69,8 @@ namespace GHCAA.Tests.Services
             var restored = await _context.Users.Include(u => u.Roles).FirstAsync(u => u.Username == "protected-test-admin");
             restored.Roles.Should().Contain(r => r.Name == "SuperAdmin");
 
-            // Simulate Program.cs's OverrideEFCoreMigratedData: wipe every User row and
-            // re-insert from a source with no role data (mirrors Seed/Visual/users.json).
+            // Wipe every User row and re-insert from a source with no role data, as in
+            // Seed/Visual/users.json.
             _context.Users.RemoveRange(_context.Users);
             await _context.SaveChangesAsync();
             _context.Users.Add(new User

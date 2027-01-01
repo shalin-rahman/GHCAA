@@ -1,53 +1,59 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:ghcaa_mobile/main.dart' as app;
+
+import 'sign_in.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   group('Article Contribution E2E (Mobile)', () {
     testWidgets('Member can submit an article and see it in Pending state', (tester) async {
-      // 1. Launch & Login
-      app.main();
-      await tester.pumpAndSettle();
+      usePhoneWindow(tester);
 
-      await tester.enterText(find.byType(TextField).first, 'demo_user');
-      await tester.enterText(find.byType(TextField).last, 'DemoPass123!');
-      await tester.tap(find.text('LOGIN'));
-      await tester.pumpAndSettle(const Duration(seconds: 5));
+      // app.main() replaces ErrorWidget.builder; see launchAndSignIn.
+      final originalErrorWidgetBuilder = ErrorWidget.builder;
+
+      // 1. Launch & Login
+      await launchAndSignIn(tester);
 
       // 2. Open Articles
-      await tester.tap(find.byTooltip('Open navigation menu'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('My Articles'));
-      await tester.pumpAndSettle();
+      await openFromDrawer(tester, 'Articles');
 
-      // 3. Tap Submit New Article
-      await tester.tap(find.byIcon(Icons.add));
+      // 3. Open the submission form
+      await tester.tap(find.text('SUBMIT STORY'));
       await tester.pumpAndSettle();
 
-      // 4. Fill form
-      final titleField = find.byType(TextFormField).first;
-      final bodyField = find.byType(TextFormField).at(1);
-
-      await tester.enterText(titleField, 'Visual E2E Test Article');
-      await tester.enterText(bodyField,
-          'This article was submitted by an automated E2E test to verify the editorial workflow.');
+      // 4. Fill the headline, summary and content, and leave the category as is.
+      // The title is unique so a second run on the same database still works.
+      final title = 'E2E Article ${DateTime.now().millisecondsSinceEpoch}';
+      final fields = find.byType(TextFormField);
+      for (final (index, text) in [
+        (0, title),
+        (1, 'Short summary from the integration test.'),
+        (2, 'This article checks that a member can submit a story for review.'),
+      ]) {
+        await tester.ensureVisible(fields.at(index));
+        await tester.enterText(fields.at(index), text);
+        await tester.pump();
+      }
 
       // 5. Submit
-      await tester.tap(find.widgetWithText(ElevatedButton, 'Submit'));
-      await tester.pumpAndSettle(const Duration(seconds: 2));
+      final submitButton = find.text('SUBMIT FOR REVIEW');
+      await tester.ensureVisible(submitButton);
+      await tester.pumpAndSettle();
+      await tester.tap(submitButton);
+      await tester.pump();
 
-      // Verify success feedback: either a toast, 'pending' label, or redirect back to articles screen
-      final successFeedback = find.byWidgetPredicate((w) =>
-        w is Text && (
-          (w.data?.toLowerCase().contains('submitted') ?? false) ||
-          (w.data?.toLowerCase().contains('pending') ?? false) ||
-          (w.data == 'My Articles')
-        )
-      );
-      expect(successFeedback, findsAtLeastNWidgets(1));
+      // 6. The app returns to the list, which shows the new story as pending
+      await pumpUntilFound(tester, find.text('Articles & Submissions'));
+      await pumpUntilFound(tester, find.text(title));
+      await tester.pumpAndSettle();
+      expect(find.text('Articles & Submissions'), findsOneWidget);
+      expect(find.text(title), findsOneWidget);
+      expect(find.text('PENDING'), findsAtLeastNWidgets(1));
+
+      ErrorWidget.builder = originalErrorWidgetBuilder;
     });
   });
 

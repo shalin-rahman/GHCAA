@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixture';
 
 test.describe('Portal Dashboard Visual Freeze', () => {
   test.beforeEach(async ({ page }) => {
@@ -19,7 +19,7 @@ test.describe('Portal Dashboard Visual Freeze', () => {
     
     // Wait for the dashboard grid and banners
     await expect(page.locator('.dashboard-grid')).toBeVisible();
-    await expect(page.locator('.stats-row')).toBeVisible();
+    await expect(page.locator('.stats-grid')).toBeVisible();
     
     // Ensure skeleton loaders are gone
     await page.waitForSelector('.skeleton-loader', { state: 'detached' });

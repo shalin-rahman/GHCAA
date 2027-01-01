@@ -144,7 +144,7 @@ structural.
 
 The web client is read here against Pressman and Maxim's design pyramid [44]. The public route tree is open.
 The portal, the officials' pages and the admin console each sit behind a guard, and a further guard keeps
-some admin pages for the SuperAdmin role. One global stylesheet of 3,960 lines holds the colour, spacing and
+some admin pages for the SuperAdmin role. One global stylesheet of 4,010 lines holds the colour, spacing and
 type tokens for all of them. Officers edit the site's text blocks without a deployment (FR-45).
 
 Pagination, notifications and the footer are each written once and shared. Editing a member's record is not.
@@ -178,8 +178,8 @@ tagline still showed its old text for that reason.
 ### 6.9.1 Principles applied
 
 The four projects of Section 6.3 enforce separation of concerns and dependency inversion. Services follow the
-subsystem boundaries of Section 3.5, and raising a due and posting a ledger entry are separate services,
-because BR-07 depends on that split. A new payment gateway is a new `IPaymentGatewayService` class and one
+subsystem boundaries of Section 3.5, and a ledger entry is posted when an officer verifies a payment, not when
+a due is raised (BR-07). A new payment gateway is a new `IPaymentGatewayService` class and one
 registration. No controller uses the database context. Eight did until 6 September 2026, when each was moved
 behind an Application interface. `AddInfrastructure` registers each service class under its interface and
 stops the start if two classes claim one interface.
@@ -201,8 +201,8 @@ The payment gateways show most of the patterns in one place. `PaymentGatewayFact
 contract (adapter). The services stand in front of the database context as a service layer. EF Core already
 supplies the unit of work and the repository, so a repository per entity was rejected.
 
-Three anti-patterns were looked for. A finance service that owned both the workflow and the ledger was avoided
-by keeping `FinancialService` and `FinancialLedgerService` apart. The duplicated member editors of Section 6.7
+Three anti-patterns were looked for. One finance service for everything was avoided only in part: manual ledger
+entries have their own service, but `FinancialService` posts the entry for a payment. The duplicated member editors of Section 6.7
 remain. The domain model is anaemic in Fowler's sense [2]: the rules are in the services and the entities
 hold data. That was noticed and accepted, since a richer model would move authorisation out of the layer where
 the API enforces it uniformly.

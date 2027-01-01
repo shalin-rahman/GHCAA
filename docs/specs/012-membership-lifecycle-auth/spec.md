@@ -240,8 +240,8 @@ Acceptance Scenarios:
   Workflow.DefaultMembershipType, or General if unset, ignoring any MembershipType value
   submitted by the applicant. [code]
 - FR-004: The system shall generate a unique MembershipNumber in the form
-  GHC + yyMM + a 3-digit sequence, sequenced by Member insertion order within the current
-  year-month prefix. [code]
+  GHC + yyMM + a 3-digit sequence. The next number is one more than the highest used in the
+  current year-month prefix, archived members included. [code]
 - FR-005: The system shall reject a registration submission that has no academic-history
   record, or whose first record is not flagged as the institutional profile record. [code+test]
 - FR-006: The system shall reject a registration submission whose applicant is younger than 13

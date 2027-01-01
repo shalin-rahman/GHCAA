@@ -29,7 +29,7 @@ class _SubmitArticleScreenState extends ConsumerState<SubmitArticleScreen> {
   final _contentController = TextEditingController();
   final _summaryController = TextEditingController();
 
-  String _selectedCategory = 'Article';
+  String _selectedCategory = 'Regular';
   String? _imageUrl;
   File? _imageFile;
   bool _isUploadingImage = false;

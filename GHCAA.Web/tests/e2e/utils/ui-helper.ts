@@ -54,8 +54,8 @@ export async function registerNewMemberViaUi(page: Page): Promise<NewMember> {
   await page.locator('input[name="fullName"]').fill(member.name);
   await page.locator('input[name="fatherName"]').fill('E2E Father');
   await page.locator('input[name="motherName"]').fill('E2E Mother');
-  await page.locator('input[name="dateOfBirth"]').fill('15-06-1990');
-  await page.locator('input[name="dateOfBirth"]').blur();
+  await page.locator('#reg-dateOfBirth').fill('15-06-1990');
+  await page.locator('#reg-dateOfBirth').blur();
 
   await page.locator('input[name="nid"]').fill(member.nid);
   await page.locator('select[name="gender"]').selectOption('Male');

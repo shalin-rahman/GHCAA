@@ -50,7 +50,7 @@ CLIENT_TESTS = [
 # representative extract, so this list matches it rather than every tagged requirement.
 ROWS = [
     ("FR-01", "—", "P1", "Registration flow, §5.3",
-     "Registration endpoint and application service"),
+     "Registration endpoint and service"),
     ("FR-02", "DC-08", "P1", "Membership state machine, §5.4",
      "Membership status transitions"),
     ("FR-03", "—", "P1", "Masking projection, §8.9",
@@ -199,12 +199,14 @@ MAX_TESTS_SHOWN = 1
 
 # The test printed for a row whose first test by name says little about the requirement.
 PREFERRED = {
+    "FR-01": "Register_ReturnsCreatedAtAction",
+    "FR-02": "GetStatusAsync_WithValidMemberId_ShouldReturnStatus",
     "FR-21": "RecordPaymentAsync_ShouldAddPaymentAndReturnDto",
     "FR-25": "Reverse_AddsOppositeEntry_AndLeavesTheOriginalUntouched",
     "FR-36": "VoteOnConstitutionAsync_AcceptsVotingTierMember",
     "FR-37": "Tally_ReportsTwoThirds_WithoutPublishingTheAmendment",
     "FR-44": "DeletePaymentAsync_ShouldRemovePaymentAndLogActivity",
-    "NFR-S5": "RotateRefreshToken_ReplayOfARotatedToken_RevokesWholeFamilyAndRotatesStamp",
+    "NFR-S5": "StaleStamp_Returns401",
 }
 
 

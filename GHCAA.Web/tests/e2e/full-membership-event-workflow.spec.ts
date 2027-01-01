@@ -21,9 +21,11 @@ const EVENT_TITLE = `E2E Event ${RUN_ID}`;
 const ADMIN_USER = 'superadmin';
 const ADMIN_PASS = 'SuperAdminPassword123!';
 
-function toDateTimeLocal(value: Date): string {
+async function fillDateTime(page: Page, control: string, value: Date): Promise<void> {
   const pad = (part: number) => String(part).padStart(2, '0');
-  return `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}T${pad(value.getHours())}:${pad(value.getMinutes())}`;
+  const field = page.locator(`app-date-input[formcontrolname="${control}"]`);
+  await field.locator('input.dpi-text').fill(`${pad(value.getDate())}-${pad(value.getMonth() + 1)}-${value.getFullYear()}`);
+  await field.locator('input.dpi-time').fill(`${pad(value.getHours())}:${pad(value.getMinutes())}`);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -200,10 +202,10 @@ test('Comprehensive GHCAA Ecosystem Workflow', async ({ page, request }) => {
   const eventEnd = new Date(eventStart.getTime() + 8 * 60 * 60 * 1000);
   const registrationStart = new Date(Date.now() - 60 * 60 * 1000);
   const registrationEnd = new Date(eventStart.getTime() - 60 * 60 * 1000);
-  await page.locator('input[formControlName="startDate"]').fill(toDateTimeLocal(eventStart));
-  await page.locator('input[formControlName="endDate"]').fill(toDateTimeLocal(eventEnd));
-  await page.locator('input[formControlName="registrationStartDate"]').fill(toDateTimeLocal(registrationStart));
-  await page.locator('input[formControlName="registrationEndDate"]').fill(toDateTimeLocal(registrationEnd));
+  await fillDateTime(page, 'startDate', eventStart);
+  await fillDateTime(page, 'endDate', eventEnd);
+  await fillDateTime(page, 'registrationStartDate', registrationStart);
+  await fillDateTime(page, 'registrationEndDate', registrationEnd);
   await page.locator('input[formControlName="location"]').fill('Munshiganj');
   await page.locator('input[formControlName="registrationFee"]').fill('500');
   
@@ -227,8 +229,11 @@ test('Comprehensive GHCAA Ecosystem Workflow', async ({ page, request }) => {
   }
 
   // Register for Event
-  await page.goto('/portal/events');
-  await page.waitForSelector(`text=${EVENT_TITLE}`);
+  // The API caches the event list for 30 seconds, so a new event can take a few reloads to show.
+  await expect(async () => {
+    await page.goto('/portal/events');
+    await expect(page.getByText(EVENT_TITLE).first()).toBeVisible({ timeout: 4000 });
+  }).toPass({ timeout: 45000 });
   const eventCard = page.locator('.event-card', { hasText: EVENT_TITLE }).first();
   await eventCard.locator('button', { hasText: /Secure Pass|Join Event/ }).click();
   await page.waitForSelector('text=Event Registration');

@@ -73,8 +73,8 @@ class _ActivityLogScreenState extends ConsumerState<ActivityLogScreen> {
               onRetry: () => ref.invalidate(activityHistoryTrackerProvider),
               data: (logs) {
                 final filtered = logs.where((log) {
-                  final action = (log['action'] ?? '').toString().toLowerCase();
-                  final details = (log['details'] ?? '').toString().toLowerCase();
+                  final action = (log['activityType'] ?? '').toString().toLowerCase();
+                  final details = (log['description'] ?? '').toString().toLowerCase();
                   return action.contains(searchQuery) || details.contains(searchQuery);
                 }).toList();
 
@@ -108,9 +108,9 @@ class _ActivityLogScreenState extends ConsumerState<ActivityLogScreen> {
                                 return Padding(
                                   padding: const EdgeInsets.only(bottom: 12.0),
                                   child: GlassTile(
-                                    icon: _getIconForAction(log['action']),
-                                    title: (log['action'] ?? 'SYSTEM EVENT').toUpperCase(),
-                                    subtitle: '${log['details']}\n${log['createdAt'] != null ? AppUtils.formatDate(AppUtils.parseUtc(log['createdAt'])) : ''}',
+                                    icon: _getIconForAction(log['activityType']),
+                                    title: (log['activityType'] ?? 'SYSTEM EVENT').toUpperCase(),
+                                    subtitle: '${log['description'] ?? ''}\n${log['timestamp'] != null ? AppUtils.formatDate(AppUtils.parseUtc(log['timestamp'])) : ''}',
                                     onTap: () => HapticFeedback.lightImpact(),
                                   ),
                                 );

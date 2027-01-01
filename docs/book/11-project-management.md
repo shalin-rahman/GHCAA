@@ -18,7 +18,7 @@ Pressman and Maxim organise project management around people, product, process a
 
 A count on 30 December 2026 sorted the tracker's 101 work packages and 1,306 tasks by how each arrived. Of the work packages, 31 (31%) were planned. The other 70 (69%) were not: 43 came from stakeholder feedback, 16 from defects and 11 from reviews. Of the tasks, 1,058 (81%) arrived after the work they belong to had started: 550 (42%) as feedback, 377 (29%) as review findings and 131 (10%) as defects.
 
-A work breakdown drawn before the first line of code would have covered less than a quarter of what the project went on to do. Section 11.3 therefore builds its network afterwards, from the components the finished codebase has.
+A work breakdown drawn before the first line of code would have missed most of this. Section 11.3 therefore builds its network afterwards, from the finished codebase. Table 11.1 counts 1,128 of the tasks. It leaves out the other 178, in five later packages, mostly one engineering audit.
 
 ## 11.2 Work Breakdown Structure
 

@@ -1,4 +1,4 @@
-import { test, expect, Page } from '@playwright/test';
+import { test, expect, Page } from './fixture';
 
 // Reusable auth helper
 async function loginAsMember(page: Page) {

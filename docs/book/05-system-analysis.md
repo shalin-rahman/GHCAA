@@ -10,8 +10,8 @@ Chapter 9 tests them.
 Structured analysis uses data-flow diagrams to show what moves through the system and where it is stored.
 Object-oriented analysis shows what the lasting things in the system are and what each is responsible for.
 State modelling is added because the member, the payment and the constitution pass through official states,
-which neither of the other views shows. The literature is divided on mixing the first two [36]. They are
-kept side by side here and not merged.
+which neither of the other views shows. The first two are kept side by side here
+and not merged.
 
 ## 5.2 Structured Analysis: Data-Flow Modelling
 
@@ -213,7 +213,7 @@ flowchart LR
 ```mermaid
 stateDiagram-v2
     [*] --> Applied
-    Applied --> Active : approved, FR-14, dues raised
+    Applied --> Active : approved, FR-19, dues raised
     Applied --> Rejected : rejected, reason recorded
     Active --> InactivePayment : arrears flagged,<br/>officer act, DC-07
     Active --> InactiveResigned : resignation recorded

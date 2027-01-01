@@ -7,6 +7,12 @@ export class AuthHelper {
 
   async login(username = 'superadmin', password = 'SuperAdminPassword123!') {
     const currentPassword = rotatedPasswords.get(username) ?? password;
+    // Org config must load before feature-guarded routes (gallery, jobs). It is requested
+    // while the login page starts, so listen before navigating.
+    const configLoaded = this.page.waitForResponse(
+      (resp) => resp.url().includes('/api/config'),
+      { timeout: 15000 }
+    ).catch(() => null);
     await this.page.goto('/login');
     // Using placeholders as the selectors might vary (formControlName is common in Angular)
     // We try multiple selectors to be robust
@@ -18,7 +24,8 @@ export class AuthHelper {
     await passwordInput.fill(currentPassword);
     await submitButton.click();
 
-    if (await this.page.waitForURL(/\/portal\/change-password$/, { timeout: 5000 }).then(() => true).catch(() => false)) {
+    await this.page.waitForURL(/\/(admin|portal)\//, { timeout: 15000 });
+    if (/\/portal\/change-password$/.test(this.page.url())) {
       const replacementPassword = `${currentPassword}Changed!`;
       await this.page.locator('input[name="oldPassword"]').fill(currentPassword);
       await this.page.locator('input[name="newPassword"]').fill(replacementPassword);
@@ -42,11 +49,7 @@ export class AuthHelper {
       { timeout: 15000 }
     );
 
-    // Org config must load before feature-guarded routes (gallery, jobs)
-    await this.page.waitForResponse(
-      (resp) => resp.url().includes('/api/config'),
-      { timeout: 15000 }
-    ).catch(() => {});
+    await configLoaded;
   }
 
   async logout() {

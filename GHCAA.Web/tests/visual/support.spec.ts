@@ -1,4 +1,4 @@
-import { test, expect, Page } from '@playwright/test';
+import { test, expect, Page } from './fixture';
 
 async function loginAsMember(page: Page) {
   await page.goto('/');
@@ -24,7 +24,8 @@ test.describe('Support & Communication Visual Freeze', () => {
 
   test('Support: Member messages inbox should match baseline', async ({ page }) => {
     await page.goto('/portal/messages');
-    await page.waitForLoadState('networkidle');
+    // Chat keeps a live connection open, so the page never reaches network idle
+    await expect(page.getByRole('heading', { name: 'Select a conversation' })).toBeVisible();
     await page.waitForTimeout(800);
     await expect(page).toHaveScreenshot('messages-inbox.png', { fullPage: true });
   });

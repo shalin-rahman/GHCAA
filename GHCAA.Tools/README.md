@@ -31,7 +31,7 @@ Starts the stack in **separate windows**:
 **URLs** (see `GHCAA.API/Properties/launchSettings.json` profile `https`):
 
 - API HTTPS: `https://localhost:7214` (Swagger: `/swagger`)
-- API HTTP: `http://localhost:5087`
+- API HTTP: `http://localhost:5087` (Swagger: `/swagger`). Use this one if HTTPS fails because the machine does not trust the development certificate.
 - Web: `http://localhost:4200`
 
 **Database provider override**

@@ -1592,6 +1592,12 @@ $_size: (1: 0.25rem, 2: 0.5rem, 6: 1.5rem, 8: 2rem, 10: 2.5rem, 12: 3rem, 14: 3.
   animation: fadeIn 0.4s ease-out;
 }
 
+/* The public shell has no top padding, so a page that opens with this header would touch the nav bar. */
+app-public-layout app-page-header {
+  display: block;
+  padding-top: var(--page-pad);
+}
+
 .page-header {
   display: flex;
   justify-content: space-between;
@@ -1865,6 +1871,11 @@ $_size: (1: 0.25rem, 2: 0.5rem, 6: 1.5rem, 8: 2rem, 10: 2.5rem, 12: 3rem, 14: 3.
     &:hover::before {
       opacity: 1;
     }
+  }
+
+  /* The button is absolute, so the card keeps a strip free under the label. */
+  &:has(.stat-cta) {
+    padding-bottom: 3rem;
   }
 
   &.highlight {

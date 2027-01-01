@@ -10,7 +10,7 @@ that record decays as people move, change telephone numbers and stop paying subs
 
 The higher-education literature treats alumni relations mainly as the front end of fundraising. Monks found
 that giving follows the quality of the undergraduate experience and sustained contact after graduation, not
-income alone [8]. Weerts and Ronco showed that the activities which predict money are not the ones which
+income alone [8]. Weerts and Ronca showed that the activities which predict money are not the ones which
 predict time [9]. Both findings mean that an alumni platform is worth having only if its record survives a
 decade. That literature assumes an advancement office, a CRM licence and paid staff. A government college
 alumni association in Bangladesh has volunteers, a constitution and the treasurer's notebook.
@@ -145,10 +145,10 @@ any measurement is reported, so that Chapter 12 cannot choose its criteria after
 Three contributions are claimed, and Section 13.1 substantiates them.
 
 1. A method for encoding the written constitution of a voluntary association as traceable software business
-   rules. Every rule carries the article that mandates it, and a five-class scheme (deterministic, state,
-   evidence, procedural, authority) decides what the software may do with it. The method is applied to all
-   sixteen constraints of Section 3.7, enforced through the rules of Section 5.5, pinned for eight of them by
-   the tagged tests of Section 9.4.3, and used to answer RQ3 in Section 12.6.
+   rules. Every rule names its source, and a five-class scheme (deterministic, state,
+   evidence, procedural, authority) decides what the software may do with it. The method classifies all
+   sixteen constraints of Section 3.7, turns those code can decide into the rules of Section 5.5, is pinned
+   for eight by the tagged tests of Section 9.4.3, and is used to answer RQ3 in Section 12.6.
 2. An account of an alumni platform whose payment gateway credentials are unavailable by policy, with the
    security and operational consequences of manual payment and uploaded proof (§8.7).
 3. A characterisation of the requirements of an alumni association under a single-maintainer,

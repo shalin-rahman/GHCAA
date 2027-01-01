@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixture';
 
 test.describe('Governance Visual Freeze', () => {
   test.beforeEach(async ({ page }) => {

@@ -167,14 +167,13 @@ under the Personal Data Protection Act 2026 (§2.8) has not been assessed.
 The members' personal data, which the test environment holds and which the maintainer saw during development, is not
 sold, shared or used for profiling. Fields that no requirement justified were dropped. Section 8.9, on personal data,
 gives the purpose limitation, default non-disclosure and retention position, adopted as design
-obligations. No real member data appears in this dissertation. Every figure, screenshot and
-fixture is synthesised.
+obligations. No real member data appears in this dissertation. Every screenshot uses made-up people.
 
 ## 4.9 Limitations of the Chosen Method
 
 The dual role of researcher and sole developer matters most. Every finding in Chapter 9 and every judgement in Section
-12.7 was reached by the person who wrote the code. The formal technical review is the one point where someone else
-checked the work.
+12.7 was reached by the person who wrote the code. The formal technical review and the Law Secretary's reading are the two
+points where someone else checked the work.
 
 The requirements and the architecture were not fixed before building began. This dissertation presents the state
 reached by December 2026; Section 11.8, on change management, records the changes. This is also a single-case study in

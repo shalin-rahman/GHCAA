@@ -84,7 +84,9 @@
     color: var(--text-muted);
 }
 
+/* min-width lets the table scroll in its wrapper instead of stretching the grid column. */
 .committee-main {
+    min-width: 0;
     min-height: 550px;
     padding: 1.5rem;
     border-radius: var(--radius-md);

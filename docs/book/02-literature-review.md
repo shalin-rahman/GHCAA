@@ -38,7 +38,7 @@ documentation sets.
 
 The institutional literature is dominated by one question: what makes graduates give. Monks found that giving
 relates to satisfaction with the undergraduate experience and to continuing contact, rather than simply to
-income [8]. Weerts and Ronco separated the donor, the volunteer and the person who does both, and showed that
+income [8]. Weerts and Ronca separated the donor, the volunteer and the person who does both, and showed that
 different characteristics predict them [9]. A platform that models engagement as a payment history misses two of
 the three. The constitution agrees: Founding membership requires "documented contribution" and Executive
 membership a meeting-attendance record.
@@ -243,7 +243,7 @@ flowchart TB
 ```
 
 Four defects are visible in the model and each is traced to a requirement in Chapter 3. There is no
-verification deadline, which Article III Section E sets at thirty days (FR-23). There is no receipt
+verification deadline, which Article III Section I sets at thirty days (FR-23). There is no receipt
 and no member-visible record of standing (FR-07, FR-25). Payment and recording are the same act
 performed by the same person, so there is no separation of duty (FR-21). The eligibility question
 that governance depends on has no stored answer (FR-36, FR-38).

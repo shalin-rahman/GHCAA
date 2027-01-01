@@ -177,6 +177,9 @@ namespace GHCAA.Infrastructure.Data
                 throw new ArgumentException($"Invalid PostgreSQL table name: {tableName}", nameof(tableName));
             }
 
+            // SQLite (the Visual profile and tests) moves its counter on insert and has no setval.
+            if (!context.Database.IsNpgsql()) return;
+
             // PostgreSQL identifiers cannot be parameters. The validation above keeps this identifier safe.
 #pragma warning disable EF1003
             await context.Database.ExecuteSqlRawAsync(

@@ -385,7 +385,18 @@ void main() {
     });
 
     testGoldens('Member: Governance (Committee)', (tester) async {
-      await tester.pumpWidgetBuilder(wrapInApp(const GovernanceScreen()));
+      final overrides = [
+        currentECProvider.overrideWith((ref) async => {
+          'period': {'title': 'Executive Committee', 'startDate': '2026-01-01T00:00:00Z', 'endDate': '2027-12-31T00:00:00Z'},
+          'members': [
+            {'positionName': 'President', 'member': {'fullName': 'Test Member One', 'membershipNumber': 'L-0001'}},
+            {'positionName': 'General Secretary', 'member': {'fullName': 'Test Member Two', 'membershipNumber': 'L-0002'}},
+          ],
+        }),
+        activeConstitutionProvider.overrideWith((ref) async => null),
+        openAmendmentsProvider.overrideWith((ref) async => const []),
+      ];
+      await tester.pumpWidgetBuilder(wrapInApp(const GovernanceScreen(), overrides: overrides));
       await screenMatchesGolden(tester, 'member_governance', customPump: pumpAndSettleShort);
     });
 
@@ -500,7 +511,13 @@ void main() {
     });
 
     testGoldens('Admin: Modules registry screen', (tester) async {
-      await tester.pumpWidgetBuilder(wrapInApp(const AdminCMS()));
+      final overrides = [
+        adminGalleriesProvider.overrideWith((ref) async => [
+          {'id': 1, 'title': 'Annual Picnic', 'eventDate': '2026-01-01T00:00:00Z', 'isActive': true, 'photos': []},
+          {'id': 2, 'title': 'Reunion Night', 'eventDate': '2026-02-01T00:00:00Z', 'isActive': false, 'photos': []},
+        ]),
+      ];
+      await tester.pumpWidgetBuilder(wrapInApp(const AdminCMS(), overrides: overrides));
       await screenMatchesGolden(tester, 'admin_modules_registry', customPump: pumpAndSettleShort);
     });
 

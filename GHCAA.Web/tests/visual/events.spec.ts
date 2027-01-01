@@ -1,4 +1,4 @@
-import { test, expect, Page } from '@playwright/test';
+import { test, expect, Page } from './fixture';
 
 async function loginAsMember(page: Page) {
   await page.goto('/');

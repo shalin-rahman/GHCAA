@@ -18,7 +18,7 @@ test.describe('Member Profile E2E', () => {
     await expect(page).toHaveURL(/.*portal\/profile/);
 
     // Verify page header
-    await expect(page.getByText('Member Dashboard')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'My Profile' })).toBeVisible();
     await expect(page.getByText('Manage your association identity and professional details')).toBeVisible();
 
     await page.waitForLoadState('networkidle');
@@ -27,7 +27,7 @@ test.describe('Member Profile E2E', () => {
     await expect(page.locator('.membership-status-card')).toBeVisible();
     
     // Verify status grid metrics
-    await expect(page.getByText('Global Rank')).toBeVisible();
+    await expect(page.getByText('Highest Degree')).toBeVisible();
     await expect(page.getByText('Profile Health')).toBeVisible();
     await expect(page.getByText('Associated Batch')).toBeVisible();
     await expect(page.getByText('Member Since')).toBeVisible();
@@ -38,7 +38,7 @@ test.describe('Member Profile E2E', () => {
     await page.waitForLoadState('networkidle');
 
     // Verify all form sections are present
-    await expect(page.getByText('Secure Identity Details')).toBeVisible();
+    await expect(page.getByText('Personal Details')).toBeVisible();
     await expect(page.getByText('Educational Timeline')).toBeVisible();
     await expect(page.getByText('Professional Experience')).toBeVisible();
     await expect(page.getByText('Profile Photo')).toBeVisible();
@@ -47,8 +47,10 @@ test.describe('Member Profile E2E', () => {
     await expect(page.locator('input[name="fullName"]')).toBeVisible();
     await expect(page.locator('input[name="nid"]')).toBeVisible();
     
-    // NID should be readonly
-    await expect(page.locator('input[name="nid"]')).toHaveAttribute('readonly', '');
+    // Members correct their own NID; verified contact details go through an admin
+    await expect(page.locator('input[name="nid"]')).toBeEditable();
+    await expect(page.locator('input[name="email"]')).toHaveAttribute('readonly', '');
+    await expect(page.locator('input[name="mobileNo"]')).toHaveAttribute('readonly', '');
   });
 
   test('Member can view privacy controls section', async ({ page }) => {
@@ -71,12 +73,12 @@ test.describe('Member Profile E2E', () => {
     await page.waitForLoadState('networkidle');
 
     // Scroll to notifications section
-    const notifSection = page.getByText('Communication Preferences');
+    const notifSection = page.getByText('Email Preferences');
     await notifSection.scrollIntoViewIfNeeded();
     await expect(notifSection).toBeVisible();
 
-    await expect(page.getByText('Receive New Event Announcements')).toBeVisible();
-    await expect(page.getByText('Event Participation Approvals')).toBeVisible();
+    await expect(page.getByText('New event announcements')).toBeVisible();
+    await expect(page.getByText('Event registration approved')).toBeVisible();
   });
 
   test('Member can see the Update Registry button', async ({ page }) => {

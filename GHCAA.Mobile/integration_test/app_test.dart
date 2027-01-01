@@ -1,21 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:ghcaa_mobile/core/storage/storage_service.dart';
-import 'package:ghcaa_mobile/main.dart' as app;
+
+import 'sign_in.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   group('Member E2E Journey (Mobile)', () {
     testWidgets('Login -> Dashboard -> Logout full flow', (tester) async {
-      // A token saved by an earlier run of this same built exe persists in
-      // Windows secure storage across runs. Left in place, the router's
-      // auth-state stream picks it up a couple seconds in and redirects
-      // straight to the dashboard, pulling the login fields out from under
-      // the test.
-      await StorageService().clearAll();
-
       // main() installs a custom ErrorWidget.builder for the production
       // crash screen. IntegrationTestWidgetsFlutterBinding snapshots
       // ErrorWidget.builder before this closure runs and checks it's
@@ -25,28 +18,14 @@ void main() {
       // restore has to happen as the last line of the test body itself.
       final originalErrorWidgetBuilder = ErrorWidget.builder;
 
-      // 1. Launch App
-      app.main();
-      await tester.pumpAndSettle();
+      // 1. Launch the app and log in
+      await launchAndSignIn(tester);
 
-      // 2. Perform Login (AppHomeScreen: TextField + LOGIN button)
-      final usernameField = find.byType(TextField).first;
-      final passwordField = find.byType(TextField).last;
-
-      await tester.enterText(usernameField, 'demo_user');
-      await tester.enterText(passwordField, 'DemoPass123!');
-      // AppHomeScreen shows "LOGIN" both as a section header and as the
-      // button label — scope the tap to the button itself.
-      await tester.tap(find.widgetWithText(ElevatedButton, 'LOGIN'));
-      
-      // Wait for navigation and animations
-      await tester.pumpAndSettle(const Duration(seconds: 5));
-
-      // 3. Verify Dashboard (HashGen --apply seeds Member 9998 "Demo User")
-      expect(find.text('DEMO USER'), findsOneWidget);
+      // 2. Verify Dashboard
+      expect(find.text(seededDisplayName), findsOneWidget);
       expect(find.text('AUTHORIZED ACCESS'), findsOneWidget);
 
-      // 4. Navigate to Digital ID
+      // 3. Navigate to Digital ID
       final idCardAction = find.text('Digital ID');
       await tester.tap(idCardAction);
       await tester.pumpAndSettle();
@@ -56,7 +35,7 @@ void main() {
       // instead, which is stable regardless of branding config.
       expect(find.text('PORTABLE PDF'), findsOneWidget);
 
-      // 5. Logout (the logout button lives on the dashboard app bar, not on
+      // 4. Logout (the logout button lives on the dashboard app bar, not on
       // Digital ID, so go back via the bottom-nav "Home" tab first)
       await tester.tap(find.text('Home'));
       await tester.pumpAndSettle();
@@ -79,7 +58,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 200));
       }
 
-      // 6. Verify back at login. The router sends a logged-out user to
+      // 5. Verify back at login. The router sends a logged-out user to
       // LoginScreen, not the AppHomeScreen used at launch, and its heading
       // is a static string ("GHCAA AUTHENTICATION"), unlike the
       // branding-driven text around it.

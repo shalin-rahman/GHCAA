@@ -28,9 +28,9 @@ export class AdminAudit implements OnInit {
         const q = this.searchQuery().toLowerCase().trim();
         if (!q) return this.logs();
         return this.logs().filter(log =>
-            (log.action || '').toLowerCase().includes(q) ||
-            (log.details || '').toLowerCase().includes(q) ||
-            (log.performedBy || '').toLowerCase().includes(q) ||
+            (log.activityType || '').toLowerCase().includes(q) ||
+            (log.description || '').toLowerCase().includes(q) ||
+            this.memberLabel(log).toLowerCase().includes(q) ||
             (log.ipAddress || '').toLowerCase().includes(q)
         );
     });
@@ -50,17 +50,22 @@ export class AdminAudit implements OnInit {
         });
     }
 
-    getActionIcon(action: string): string {
-        const map: Record<string, string> = {
-            'Login': '🔑',
-            'Update': '📝',
-            'Create': '🆕',
-            'Delete': '🗑️',
-            'Archive': '🗄️',
-            'Approve': '✅',
-            'Email': '✉️',
-            'Payment': '💰'
-        };
-        return map[action] || '📜';
+    memberLabel(log: any): string {
+        return log.member?.fullName || (log.memberId ? `#${log.memberId}` : '');
+    }
+
+    getActionIcon(activityType: string | null | undefined): string {
+        const icons: [string, string][] = [
+            ['login', '🔑'],
+            ['payment', '💰'],
+            ['email', '✉️'],
+            ['update', '📝'],
+            ['registration', '🆕'],
+            ['delete', '🗑️'],
+            ['archive', '🗄️'],
+            ['approve', '✅']
+        ];
+        const type = (activityType || '').toLowerCase();
+        return icons.find(([key]) => type.includes(key))?.[1] ?? '📜';
     }
 }

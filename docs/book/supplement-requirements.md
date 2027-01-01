@@ -276,8 +276,8 @@ every Must requirement has a tagged test.
 
 | Req | DC / clause | Use-case package | Design element (Ch. 5-8) | Implementation artefact (Ch. 7) | Test (Ch. 9) |
 | --- | --- | --- | --- | --- | --- |
-| FR-01 | — | Membership | Registration flow, §5.3 | Registration endpoint and application service | RegisterAsync_WithValidData_ShouldCreateMemberAndPaymentHistory (+12 more) |
-| FR-02 | DC-08 | Membership | Membership state machine, §5.4 | Membership status transitions | GetStatusAsync_WithInvalidMemberId_ShouldThrowException (+2 more) |
+| FR-01 | — | Membership | Registration flow, §5.3 | Registration endpoint and service | Register_ReturnsCreatedAtAction (+13 more) |
+| FR-02 | DC-08 | Membership | Membership state machine, §5.4 | Membership status transitions | GetStatusAsync_WithValidMemberId_ShouldReturnStatus (+3 more) |
 | FR-03 | — | Membership | Masking projection, §8.9 | Field-visibility model and directory projection | GetProfileAsync_WithNonPrivilegedAccess_ShouldReturnMaskedProfile (+2 more) |
 | FR-19 | DC-14 | Membership | Approval flow, §5.3 | Obligation raising on approval | ApproveMemberAsync_AwardsPoints_RaisesTheFirstDue_AndRecordsTheChange (+6 more) |
 | FR-21 | DC-14 | Payments | Ledger model, §6.5 | Payment and verification records | RecordPaymentAsync_ShouldAddPaymentAndReturnDto (+4 more) |
@@ -287,7 +287,7 @@ every Must requirement has a tagged test.
 | FR-36 | DC-03 | Governance | Eligibility rule, §5.5 | Voting eligibility guard | VoteOnConstitutionAsync_AcceptsVotingTierMember (+9 more) |
 | FR-37 | DC-13 | Governance | Threshold reporting, §5.5 | Count and threshold report | Tally_ReportsTwoThirds_WithoutPublishingTheAmendment (+1 more) |
 | FR-44 | DC-14 | Payments | Archival deletion, §8.10 | Global filter on archived records | DeletePaymentAsync_ShouldRemovePaymentAndLogActivity (+9 more) |
-| NFR-S5 | DC-07 | Session | Session invalidation, §8.3 | Security-stamp check per request | RotateRefreshToken_ReplayOfARotatedToken_RevokesWholeFamilyAndRotatesStamp (+12 more) |
+| NFR-S5 | DC-07 | Session | Session invalidation, §8.3 | Security-stamp check per request | StaleStamp_Returns401 (+12 more) |
 
 # Appendix C — Data Dictionary
 

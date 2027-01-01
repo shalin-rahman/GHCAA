@@ -29,7 +29,7 @@ written consent to being studied.
 On the technical side, the choices that paid off were the dull ones: one deployment, one database
 and rules kept in the service layer. The choices that cost time were those that tied the system to
 a single instance, as Section 10.1 describes.
-On method, writing the rules catalogue before the code found faults that tests written from the same
+On method, checking the code against a written rules catalogue found faults that tests written from the same
 misunderstanding would have missed. Reviews and tests found different kinds of fault, and I needed both. I also
 promised more evaluation than one person could deliver.
 On the organisational side, office holders change every term. A system that depends on what one

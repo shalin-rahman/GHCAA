@@ -979,6 +979,57 @@ public class MemberServiceTests : TestBase
             Times.Never);
     }
 
+    // The unique index covers archived members too, so their numbers must not be offered again.
+    [Category("FR-01")]
+    [TestCase("001", "002")]
+    [TestCase("999", "1000")]
+    [TestCase("123456", "001")]
+    public async Task RegisterAsync_WhenHighestNumberBelongsToArchivedMember_ContinuesAfterIt(string archivedSuffix, string expectedSuffix)
+    {
+        var prefix = $"GHC{DateTime.UtcNow:yyMM}";
+        var archived = ListedMember("Archived Holder", 0, archived: true);
+        archived.MembershipNumber = prefix + archivedSuffix;
+        _context.Members.Add(archived);
+        await _context.SaveChangesAsync();
+
+        var dto = CreateValidDto();
+        dto.PaymentMethodId = (await _context.PaymentConfigurations.FirstAsync(x => x.Method == Enums.PaymentMethod.BKash)).Id;
+
+        var memberId = await _service.RegisterAsync(dto, null, null, null);
+
+        var member = await _context.Members.FindAsync(memberId);
+        member!.MembershipNumber.Should().Be(prefix + expectedSuffix);
+    }
+
+    [Category("FR-02")]
+    [Test]
+    public async Task ApproveMemberAsync_WhenHighestNumberBelongsToArchivedMember_ContinuesAfterIt()
+    {
+        var prefix = $"GHC{DateTime.UtcNow:yyMM}";
+        var archived = ListedMember("Archived Holder", 0, archived: true);
+        archived.MembershipNumber = prefix + "007";
+        var older = ListedMember("Older Number", 0);
+        older.MembershipNumber = prefix + "003";
+
+        var applicant = ListedMember("New Applicant", 0);
+        applicant.Status = Enums.MembershipStatus.Applied;
+        applicant.PhotoPath = "test.jpg";
+        applicant.DateOfBirth = new DateTime(1990, 1, 1);
+        applicant.Gender = Enums.Gender.Male;
+        applicant.BloodGroup = Enums.BloodGroup.APositive;
+        applicant.AcademicHistory = new List<AcademicRecord> { new() { InstitutionName = "Govt. Haraganga College", Degree = "HSC", Subject = "Science", PassingYear = 2007, IsOrgProfile = true } };
+        applicant.ProfessionalHistory = new List<ProfessionalRecord> { new() { OrganizationName = "Test Org", Designation = "Developer", StartDate = new DateTime(2015, 1, 1), IsCurrent = true } };
+        _context.Members.AddRange(archived, older, applicant);
+        await _context.SaveChangesAsync();
+
+        _context.PaymentHistories.Add(new PaymentHistory { MemberId = applicant.Id, Amount = 500, Status = Enums.PaymentStatus.Completed, FinancialCategory = Enums.FinancialCategory.RegistrationFee, TransactionId = "TRX-ARCHIVED" });
+        await _context.SaveChangesAsync();
+
+        var result = await _service.ApproveMemberAsync(applicant.Id, 1);
+
+        result.MembershipNumber.Should().Be(prefix + "008");
+    }
+
     [Test]
     public async Task ApproveMemberAsync_WithMultipleMembersSameYear_ShouldGenerateSequentialNumbers()
     {

@@ -18,7 +18,7 @@ test.describe('Governance E2E', () => {
     await expect(page).toHaveURL(/.*portal\/governance/);
 
     // Verify page header
-    await expect(page.getByText('Executive Committee')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Governance', exact: true })).toBeVisible();
     await expect(page.getByText('Official leadership records of the association')).toBeVisible();
 
     await page.waitForLoadState('networkidle');
@@ -32,7 +32,7 @@ test.describe('Governance E2E', () => {
       // Verify card structure
       const firstCard = committeeCards.first();
       await expect(firstCard.locator('h3')).toBeVisible();
-      await expect(firstCard.locator('.position-badge')).toBeVisible();
+      await expect(firstCard.locator('.badge-info')).toBeVisible();
     } else {
       await expect(emptyState).toContainText('No records found');
     }

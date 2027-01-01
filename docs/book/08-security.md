@@ -24,7 +24,7 @@ There are three threats to a session.
 
 - **A token that should be dead.** Without a further check, a token would stay valid until it expires, even if the account has been disabled or the password changed. A security stamp is compared on each request, and a token with an old stamp is refused.
 - **A stolen refresh token.** Each refresh token is used once and replaced. When a used token is presented again, `TokenService` takes it as a sign of theft and revokes every refresh token of that user.
-- **A session left open.** A valid session does not prove that the same person is still at the keyboard. `RequireStepUpAttribute` guards 75 actions in twelve controllers and asks for a confirmation of identity no older than 30 minutes.
+- **A session left open.** A valid session does not prove that the same person is still at the keyboard. `RequireStepUpAttribute` guards 77 actions in twelve controllers and asks for a confirmation of identity no older than 30 minutes.
 
 ## 8.4 Authorisation Model and Roles
 
@@ -143,7 +143,7 @@ flowchart TB
 | V3 Session management | Met | Security stamp, refresh-token reuse detection (§8.3) |
 | V4 Access control | Met, coarse-grained | Role policies and ownership checks; no permission per feature (§8.4) |
 | V5 Validation, sanitisation, encoding | Partial | Rich text sanitised; plain-text fields not checked (§8.5) |
-| V7 Error handling and logging; V10 Malicious code; V11 Business logic | Not assessed | No evidence collected for these three. Package and code scans do run in CI (§8.11) |
+| V1 Architecture; V6 Stored cryptography; V7 Error handling; V10 Malicious code; V11 Business logic | Not assessed | No evidence collected for these five |
 | V8 Data protection | Partial | Masking by default; gateway keys not encrypted, no erasure (§§8.7, 8.9) |
 | V9 Communications | Met | HTTPS outside development, HSTS, security headers (§8.6) |
 | V12 Files and resources | Met | Type, extension and content checks; separate secure folder (§8.5) |
@@ -181,8 +181,8 @@ flowchart LR
 | ID | Risk, all open | Where discussed |
 |---|---|---|
 | RR-1 | Gateway key columns are not encrypted | §8.7 |
-| RR-2 | No retention period or erasure path for a member's personal data | §8.9 |
-| RR-3 | Polls, amendment votes and committee records have no proof against tampering beyond the recorded administrator; kept open on purpose under §2.7 | §§8.8, 8.10 |
+| RR-2 | No retention period or erasure path for personal data; 631 real alumni records, with password hashes, sit in the baseline migration | §§7.14, 8.9 |
+| RR-3 | Polls, amendment votes and committee records have no tamper proof beyond the recorded administrator; open on purpose (§2.7) | §§8.8, 8.10 |
 | RR-4 | Seven of eight CI workflows name third-party actions by a tag that can be moved | §8.11 |
 | RR-5 | The container image is not scanned for known vulnerabilities | §8.11 |
 | RR-6 | No message limit per connection on the SignalR hubs | §8.2 |

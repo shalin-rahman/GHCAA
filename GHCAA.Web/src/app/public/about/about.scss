@@ -10,7 +10,8 @@ $campus-photo: url('/assets/images/campus/ghc-old-building.jpg');
 $campus-fallback: url('/assets/images/concept/artistic_campus_watercolor_1773859737909.png');
 
 .page-header {
-    height: clamp(280px, 48vh, 520px);
+    min-height: clamp(280px, 48vh, 520px);
+    padding: 3rem 0;
     background-color: #000;
     background-image: $campus-photo, $campus-fallback;
     background-size: cover, cover;

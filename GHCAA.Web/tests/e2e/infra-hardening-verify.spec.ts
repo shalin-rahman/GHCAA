@@ -14,7 +14,7 @@ test.describe('Infrastructure Hardening Verification', () => {
     
     // shalin has Admin role — lands on admin portal, not member dashboard
     await expect(page).toHaveURL(/.*admin\/(dashboard|approvals)/, { timeout: 10000 });
-    await expect(page.locator('body')).toContainText('shalin');
+    await expect(page.locator('body')).toContainText('Shalin Rahman');
     await expect(page.getByRole('heading', { name: 'Approvals' })).toBeVisible();
   });
 });

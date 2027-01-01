@@ -1,4 +1,4 @@
-import { test, expect, Page } from '@playwright/test';
+import { test, expect, Page } from './fixture';
 
 async function loginAsAdmin(page: Page) {
   await page.goto('/');
@@ -130,7 +130,7 @@ test.describe('SuperAdmin Panels Visual Freeze', () => {
     await page.waitForTimeout(1000);
     await expect(page).toHaveScreenshot('admin-audit-log.png', {
       fullPage: true,
-      mask: [page.locator('.log-timestamp')],
+      mask: [page.locator('.audit-item .timestamp')],
       timeout: 30000
     });
   });

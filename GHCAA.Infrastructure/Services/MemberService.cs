@@ -210,21 +210,21 @@ namespace GHCAA.Infrastructure.Services
             var now = DateTime.UtcNow;
             var prefix = $"GHC{now:yyMM}";
 
-            // 24.29: Order by Id (insertion order) to avoid lexicographic rollover at 999→1000.
-            var lastMember = await _db.Members
+            // The unique index covers archived members too. Compare as numbers: as text, 999 sorts after 1000.
+            var usedNumbers = await _db.Members
+                .IgnoreQueryFilters()
                 .Where(m => m.MembershipNumber != null && m.MembershipNumber.StartsWith(prefix))
-                .OrderByDescending(m => m.Id)
-                .FirstOrDefaultAsync(cancellationToken);
+                .Select(m => m.MembershipNumber!)
+                .ToListAsync(cancellationToken);
 
-            int nextId = 1;
-            if (lastMember?.MembershipNumber != null && lastMember.MembershipNumber.Length > prefix.Length)
-            {
-                var lastPart = lastMember.MembershipNumber[prefix.Length..];
-                if (int.TryParse(lastPart, out int lastId))
-                    nextId = lastId + 1;
-            }
+            // The member import builds a number from the NID, which can start with the same digits. Skip those.
+            var highest = usedNumbers
+                .Select(number => number[prefix.Length..])
+                .Select(suffix => suffix.Length <= 5 && int.TryParse(suffix, out var sequence) ? sequence : 0)
+                .DefaultIfEmpty(0)
+                .Max();
 
-            return $"{prefix}{nextId:D3}";
+            return $"{prefix}{highest + 1:D3}";
         }
 
         private async Task AddAcademicHistoryAsync(Member member, System.Collections.Generic.IList<AcademicRecordDto>? academicHistory, CancellationToken cancellationToken)

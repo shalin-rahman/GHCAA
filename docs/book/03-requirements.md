@@ -98,7 +98,7 @@ pre-production and exercised there; and the documentation is updated in the same
 
 ## 3.6 Requirements Prioritisation and Traceability
 
-Of the fifty-seven requirements, thirty-eight are Must, twelve Should and seven Could. Anything the constitution
+Of the fifty-seven requirements, thirty-eight are Must, twelve Should and seven Could [36]. Anything the constitution
 mandates was Must without discussion. Eight items are recorded as Won't for this release: live gateway payment,
 election balloting outside the Commission's direction, statutory accounting output, offline-first mobile
 synchronisation, a native desktop client, machine-learning recommendation, an external language-model assistant,
@@ -166,7 +166,8 @@ The requirements were validated four ways.
   members out of the quorum.
 - **Formal technical review**, in Fagan's sense [38]: one session on 3 July 2026, module by module, with an officer
   of the Association as domain reviewer. Most findings concern the implementation.
-  Five concern the specification. None was an error of fact; four were silences. Three changed it: automatic
+  Five concern the specification. Four were silences. Separately, the Law Secretary found two places
+  where a clause had been read wrongly. Three findings changed the specification: automatic
   termination was reduced (§3.2), the membership number moved from application to approval, and the directory default
   changed from disclose to withhold.
 - **Testability audit.** Each non-functional requirement was read against a measurement. Four failed and were

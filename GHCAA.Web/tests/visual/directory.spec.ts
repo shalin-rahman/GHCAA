@@ -1,4 +1,4 @@
-import { test, expect, Page } from '@playwright/test';
+import { test, expect, Page } from './fixture';
 
 async function loginAsMember(page: Page) {
   await page.goto('/');
@@ -18,7 +18,7 @@ test.describe('Directory & Networking Visual Freeze', () => {
   test('Directory: Member directory list should match baseline', async ({ page }) => {
     await page.goto('/portal/directory');
     await page.waitForLoadState('networkidle');
-    await page.waitForSelector('.member-card', { state: 'visible' });
+    await page.waitForSelector('.data-table tbody tr', { state: 'visible' });
     await page.waitForTimeout(800);
     await expect(page).toHaveScreenshot('directory-list.png', { fullPage: true });
   });

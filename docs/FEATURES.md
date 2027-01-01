@@ -224,12 +224,13 @@ The platform operates without live payment-gateway credentials. All payment meth
 
 ### 5.1a Constitution Hub & Election Document Library
 - **Business description**: Publishes the ratified constitution and the election procedure documents to
-  everyone, and lets Voting Members record a position on the active version.
-- **User roles**: Public (read), Member (vote), Admin/SuperAdmin (publish new versions).
+  everyone, and lets Voting Members vote on an amendment while its voting is open.
+- **User roles**: Public (read), Member (vote), Admin/SuperAdmin (open an amendment, read its tally and the
+  quorum). No route publishes a new version yet (TODO 84.93); it is done with the publishing command.
 - **Inputs / outputs**:
   - Screens: `/constitution` (full text, in-page article ToC, PDF download, collapsible version history),
     `/elections` (the seven `docs/Elections/*.md` documents, viewable and downloadable, with the forms
-    handbook split into 18 individually printable forms), `/governance` (member ratification card).
+    handbook split into 18 individually printable forms), `/governance` (one voting card for each amendment open for voting).
     `Constitution` is reached from the footer reference links, not the public top nav.
   - Each split form renders as a **ready-to-use A4 sheet**, not a specimen: association letterhead,
     reference/date rule, form code chip, ruled write-on fields, tick-box lists, signature grid and
@@ -243,9 +244,17 @@ The platform operates without live payment-gateway credentials. All payment meth
   - The server-rendered forms ER-09, 10, 13, 14, 19, 23, 29, 30 and 31 fill their tables from stored
     records (FR-025). ER-01, 02, 11, 26, 28 and 33 stay generic until their source records exist.
   - API: `GET /api/governance/constitution`, `GET /api/governance/constitution/history`,
-    `POST /api/governance/constitution/{id}/vote`.
+    `GET /api/governance/amendments`, `POST /api/governance/constitution/{id}/vote`. For admins:
+    `POST /api/admin/governance/amendments`, `GET /api/admin/governance/amendments/{id}/tally` and
+    `GET /api/admin/governance/periods/{id}/quorum`. The three admin routes have no screen yet (TODO 84.93).
 - **Validations & rules**:
   - One vote per member per version, enforced by a unique `(ConstitutionId, MemberId)` index.
+  - Voting opens at least 14 days after the circulation date. An earlier date, or a version name already in
+    use, is refused with 409 and nothing is saved.
+  - A vote is refused outside the voting dates, and for a member with overdue dues.
+  - The tally reports whether two thirds of the votes cast were in favour. It does not adopt the amendment:
+    the general meeting does. A proposal stays out of the public history until it is published.
+  - The quorum is half of the elected committee members, rounded up. Advisory members are not counted.
   - Voting rights are limited to Founding, Executive and General members (Article III Section K);
     Associate, Honorary and Advisory members may read but not ratify.
   - The published text is the ratified v4.2 document (effective 01 Jul 2026), kept in sync at boot

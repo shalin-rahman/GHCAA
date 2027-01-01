@@ -73,10 +73,10 @@ class _AdminAuditScreenState extends ConsumerState<AdminAuditScreen> {
               onRetry: () => ref.invalidate(globalAuditProvider),
               data: (logs) {
                 final filtered = logs.where((log) {
-                  final action = log['action']?.toString().toLowerCase() ?? '';
-                  final details = log['details']?.toString().toLowerCase() ?? '';
-                  final memberId = log['memberId']?.toString().toLowerCase() ?? '';
-                  return action.contains(searchQuery) || details.contains(searchQuery) || memberId.contains(searchQuery);
+                  final action = log['activityType']?.toString().toLowerCase() ?? '';
+                  final details = log['description']?.toString().toLowerCase() ?? '';
+                  final member = _memberLabel(log).toLowerCase();
+                  return action.contains(searchQuery) || details.contains(searchQuery) || member.contains(searchQuery);
                 }).toList();
 
                 return Column(
@@ -103,9 +103,9 @@ class _AdminAuditScreenState extends ConsumerState<AdminAuditScreen> {
                               return Padding(
                                 padding: const EdgeInsets.only(bottom: 12.0),
                                 child: GlassTile(
-                                  icon: _getIconForAction(log['action']),
-                                  title: log['action'] ?? 'System Event',
-                                  subtitle: 'By Member #${log['memberId']} | ${log['createdAt'] != null ? AppUtils.formatDate(AppUtils.parseUtc(log['createdAt']), includeTime: true) : 'Date Unknown'}',
+                                  icon: _getIconForAction(log['activityType']),
+                                  title: log['activityType'] ?? 'System Event',
+                                  subtitle: '${_memberLabel(log)} | ${log['timestamp'] != null ? AppUtils.formatDate(AppUtils.parseUtc(log['timestamp']), includeTime: true) : 'Date Unknown'}',
                                   onTap: () => _showDetails(context, log),
                                   trailing: const Icon(Icons.info_outline, size: 16, color: AppTheme.royalGold),
                                 ),
@@ -121,6 +121,12 @@ class _AdminAuditScreenState extends ConsumerState<AdminAuditScreen> {
         ],
       ),
     );
+  }
+
+  String _memberLabel(dynamic log) {
+    final name = log['member']?['fullName'];
+    if (name != null) return 'Member: $name (#${log['memberId']})';
+    return log['memberId'] != null ? 'Member #${log['memberId']}' : 'No member';
   }
 
   IconData _getIconForAction(String? action) {
@@ -139,16 +145,16 @@ class _AdminAuditScreenState extends ConsumerState<AdminAuditScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppTheme.midnightSurface,
-        title: Text(log['action']?.toUpperCase() ?? 'LOG DATA', style: const TextStyle(color: AppTheme.royalGold, fontSize: 16)),
+        title: Text(log['activityType']?.toUpperCase() ?? 'LOG DATA', style: const TextStyle(color: AppTheme.royalGold, fontSize: 16)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _detailRow('Details', log['details']),
+            _detailRow('Details', log['description']),
             _detailRow(
                 'Timestamp',
-                log['createdAt'] != null
-                    ? AppUtils.formatDate(AppUtils.parseUtc(log['createdAt']),
+                log['timestamp'] != null
+                    ? AppUtils.formatDate(AppUtils.parseUtc(log['timestamp']),
                         includeTime: true)
                     : null),
             _detailRow('Member ID', log['memberId']?.toString()),

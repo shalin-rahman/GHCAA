@@ -56,25 +56,8 @@ namespace GHCAA.Infrastructure.Services
                         throw new InvalidOperationException("Member must complete the initial payment before approval.");
                     }
 
-                    // Generate membership number: GHCYYMMXXX
                     var now = DateTime.UtcNow;
-                    var prefix = $"GHC{now:yyMM}";
-
-                    // 24.29: Order by Id to avoid lexicographic rollover bug.
-                    var lastBound = await _db.Members
-                        .Where(m => m.MembershipNumber != null && m.MembershipNumber.StartsWith(prefix))
-                        .OrderByDescending(m => m.Id)
-                        .FirstOrDefaultAsync(cancellationToken);
-
-                    int nextId = 1;
-                    if (lastBound?.MembershipNumber != null && lastBound.MembershipNumber.Length > prefix.Length)
-                    {
-                        var lastPart = lastBound.MembershipNumber[prefix.Length..];
-                        if (int.TryParse(lastPart, out int lastId))
-                            nextId = lastId + 1;
-                    }
-
-                    membershipNumber = member.MembershipNumber ?? $"{prefix}{nextId:D3}";
+                    membershipNumber = member.MembershipNumber ?? await GenerateMembershipNumberAsync(cancellationToken);
 
                     // Update member
                     ChangeStatus(member, Enums.MembershipStatus.Active, approvedByAdminId, "Application approved");

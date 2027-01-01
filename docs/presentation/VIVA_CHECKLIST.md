@@ -6,10 +6,11 @@ book as built on 2027-01-01. If the book changes, check the numbers here again.
 ## Before the day
 
 - [ ] Rehearse all three demos on the machine that will be used. The FR-35 and FR-37 steps below were
-      written from the code and have not been run yet.
+      run on the local stack on 2027-01-01 and gave the results shown.
 - [ ] Check the network. Step-up codes go out by real email.
 - [ ] Start the stack with `.\GHCAA.Tools\run-app.ps1`. Web is `http://localhost:4200`, the API is
-      `https://localhost:7214`, and Swagger is at `/swagger` in Development only.
+      `http://localhost:5087`, and Swagger is at `/swagger` in Development only. Use this HTTP address:
+      the HTTPS one on port 7214 fails on a machine that does not trust the development certificate.
 - [ ] Prepare the election the day before: `scripts\run-election-walkthrough.bat setup`.
 - [ ] Keep the walkthrough report from the rehearsal open as a fallback if the network fails.
 - [ ] Use local test data only, never the shared test environment.
@@ -44,15 +45,16 @@ Run `POST /api/auth/login` with an administrator's `username` and `password`. It
 so GET calls then work. There is no Authorize button.
 
 Swagger alone cannot send the FR-35 request. With a cookie session, a POST also needs an `X-XSRF-TOKEN`
-header, and Swagger has no field for it. The expected answer is 403, "CSRF token missing or invalid."
-If asked, that is the cross-site request protection working. Send the POST from PowerShell instead.
+header, and Swagger has no field for it. The answer is 403, "CSRF token missing or invalid."
+If asked, that is the cross-site request protection working. Send the POST from Windows PowerShell 5.1
+(`powershell.exe`) instead.
 
 ### FR-35: propose an amendment
 
 This shows a refusal, so nothing is saved. Voting opens 7 days after circulation, and the rule asks for 14.
 
 ```powershell
-$api = 'https://localhost:7214'
+$api = 'http://localhost:5087'
 $c = Get-Credential
 $login = @{ username = $c.UserName; password = $c.GetNetworkCredential().Password } | ConvertTo-Json
 $token = (Invoke-RestMethod "$api/api/auth/login" -Method Post -ContentType 'application/json' -Body $login).token
@@ -71,13 +73,19 @@ $body = @{
 try {
   Invoke-RestMethod "$api/api/admin/governance/amendments" -Method Post -ContentType 'application/json' `
     -Headers @{ Authorization = "Bearer $token" } -Body $body
-} catch { $_.ErrorDetails.Message }
+} catch {
+  $r = $_.Exception.Response
+  $s = $r.GetResponseStream(); $s.Position = 0
+  "$([int]$r.StatusCode) " + (New-Object IO.StreamReader $s).ReadToEnd()
+}
 ```
 
 Expected: 409, "Voting can open 14 days after the circulation date at the earliest."
 
 An accepted request saves an inactive constitution version in the local database. To show one, change `7` to
-`14` and choose a version name that is not in use. Do this in rehearsal so that Demo B has a proposal to count.
+`14` and choose a version name that is not in use, or the answer is 409, "already exists". Note the `id` in the
+response, because the tally needs it. Do this in rehearsal so that Demo B has a proposal to count. The
+proposal saved on 2027-01-01 was deleted afterwards.
 
 ### FR-37: tally and quorum
 
@@ -187,4 +195,6 @@ the sessions above, which §13.4 lists as future work.
 ## After the demo
 
 - [ ] Run `scripts\clean-election-test-data.bat` to remove election test data and restore the accounts.
+- [ ] An accepted FR-35 proposal stays in the local database, because no route deletes one. It is inactive and
+      does not show in the public history. Use a new version name next time.
 - [ ] Stop the stack with `.\GHCAA.Tools\stop-app.ps1`.

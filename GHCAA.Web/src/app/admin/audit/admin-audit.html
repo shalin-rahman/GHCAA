@@ -10,7 +10,7 @@
     <!-- Search Bar -->
     <div class="filter-bar">
         <app-search-bar [value]="searchQuery()" (valueChange)="searchQuery.set($event)"
-            placeholder="Search by action, user, IP address…"></app-search-bar>
+            placeholder="Search by action, member, IP address…"></app-search-bar>
     </div>
 
     <div class="glass-card audit-container">
@@ -21,16 +21,18 @@
             @for (log of filteredLogs(); track log.id) {
             <div class="audit-item">
                 <div class="audit-marker">
-                    <span class="icon">{{ getActionIcon(log.action) }}</span>
+                    <span class="icon">{{ getActionIcon(log.activityType) }}</span>
                 </div>
                 <div class="audit-content">
                     <div class="audit-header">
-                        <span class="action-type">{{ log.action }}</span>
-                        <span class="timestamp">{{ utcToLocal(log.createdAt) | appDate }}</span>
+                        <span class="action-type">{{ log.activityType }}</span>
+                        <span class="timestamp">{{ utcToLocal(log.timestamp) | appDate }}</span>
                     </div>
-                    <p class="description">{{ log.details }}</p>
+                    <p class="description">{{ log.description }}</p>
                     <div class="audit-meta">
-                        <span class="user">By: <strong>{{ log.performedBy || 'System' }}</strong></span>
+                        @if (memberLabel(log)) {
+                        <span class="user">Member: <strong>{{ memberLabel(log) }}</strong></span>
+                        }
                         @if (log.ipAddress) {
                         <span class="ip">IP: {{ log.ipAddress }}</span>
                         }

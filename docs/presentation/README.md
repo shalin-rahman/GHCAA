@@ -56,3 +56,7 @@ From the repo root, on the local machine only, never preprod:
 The script starts the API and web server if they are not running, and opens its report at the end.
 Rehearse the full run the day before. Step-up codes are sent by real email, so the machine needs
 network access.
+
+The amendment and quorum steps (FR-35 and FR-37) have no screens. They run through the API, and
+[VIVA_CHECKLIST.md](VIVA_CHECKLIST.md) has the script and the expected answers. The election clean-up does
+not remove a proposal saved in that demo.

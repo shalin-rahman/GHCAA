@@ -39,8 +39,6 @@ namespace GHCAA.API.Extensions
                     visualSchemaCtx.Database.EnsureDeleted();
                 }
                 visualSchemaCtx.Database.EnsureCreated();
-
-                OverrideEFCoreMigratedData(visualSchemaCtx);
             }
 
             // 2. Seed OrganizationConfig with defaults on first boot (idempotent, fault-tolerant)
@@ -256,31 +254,6 @@ namespace GHCAA.API.Extensions
                 catch (Exception ex)
                 {
                     app.Logger.LogWarning(ex, "Forced password reset skipped.");
-                }
-            }
-        }
-
-        private static void OverrideEFCoreMigratedData(ApplicationDbContext context)
-        {
-            var infrastructurePath = Path.Combine(Directory.GetCurrentDirectory(), "..", "GHCAA.Infrastructure");
-            if (!Directory.Exists(infrastructurePath)) infrastructurePath = Path.Combine(Directory.GetCurrentDirectory(), "GHCAA.Infrastructure");
-
-            var usersJsonPath = Path.Combine(infrastructurePath, "Data", "Seed", "Visual", "users.json");
-            if (File.Exists(usersJsonPath))
-            {
-                var json = File.ReadAllText(usersJsonPath);
-                var users = System.Text.Json.JsonSerializer.Deserialize<List<User>>(json);
-                if (users != null)
-                {
-                    context.Users.RemoveRange(context.Users);
-                    context.SaveChanges();
-
-                    foreach (var user in users)
-                    {
-                        context.Users.Add(user);
-                    }
-                    context.SaveChanges();
-                    Console.WriteLine($"[SEED] Authoritatively seeded {users.Count} users from {usersJsonPath}");
                 }
             }
         }

@@ -10,7 +10,7 @@ The delivered system has three parts: an API that holds the rules and the data, 
 
 On 1 January 2027 the API had 50 controllers with 449 endpoints. The backend suite had 2,112 test methods with 519 parameterised case rows, the web client 1,326 unit test cases and 32 end-to-end and visual spec files, and the mobile client 473 test cases. These count tests written, not tests passing.
 
-Figures 12.1 to 12.3 show three screens of the web client. They come from the local membership walkthrough run on 27 November 2026 with demo data. No real member appears in them.
+Figures 12.1 to 12.3 show three screens of the web client. They come from local runs with demo data, Figure 12.1 on 2 January 2027 and the others on 27 November 2026. No real member appears in them.
 
 #### Figure 12.1 — Approvals queue of the admin portal, with two pending applications
 
@@ -49,7 +49,7 @@ Table 12.1 sets each metric of Table 4.1 beside its result. A metric that was no
 | Maintainability | Coupling, maintainability index, mutation score | Table 4.1 | Not measured |
 | Performance efficiency | Response time, 95th percentile | NFR-P1, P2, P5 | Not measured |
 | Usability | System Usability Scale | 68 or more | Not measured |
-| Security | ASVS families at level 2 | All applicable | 6 met, 3 partial, 3 not assessed |
+| Security | ASVS families at level 2 | All applicable | 6 met, 3 partial, 5 not assessed |
 
 On 1 January 2027 the backend suite passed 2,548 tests with one skipped, the web suite passed all 1,326 and the mobile suite passed all 473, with its image comparisons left out. The backend figure counts cases and not methods. The 2,112 test methods give 2,551 cases, because some run once for each row of data. Two are started only by hand, which leaves the 2,549 above. Compatibility, reliability and portability have no metric in the plan, so nothing is claimed for them.
 
@@ -70,7 +70,7 @@ Table 12.2 puts each technical claim beside the way it was checked and what that
 | Must requirements work | A tagged test for each of the 38 (§12.2) | Tested | Acceptance by an office holder |
 | Data rules hold in the database | Tests on SQLite and an in-memory store (§9.4.2) | Tested | PostgreSQL, the database actually used |
 | Access rules are enforced | Refusal tests, and a catalogue of endpoint rules compared in the pipeline (§9.8) | Tested | An independent audit; a penetration test |
-| Security controls are in place | ASVS 4.0.3 level 2 checklist (§8.11) | Assessed | Three families; edition 5.0.0 |
+| Security controls are in place | ASVS 4.0.3 level 2 checklist (§8.11) | Assessed | Five families; edition 5.0.0 |
 | Code and packages are scanned for known faults | CodeQL and package checks (§9.8) | Tested | Dart code, container image, running system |
 | A backup can be restored | One drill, 95 tables and 7,811 rows (§10.5) | Tested | A daily schedule; the hosted database |
 | Public pages are accessible | axe-core on 15 pages (§9.10) | Tested | Signed-in pages, dark theme, keyboard, screen readers |
@@ -106,7 +106,7 @@ Table 12.3 follows one constraint of each class from its clause to its evidence.
 
 The literature on electronic voting (§2.7) warns against moving a vote online without keeping the checks that made the paper vote trusted. The design here follows that warning. It keeps the offices, the forms and the seals of the paper process and puts the record-keeping and the ballot mechanics into software.
 
-The survey of Section 2.9 found that general alumni products do not carry an institution's own constitution, and Section 2.11 stated the gap: no reported system encodes one. The system was built to do so.
+The survey of Section 2.9 found that general alumni products do not carry an institution's own constitution, and Section 2.11 stated the gap: the survey found none that encodes one. This system was built to do so.
 
 ## 12.8 Comparison against the Existing Manual System
 

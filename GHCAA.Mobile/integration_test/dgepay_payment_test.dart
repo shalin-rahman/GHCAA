@@ -1,44 +1,35 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:ghcaa_mobile/main.dart' as app;
+
+import 'sign_in.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  group('DGePay Payment Gateway Flow (Mobile)', () {
-    testWidgets('Member should be able to initiate payment via DGePay', (tester) async {
-      // 1. Launch App & Login
-      app.main();
-      await tester.pumpAndSettle();
+  group('Payments Screen (Mobile)', () {
+    testWidgets('Member with no dues cannot start a payment', (tester) async {
+      // app.main() replaces ErrorWidget.builder; see launchAndSignIn.
+      final originalErrorWidgetBuilder = ErrorWidget.builder;
 
-      await tester.enterText(find.byType(TextField).first, 'demo_user');
-      await tester.enterText(find.byType(TextField).last, 'DemoPass123!');
-      await tester.tap(find.text('LOGIN'));
-      await tester.pumpAndSettle(const Duration(seconds: 5));
+      // 1. Launch App & Login
+      await launchAndSignIn(tester);
 
       // 2. Open Financials
+      await tester.ensureVisible(find.text('Payments'));
+      await tester.pump();
       await tester.tap(find.text('Payments'));
+      await tester.pump();
+
+      // 3. The seeded member owes nothing and the Visual profile has no online
+      // gateway, so the DGePay steps cannot be reached from here.
+      final payButton = find.widgetWithText(ElevatedButton, 'PAY OUTSTANDING');
+      await pumpUntilFound(tester, payButton);
       await tester.pumpAndSettle();
+      expect(payButton, findsOneWidget);
+      expect(tester.widget<ElevatedButton>(payButton).onPressed, isNull);
 
-      // 3. Initiate Payment
-      final payButton = find.text('Pay Now');
-      if (payButton.evaluate().isNotEmpty) {
-        await tester.tap(payButton.first);
-        await tester.pumpAndSettle();
-        
-        // 4. Select DGePay from Gateway Selection BottomSheet
-        final dgePayOption = find.text('DGePay');
-        if (dgePayOption.evaluate().isNotEmpty) {
-          await tester.tap(dgePayOption);
-          await tester.pumpAndSettle();
-
-          // 5. Verify the webview is requested or payment is processing
-          // Since we are mocking/intercepting this in integration context or opening a webview,
-          // we just assert that the gateway UI flow completes without crashing and navigates.
-          expect(find.text('Processing...'), findsNothing); 
-        }
-      }
+      ErrorWidget.builder = originalErrorWidgetBuilder;
     });
   });
 }

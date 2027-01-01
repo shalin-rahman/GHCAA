@@ -25,7 +25,7 @@ test.describe('Polls & Voting E2E', () => {
 
     // Verify polls cards or empty state
     const pollCards = page.locator('.poll-vote-card');
-    const noPollsState = page.locator('.no-polls');
+    const noPollsState = page.locator('.polls-container .empty-state');
     const hasPolls = await pollCards.first().isVisible({ timeout: 5000 }).catch(() => false);
 
     if (hasPolls) {

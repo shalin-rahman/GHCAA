@@ -1,4 +1,4 @@
-import { test, expect, Page } from '@playwright/test';
+import { test, expect, Page } from './fixture';
 
 async function loginAsAdmin(page: Page) {
   await page.goto('/');
@@ -10,6 +10,11 @@ async function loginAsAdmin(page: Page) {
       username: 'superadmin'
     }));
   });
+}
+
+// A scrolled page would draw the sticky sidebar halfway down a full-page image.
+async function scrollToTop(page: Page) {
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
 }
 
 test.describe('Admin Event Forms Visual Quality', () => {
@@ -25,7 +30,8 @@ test.describe('Admin Event Forms Visual Quality', () => {
     // Wait for form to reveal
     await page.waitForSelector('.events-form', { state: 'visible' });
     await page.waitForTimeout(500);
-    
+
+    await scrollToTop(page);
     await expect(page).toHaveScreenshot('admin-event-create-empty.png', { fullPage: true });
   });
 
@@ -39,6 +45,7 @@ test.describe('Admin Event Forms Visual Quality', () => {
     await page.click('button[type="submit"]');
     
     await page.waitForTimeout(300);
+    await scrollToTop(page);
     await expect(page).toHaveScreenshot('admin-event-create-errors.png', { fullPage: true });
   });
 
@@ -49,15 +56,20 @@ test.describe('Admin Event Forms Visual Quality', () => {
     await page.waitForSelector('.events-form', { state: 'visible' });
 
     // Fill start date
-    await page.fill('input[formControlName="startDate"]', '2026-05-20T10:00');
+    await page.fill('app-date-input[formcontrolname="startDate"] input.dpi-text', '20-05-2026');
+    await page.fill('app-date-input[formcontrolname="startDate"] input.dpi-time', '10:00');
     // Fill end date EARLIER than start date
-    await page.fill('input[formControlName="endDate"]', '2026-05-19T10:00');
+    await page.fill('app-date-input[formcontrolname="endDate"] input.dpi-text', '19-05-2026');
+    await page.fill('app-date-input[formcontrolname="endDate"] input.dpi-time', '10:00');
     
     // Trigger touched
-    await page.focus('input[formControlName="title"]');
-    await page.click('body'); 
+    const title = page.locator('input[formControlName="title"]');
+    await title.focus();
+    await title.blur();
+    await expect(page.getByText('Title is required')).toBeVisible();
 
     await page.waitForTimeout(500);
+    await scrollToTop(page);
     await expect(page).toHaveScreenshot('admin-event-date-validation-error.png', { fullPage: true });
   });
   
