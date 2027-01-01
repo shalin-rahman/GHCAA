@@ -104,9 +104,9 @@ First, the tracker should have recorded how each item arrived, because each had 
 | C3 Registry and membership | 8 | 19 | 27 | 19 | 27 | 0 | C1, C2 | 36 | 33 |
 | C5 Events and attendance | 4 | 27 | 31 | 27 | 31 | 0 | C3 | 6 | 6 |
 | C8 Gallery and albums | 2 | 31 | 33 | 31 | 33 | 0 | C5 | 29 | 27 |
-| C13 Web client | 22 | 33 | 55 | 33 | 55 | 0 | C3–C11 | 157 | 151 |
+| C13 Web client | 22 | 33 | 55 | 33 | 55 | 0 | C3-C11 | 157 | 151 |
 | C15 Quality and testing | 21 | 55 | 76 | 55 | 76 | 0 | C12, C13 | 67 | 64 |
-| C17 Standards, docs and dissertation | 23 | 76 | 99 | 76 | 99 | 0 | C14–C16 | 294 | 244 |
+| C17 Standards, docs and dissertation | 23 | 76 | 99 | 76 | 99 | 0 | C14-C16 | 294 | 244 |
 | C4 Payments and finance | 4 | 27 | 31 | 29 | 33 | 2 | C3 | 9 | 9 |
 | C6 Governance and elections | 3 | 27 | 30 | 30 | 33 | 3 | C3 | 181 | 160 |
 | C10 Networking, forum and messaging | 3 | 27 | 30 | 30 | 33 | 3 | C3 | 25 | 25 |
@@ -115,7 +115,7 @@ First, the tracker should have recorded how each item arrived, because each had 
 | C16 Deployment and operations | 8 | 55 | 63 | 68 | 76 | 13 | C13 | 10 | 10 |
 | C11 Configuration and white-label | 4 | 14 | 18 | 29 | 33 | 15 | C1 | 74 | 65 |
 | C12 Security and hardening | 4 | 19 | 23 | 51 | 55 | 32 | C2 | 66 | 55 |
-| C14 Mobile client | 13 | 31 | 44 | 63 | 76 | 32 | C3–C5 | 42 | 37 |
+| C14 Mobile client | 13 | 31 | 44 | 63 | 76 | 32 | C3-C5 | 42 | 37 |
 | C18 Ad-hoc reporting | 1 | 31 | 32 | 98 | 99 | 67 | C3, C4 | 5 | 0 |
 
 *Source: count of 30 December 2026. Effort is days with recorded code changes, shared among the

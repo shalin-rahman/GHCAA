@@ -10,11 +10,11 @@ Boston, MA, USA: Prentice Hall, 2017.
 Object-Oriented Software*. Reading, MA, USA: Addison-Wesley, 1994.
 
 [4] A. R. Hevner, S. T. March, J. Park, and S. Ram, "Design science in information systems
-research," *MIS Quarterly*, vol. 28, no. 1, pp. 75–105, 2004.
+research," *MIS Quarterly*, vol. 28, no. 1, pp. 75-105, 2004.
 
 [5] K. Peffers, T. Tuunanen, M. A. Rothenberger, and S. Chatterjee, "A design science research
 methodology for information systems research," *Journal of Management Information Systems*, vol. 24,
-no. 3, pp. 45–77, 2007.
+no. 3, pp. 45-77, 2007.
 
 [6] *Systems and Software Engineering — Systems and Software Quality Requirements and Evaluation
 (SQuaRE) — System and Software Quality Models*, ISO/IEC 25010:2011. Superseded by ISO/IEC
@@ -27,13 +27,13 @@ Accessed: 1 Sep. 2026. This is the edition the security work was carried out aga
 version 5.0.0 [60].
 
 [8] J. Monks, "Patterns of giving to one's alma mater among young graduates from selective
-institutions," *Economics of Education Review*, vol. 22, no. 2, pp. 121–130, 2003.
+institutions," *Economics of Education Review*, vol. 22, no. 2, pp. 121-130, 2003.
 
 [9] D. J. Weerts and J. M. Ronca, "Profiles of supportive alumni: Donors, volunteers, and those who
-do it all," *International Journal of Educational Advancement*, vol. 7, no. 1, pp. 20–34, 2007.
+do it all," *International Journal of Educational Advancement*, vol. 7, no. 1, pp. 20-34, 2007.
 
 [10] P. Runeson and M. Höst, "Guidelines for conducting and reporting case study research in
-software engineering," *Empirical Software Engineering*, vol. 14, no. 2, pp. 131–164, 2009.
+software engineering," *Empirical Software Engineering*, vol. 14, no. 2, pp. 131-164, 2009.
 
 [11] B. Kitchenham and S. Charters, "Guidelines for performing systematic literature reviews in
 software engineering," Keele Univ. and Univ. of Durham, EBSE Tech. Rep. EBSE-2007-01, 2007.
@@ -57,7 +57,7 @@ https://martinfowler.com/bliki/MonolithFirst.html. Accessed: 1 Sep. 2026.
 USA: O'Reilly Media, 2021.
 
 [18] N. Dragoni *et al.*, "Microservices: Yesterday, today, and tomorrow," in *Present and Ulterior
-Software Engineering*, Cham, Switzerland: Springer, 2017, pp. 195–216.
+Software Engineering*, Cham, Switzerland: Springer, 2017, pp. 195-216.
 
 [19] *Systems and Software Engineering — Life Cycle Processes — Requirements Engineering*,
 ISO/IEC/IEEE 29148:2018.
@@ -74,14 +74,14 @@ Accessed: 1 Sep. 2026. Superseded by the 2025 edition [61].
 [23] A. Shostack, *Threat Modeling: Designing for Security*. Indianapolis, IN, USA: Wiley, 2014.
 
 [24] M. Bernhard *et al.*, "Public evidence from secret ballots," in *Electronic Voting (E-Vote-ID
-2017)*, Cham, Switzerland: Springer, 2017, pp. 84–109.
+2017)*, Cham, Switzerland: Springer, 2017, pp. 84-109.
 
 [25] D. Springall *et al.*, "Security analysis of the Estonian internet voting system," in *Proc.
-ACM SIGSAC Conf. on Computer and Communications Security (CCS)*, 2014, pp. 703–715.
+ACM SIGSAC Conf. on Computer and Communications Security (CCS)*, 2014, pp. 703-715.
 
 [26] J. A. Halderman and V. Teague, "The New South Wales iVote system: Security failures and
 verification flaws in a live online election," in *E-Voting and Identity (VoteID 2015)*, Cham,
-Switzerland: Springer, 2015, pp. 35–53.
+Switzerland: Springer, 2015, pp. 35-53.
 
 [27] S. Park, M. Specter, N. Narula, and R. L. Rivest, "Going from bad to worse: From internet
 voting to blockchain voting," *Journal of Cybersecurity*, vol. 7, no. 1, art. tyaa025, 2021.
@@ -89,7 +89,7 @@ voting to blockchain voting," *Journal of Cybersecurity*, vol. 7, no. 1, art. ty
 [28] C. Wohlin *et al.*, *Experimentation in Software Engineering*. Berlin, Germany: Springer, 2012.
 
 [29] J. Brooke, "SUS: A 'quick and dirty' usability scale," in *Usability Evaluation in Industry*,
-P. W. Jordan *et al.*, Eds. London, U.K.: Taylor & Francis, 1996, pp. 189–194.
+P. W. Jordan *et al.*, Eds. London, U.K.: Taylor & Francis, 1996, pp. 189-194.
 
 [30] R. Kazman, M. Klein, and P. Clements, "ATAM: Method for architecture evaluation," Software
 Engineering Institute, Carnegie Mellon Univ., Tech. Rep. CMU/SEI-2000-TR-004, 2000.
@@ -111,13 +111,13 @@ Addison-Wesley, 2004.
 Addison-Wesley, 1994.
 
 [37] O. C. Z. Gotel and A. C. W. Finkelstein, "An analysis of the requirements traceability
-problem," in *Proc. 1st IEEE Int. Conf. on Requirements Engineering*, 1994, pp. 94–101.
+problem," in *Proc. 1st IEEE Int. Conf. on Requirements Engineering*, 1994, pp. 94-101.
 
 [38] M. E. Fagan, "Design and code inspections to reduce errors in program development," *IBM
-Systems Journal*, vol. 15, no. 3, pp. 182–211, 1976.
+Systems Journal*, vol. 15, no. 3, pp. 182-211, 1976.
 
 [39] N. Provos and D. Mazières, "A future-adaptable password scheme," in *Proc. USENIX Annual
-Technical Conf.*, 1999, pp. 81–91.
+Technical Conf.*, 1999, pp. 81-91.
 
 [40] M. Jones, J. Bradley, and N. Sakimura, "JSON Web Token (JWT)," IETF RFC 7519, May 2015.
 
@@ -132,16 +132,16 @@ IETF RFC 6238, May 2011.
 York, NY, USA: McGraw-Hill, 2015.
 
 [45] M. M. Lehman, "Programs, life cycles, and laws of software evolution," *Proceedings of the
-IEEE*, vol. 68, no. 9, pp. 1060–1076, 1980.
+IEEE*, vol. 68, no. 9, pp. 1060-1076, 1980.
 
 [46] S. R. Chidamber and C. F. Kemerer, "A metrics suite for object oriented design," *IEEE
-Transactions on Software Engineering*, vol. 20, no. 6, pp. 476–493, 1994.
+Transactions on Software Engineering*, vol. 20, no. 6, pp. 476-493, 1994.
 
 [47] T. J. McCabe, "A complexity measure," *IEEE Transactions on Software Engineering*, vol. SE-2,
-no. 4, pp. 308–320, 1976.
+no. 4, pp. 308-320, 1976.
 
 [48] P. Oman and J. Hagemeister, "Metrics for assessing a software system's maintainability," in
-*Proc. Conf. on Software Maintenance*, 1992, pp. 337–344.
+*Proc. Conf. on Software Maintenance*, 1992, pp. 337-344.
 
 [49] J. Humble and D. Farley, *Continuous Delivery: Reliable Software Releases through Build, Test,
 and Deployment Automation*. Boston, MA, USA: Addison-Wesley, 2010.
@@ -150,14 +150,14 @@ and Deployment Automation*. Boston, MA, USA: Addison-Wesley, 2010.
 Cambridge, U.K.: Cambridge Univ. Press, 1990.
 
 [51] A. Fung, "Varieties of participation in complex governance," *Public Administration Review*,
-vol. 66, no. s1, pp. 66–75, 2006.
+vol. 66, no. s1, pp. 66-75, 2006.
 
 [52] T. R. Tyler, "Procedural justice, legitimacy, and the effective rule of law," *Crime and
-Justice*, vol. 30, pp. 283–357, 2003.
+Justice*, vol. 30, pp. 283-357, 2003.
 
 [53] P. Dunleavy, H. Margetts, S. Bastow, and J. Tinkler, "New public management is dead — long
 live digital-era governance," *Journal of Public Administration Research and Theory*, vol. 16, no.
-3, pp. 467–494, 2006.
+3, pp. 467-494, 2006.
 
 [54] Hivebrite, "Hivebrite plans." [Online]. Available: https://hivebrite.io/pricing/. Accessed:
 1 Sep. 2026.
@@ -211,7 +211,7 @@ https://iso25000.com/index.php/en/iso-25000-standards/iso-25010. Accessed: 1 Jan
 ## Governing documents of the Association
 
 These primary sources are cited in the text by article and section. They are the Constitution of the Govt. Haraganga College Alumni Association (version 4.2, ratified and
-effective 1 July 2026, Articles I–XII), the Election Regulations, the Election Operational Manual, the
+effective 1 July 2026, Articles I-XII), the Election Regulations, the Election Operational Manual, the
 Code of Conduct for Candidates and Members, the Manual Balloting Procedure, the Election Forms Set, the
 Ballot Box Sealing and Poll Integrity Certificate, and the Vote Counting Authorisation.
 

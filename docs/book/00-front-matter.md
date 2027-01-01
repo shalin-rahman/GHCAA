@@ -314,10 +314,10 @@ institutional governance; digital constitution; ISO/IEC 25010; low-resource depl
 | 5.4 | BPMN process diagram of the election cycle | 14 |
 | 5.5 | State-machine diagram: member lifecycle | 14 |
 | 6.1 | High-level architecture diagram | 17 |
-| 6.2 | Entity–relationship diagram, standing and money sub-model | 17 |
-| 6.3 | Entity–relationship diagram, governance sub-model | 18 |
-| 6.4 | Entity–relationship diagram, election roll and nominations sub-model | 18 |
-| 6.5 | Entity–relationship diagram, voting and count sub-model | 19 |
+| 6.2 | Entity-relationship diagram, standing and money sub-model | 17 |
+| 6.3 | Entity-relationship diagram, governance sub-model | 18 |
+| 6.4 | Entity-relationship diagram, election roll and nominations sub-model | 18 |
+| 6.5 | Entity-relationship diagram, voting and count sub-model | 19 |
 | 8.1 | Threat model data-flow diagram with trust boundaries, STRIDE-annotated | 23 |
 | 8.2 | Attack tree: member account takeover or fraudulent payment credit | 24 |
 | 12.1 | Approvals queue of the admin portal, with two pending applications | 31 |

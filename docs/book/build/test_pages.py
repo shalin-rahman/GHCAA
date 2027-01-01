@@ -95,11 +95,11 @@ class Report(unittest.TestCase):
 
     def test_under_the_limit_passes(self):
         out = io.StringIO()
-        self.assertEqual(pages.report({"1": 50, "2": 25}, [], {"1": 60}, out), 0)
+        self.assertEqual(pages.report({"1": 50, "2": pages.PAGE_LIMIT - 50}, [], {"1": 60}, out), 0)
 
     def test_over_the_limit_fails(self):
         out = io.StringIO()
-        self.assertEqual(pages.report({"1": 50, "2": 26}, [], {}, out), 1)
+        self.assertEqual(pages.report({"1": 50, "2": pages.PAGE_LIMIT - 49}, [], {}, out), 1)
         self.assertIn("OVER THE PAGE LIMIT", out.getvalue())
 
     def test_one_chapter_over_budget_is_not_a_failure(self):

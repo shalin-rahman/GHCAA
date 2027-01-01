@@ -31,6 +31,8 @@ standard is enforced by its build rather than by attention.
   items, and areas get renumbered. Anything that quotes them has to be refreshed in the same
   change: the component-to-area map in `docs/book/build/wbs.py` (`wbs.py --check` fails on an
   unmapped area), and the tracker figures quoted in the outline's Chapter 11 block.
+- Write a plain hyphen, never an n-dash, in ranges and compound words (owner, 2027-01-01). The build
+  checks it.
 - Every diagram must print inside one A4 page with labels at 7pt or larger. Reshape the diagram
   (turn it, shorten labels, split it, or set it as a table) before reaching for `{landscape}`.
 - Repository numbers quoted in the text must come from a command run against the tree, with the date

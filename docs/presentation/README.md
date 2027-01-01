@@ -9,6 +9,7 @@ Material for the 12-slide progress review on the election module and the data mo
 | [GHCAA-Mid.pptx](GHCAA-Mid.pptx) | The 12-slide deck. Every diagram is made of native PowerPoint shapes and can be edited |
 | [GHCAA-FR-NFR-List.pdf](GHCAA-FR-NFR-List.pdf) | Requirements catalogue for printing: 57 functional, 37 non-functional, 11 quality-attribute scenarios |
 | [GHCAA-SRS.pdf](GHCAA-SRS.pdf) | Software Requirements Specification for printing |
+| [VIVA_CHECKLIST.md](VIVA_CHECKLIST.md) | Likely viva questions with answers from the book, and the demo steps |
 | [deck/build_deck.py](deck/build_deck.py) | Builds GHCAA-Mid.pptx |
 | [deck/GHCAA-Mid.original.pptx](deck/GHCAA-Mid.original.pptx) | The first 5-slide draft, kept for reference |
 | [../archive/presentation/GHCAA-Mid_v1.pptx](../archive/presentation/GHCAA-Mid_v1.pptx) | The earlier version of the deck, moved to the archive on 2026-11-07 |

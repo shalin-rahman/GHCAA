@@ -277,7 +277,7 @@ flowchart TB
 | ADR-05 | One table for news and notices, separated by `PostType` | The two differ only in who may create them (§6.5.2) | The controller enforces BR-03 |
 | ADR-06 | Choose the file store by a setting, behind one interface | The host's disk is cleared on each deployment, so uploads were lost | Local disk for development, S3 for hosting, no change to callers |
 
-### Figure 6.2 — Entity–relationship diagram, standing and money sub-model
+### Figure 6.2 — Entity-relationship diagram, standing and money sub-model
 
 ```mermaid
 erDiagram
@@ -312,7 +312,7 @@ erDiagram
     MEMBERSHIP_DUE }o--o| PAYMENT_HISTORY : "settled by"
 ```
 
-### Figure 6.3 — Entity–relationship diagram, governance sub-model
+### Figure 6.3 — Entity-relationship diagram, governance sub-model
 
 ```mermaid
 erDiagram
@@ -351,7 +351,7 @@ erDiagram
     MEMBER ||--o{ EC_MEMBER : "may hold"
 ```
 
-### Figure 6.4 — Entity–relationship diagram, election roll and nominations sub-model
+### Figure 6.4 — Entity-relationship diagram, election roll and nominations sub-model
 
 ```mermaid
 erDiagram
@@ -399,7 +399,7 @@ erDiagram
     ELECTION ||--o{ VOTER_ROLL : "freezes"
 ```
 
-### Figure 6.5 — Entity–relationship diagram, voting and count sub-model
+### Figure 6.5 — Entity-relationship diagram, voting and count sub-model
 
 ```mermaid
 erDiagram

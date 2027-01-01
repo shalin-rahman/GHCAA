@@ -225,7 +225,7 @@ def generate():
 
 
 def print_table(rows, markdown):
-    headers = ("Req", "DC / clause", "Package", "Design element (Ch. 5–8)",
+    headers = ("Req", "DC / clause", "Package", "Design element (Ch. 5-8)",
                "Implementation artefact (Ch. 7)", "Test (Ch. 9)")
     if markdown:
         print("| " + " | ".join(headers) + " |")

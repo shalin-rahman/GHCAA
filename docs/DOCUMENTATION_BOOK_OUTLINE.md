@@ -27,7 +27,7 @@ Pages per part in the Word file on 1 January 2027:
 |---|---|
 | Front matter | 11 |
 | 1 Introduction | 4 |
-| 2 Literature and systems review | 5 |
+| 2 Literature and systems review | 6 |
 | 3 Requirements engineering | 6 |
 | 4 Methodology | 5 |
 | 5 System analysis and behavioural modelling | 5 |
@@ -37,18 +37,18 @@ Pages per part in the Word file on 1 January 2027:
 | 9 Verification, validation and quality assurance | 4 |
 | 10 Deployment and operations | 2 |
 | 11 Project management | 4 |
-| 12 Results | 4 |
+| 12 Results | 5 |
 | 13 Conclusion | 1 |
-| References | 3 |
+| References | 4 |
 | Appendices | 4 |
-| **Whole file** | **75** |
+| **Whole file** | **78** |
 
 A chapter that has to grow takes the page from another chapter, and the change is written here. The
 whole-file limit was met by removing figures, tables and text. The full 104-page version is kept in
 `docs/superpowers/plans/2026-12-31-book-cut-tools/book-104-pages.zip`. Tracked as item 67.5 in
 `docs/TODO.md`.
 
-**Appendix policy.** The appendices as originally specified came to 231–357 pages, which is longer
+**Appendix policy.** The appendices as originally specified came to 231-357 pages, which is longer
 than the dissertation they support. That figure was not padding: it followed from what they promised
 against real counts, being 276 endpoints for the API reference, 49 tables and their DDL for the data
 dictionary, 898 automated tests for the test-case suite, and about forty-four remaining use-case
@@ -73,7 +73,7 @@ is taken from the book's captions. The book numbers in bound order, which
 - Front matter numbered in lower-case Roman; the body restarts at Arabic 1.
 - Figures numbered `Figure <chapter>.<n>` in bound order, tables `Table <chapter>.<n>`, code listings `Listing <chapter>.<n>`; tables and figures each carry a list in the front matter, rebuilt from the captions at build time.
 - Every figure is drawn to print on one A4 page at a label size of at least 7pt, which the build measures and enforces; `docs/book/README.md` states how a diagram that does not meet that is fixed.
-- Every figure caption states what the figure shows and the project artefact it was derived from, for example: *"Figure 6.3 — Entity–Relationship model of the 94 mapped entities; derived from `GHCAA.Infrastructure/Data/ApplicationDbContext.cs`."*
+- Every figure caption states what the figure shows and the project artefact it was derived from, for example: *"Figure 6.3 — Entity-Relationship model of the 94 mapped entities; derived from `GHCAA.Infrastructure/Data/ApplicationDbContext.cs`."*
 - Citations in IEEE numeric style; every non-obvious claim carries a citation.
 - Code in the body appears as short illustrative extracts of no more than thirty lines, each discussed in the text; complete listings stay in the repository at the commit Section 7.1 names.
 - UML 2.5 notation for all object-oriented models.
@@ -91,7 +91,7 @@ and the abbreviations follow on the page before them.
 - Signature Page (project, author, date submitted, supervisor, supervisor's approval)
 - Declaration of Originality — not in the sample
 - Acknowledgements
-- Abstract, with the keywords beneath it — 250–350 words: context, problem, method, artefact, evaluation, finding.
+- Abstract, with the keywords beneath it — 250-350 words: context, problem, method, artefact, evaluation, finding.
 - Table of Contents
 - List of Tables
 - List of Figures
@@ -277,10 +277,10 @@ followed is stated in Section 2.2.
 **Figures and tables**
 
 - Figure 6.1 — High-level architecture diagram
-- Figure 6.2 — Entity–relationship diagram, standing and money sub-model
-- Figure 6.3 — Entity–relationship diagram, governance sub-model
-- Figure 6.4 — Entity–relationship diagram, election roll and nominations sub-model
-- Figure 6.5 — Entity–relationship diagram, voting and count sub-model
+- Figure 6.2 — Entity-relationship diagram, standing and money sub-model
+- Figure 6.3 — Entity-relationship diagram, governance sub-model
+- Figure 6.4 — Entity-relationship diagram, election roll and nominations sub-model
+- Figure 6.5 — Entity-relationship diagram, voting and count sub-model
 - Table 6.1 — ADR index
 - The data dictionary is in the requirements catalogue
 - Class, package, object and composite-structure diagrams, wireframes and the trade-off radar chart are not drawn. Figure 6.1 and the ER sub-models carry the structure, and the system is built, so a wireframe drawn now would not show intent
@@ -478,12 +478,12 @@ to be checked, and each is a generated artefact or a standalone document rather 
 | Complete API reference | generated OpenAPI document | 449 endpoints would fill most of a volume; Section 6.4 describes the main groups |
 | Complete test-case suite and results | test-runner output, committed per release | more than 3,000 tests cannot be printed usefully; §9.12 reports the figures that matter |
 | Source-code listings | the repository itself, at a named commit | the book quotes the extracts it discusses, in place, per the thirty-line rule |
-| Literature review protocol, search strings, screening log | separate document | 4–6 pages read by nobody once §2.2 states the protocol |
+| Literature review protocol, search strings, screening log | separate document | 4-6 pages read by nobody once §2.2 states the protocol |
 | Evaluation instruments and raw evaluation data | separate document | needed for scrutiny, not for reading; cite and supply on request |
 | Installation, user and administrator manuals | separate documents, versioned with the product | operational documents with their own lifecycle |
 | Architecture decision records in full | repository, `docs/` | Table 6.1 indexes them; the full text is a living record, not a snapshot |
 
-- Index — only if the programme requires one. It costs 4–6 pages and a full-text PDF is searchable.
+- Index — only if the programme requires one. It costs 4-6 pages and a full-text PDF is searchable.
 
 ---
 
@@ -505,10 +505,10 @@ not below were dropped or set as text or tables.
 | 5.4 | BPMN process diagram of the election cycle |
 | 5.5 | State-machine diagram: member lifecycle |
 | 6.1 | High-level architecture diagram |
-| 6.2 | Entity–relationship diagram, standing and money sub-model |
-| 6.3 | Entity–relationship diagram, governance sub-model |
-| 6.4 | Entity–relationship diagram, election roll and nominations sub-model |
-| 6.5 | Entity–relationship diagram, voting and count sub-model |
+| 6.2 | Entity-relationship diagram, standing and money sub-model |
+| 6.3 | Entity-relationship diagram, governance sub-model |
+| 6.4 | Entity-relationship diagram, election roll and nominations sub-model |
+| 6.5 | Entity-relationship diagram, voting and count sub-model |
 | 8.1 | Threat model data-flow diagram with trust boundaries, STRIDE-annotated |
 | 8.2 | Attack tree: member account takeover or fraudulent payment credit |
 | 12.1 | Approvals queue of the admin portal, with two pending applications |

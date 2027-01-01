@@ -274,7 +274,7 @@ requirement and are kept by hand. A script fills the Test column from the
 requirement tags on the backend, web and mobile tests, reports any stale row and checks that
 every Must requirement has a tagged test.
 
-| Req | DC / clause | Use-case package | Design element (Ch. 5–8) | Implementation artefact (Ch. 7) | Test (Ch. 9) |
+| Req | DC / clause | Use-case package | Design element (Ch. 5-8) | Implementation artefact (Ch. 7) | Test (Ch. 9) |
 | --- | --- | --- | --- | --- | --- |
 | FR-01 | — | Membership | Registration flow, §5.3 | Registration endpoint and application service | RegisterAsync_WithValidData_ShouldCreateMemberAndPaymentHistory (+12 more) |
 | FR-02 | DC-08 | Membership | Membership state machine, §5.4 | Membership status transitions | GetStatusAsync_WithInvalidMemberId_ShouldThrowException (+2 more) |

@@ -81,7 +81,7 @@ CAPTION = re.compile(r"^#{1,6}\s+(Figure|Table)\s+(\d+)\.(\d+)\s*[—–-]\s*(.+
 REFERENCE = re.compile(
     r"\b(Figures?|Tables?|Figs?\.)\s+(\d+\.\d+(?:\s*(?:,|and|to|–|-)\s*\d+\.\d+)*)")
 LABEL = re.compile(r"\d+\.\d+")
-RANGE = re.compile(r"(\d+)\.(\d+)\s*(?:to|–)\s*(\d+)\.(\d+)")
+RANGE = re.compile(r"(\d+)\.(\d+)\s*(?:to|–|-)\s*(\d+)\.(\d+)")
 LOF_ROW = re.compile(r"^\|\s*(\d+\.\d+)\s*\|", re.M)
 
 # The reference list is titles and journal names, not the author's prose.
@@ -165,6 +165,17 @@ def section_signs(paths):
                             problems.append((path, number, "%r has a space after the sign" % found))
                 if REPEATED_SIGN.search(raw):
                     problems.append((path, number, "the section sign is repeated in a list; write §§ once"))
+    return problems
+
+
+def n_dashes(paths):
+    """Ranges and compound words take a plain hyphen (owner's rule)."""
+    problems = []
+    for path in paths:
+        with io.open(path, encoding="utf-8") as fh:
+            for number, raw in enumerate(fh, 1):
+                if "\u2013" in raw or "&ndash;" in raw:
+                    problems.append((path, number, "n-dash; write a plain hyphen"))
     return problems
 
 
@@ -689,6 +700,7 @@ def run(paths, front_path):
         "uncited references": uncited,
         "tone": tone(paths),
         "section signs": section_signs(paths),
+        "n-dashes": n_dashes(paths),
         "wrapped numbers": wrapped_numbers(paths),
         "numbering": numbering(caps),
         "forward references": forward_references(paths, caps),
@@ -713,7 +725,7 @@ def report(results, stream, no_placeholders=False, final=False):
     references numbered for Part III cannot be cited until it exists.
     """
     failures = 0
-    for name in ("outline drift", "tone", "section signs", "wrapped numbers", "numbering", "forward references",
+    for name in ("outline drift", "tone", "section signs", "n-dashes", "wrapped numbers", "numbering", "forward references",
                  "front-matter lists", "citations", "repository counts"):
         items = results[name]
         if not items:

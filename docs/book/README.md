@@ -217,6 +217,7 @@ a mention of that label would be ambiguous.
 | wrapped numbers | a sentence number at the start of a line, such as "2025.", which Markdown turns into a list |
 | tone | a word or opener the house style rules out (the list is `BANNED` in `lint.py`) |
 | section signs | `§9.4` in running text, "Section 9.4" in brackets or a table, a space after the sign, or a repeated sign where `§§` is due |
+| n-dashes | an n-dash anywhere; ranges and compound words take a plain hyphen, "pp. 75-105" |
 | numbering | a figure or table number used twice, or a chapter's numbering with a gap in it |
 | forward references | an artefact printed before the body has named it, which IEEE does not allow |
 | citations | a `[n]` marker with no entry in `99-references.md` |

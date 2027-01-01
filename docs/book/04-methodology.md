@@ -195,7 +195,7 @@ flowchart TB
     end
     subgraph DSR["Design Science Research"]
       direction LR
-      B[Build: Ch 5–7 artefact] <--> E[Evaluate: Ch 9, 12]
+      B[Build: Ch 5-7 artefact] <--> E[Evaluate: Ch 9, 12]
     end
     subgraph KB["Knowledge base"]
       direction LR
